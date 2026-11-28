@@ -67,37 +67,42 @@ NOTIFICATIONS = [
 
 
 def build_notifications():
-	created = 0
+	"""Create or refresh every notification shipped with the app."""
+	created, updated = 0, 0
 	for spec in NOTIFICATIONS:
 		name = spec["name"]
-		if frappe.db.exists("Notification", name):
-			continue
 		try:
-			doc = frappe.get_doc(
-				{
-					"doctype": "Notification",
-					"name": name,
-					"subject": spec["subject"],
-					"document_type": spec["document_type"],
-					"event": spec["event"],
-					"value_changed": spec.get("value_changed"),
-					"condition": spec.get("condition") or "",
-					"message": spec["message"],
-					"channel": "System Notification",
-					"enabled": 0 if spec.get("disabled") else 1,
-					"module": "Evaluation",
-					"is_standard": 1,
-					"send_system_notification": 1,
-					"send_email": 1,
-					"recipients": [{"receiver_by_role": r} for r in spec["roles"]],
-				}
-			)
+			values = {
+				"subject": spec["subject"],
+				"document_type": spec["document_type"],
+				"event": spec["event"],
+				"value_changed": spec.get("value_changed"),
+				"condition": spec.get("condition") or "",
+				"message": spec["message"],
+				"channel": "System Notification",
+				"enabled": 0 if spec.get("disabled") else 1,
+				"module": "Evaluation",
+				"is_standard": 1,
+				"send_system_notification": 1,
+				"send_email": 1,
+				"recipients": [{"receiver_by_role": role} for role in spec["roles"]],
+			}
+			if frappe.db.exists("Notification", name):
+				doc = frappe.get_doc("Notification", name)
+				doc.update(values)
+				doc.flags.ignore_permissions = True
+				doc.save(ignore_permissions=True)
+				updated += 1
+				continue
+
+			doc = frappe.get_doc({"doctype": "Notification", "name": name, **values})
 			doc.flags.ignore_permissions = True
 			doc.insert(ignore_permissions=True, set_name=name)
 			created += 1
 		except Exception as exc:  # noqa: BLE001
 			frappe.log_error(title=f"Evaluation notification {name}", message=str(exc))
 	frappe.db.commit()
+	print(_("Notifications: {0} created, {1} updated").format(created, updated))
 	return created
 
 

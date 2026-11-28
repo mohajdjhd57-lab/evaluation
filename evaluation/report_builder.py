@@ -261,7 +261,7 @@ REPORT_SPECS = [
 				t.name                         AS `Target`,
 				t.target_name                  AS `Target Name`,
 				t.target_type                  AS `Type`,
-				t.priority                     AS `Priority`,
+				t.priority_range               AS `Priority`,
 				MAX(CASE WHEN cl.criterion = 'Criticality'     THEN cl.score END) AS `Criticality`,
 				MAX(CASE WHEN cl.criterion = 'Accessibility'   THEN cl.score END) AS `Accessibility`,
 				MAX(CASE WHEN cl.criterion = 'Recuperability'  THEN cl.score END) AS `Recuperability`,
@@ -272,14 +272,11 @@ REPORT_SPECS = [
 			FROM `tabTarget` t
 			LEFT JOIN `tabTarget Carver Line` cl ON cl.parent = t.name
 			WHERE t.docstatus < 2
-			  AND (%(evaluation_unit)s IS NULL OR t.evaluation_unit = %(evaluation_unit)s)
-			  AND (%(priority)s IS NULL OR t.priority = %(priority)s)
+			  AND (%(priority_range)s IS NULL OR t.priority_range = %(priority_range)s)
 			GROUP BY t.name
 			ORDER BY `CARVER Total` DESC
 		""",
 		"filters": [
-			{"fieldname": "evaluation_unit", "label": "Evaluation Unit",
-			 "fieldtype": "Link", "options": "Evaluation Unit"},
 			{"fieldname": "priority_range", "label": "Priority", "fieldtype": "Select",
 			 "options": "\nCritical\nHigh\nMedium\nLow"},
 		],
@@ -319,16 +316,15 @@ REPORT_SPECS = [
 		"report_type": "Query Report",
 		"query": """
 			SELECT
-				t.priority                     AS `Priority`,
+				t.priority_range               AS `Priority`,
 				t.workflow_state               AS `Status`,
 				COUNT(*)                       AS `Targets`,
-				SUM(CASE WHEN t.no_strike = 1 THEN 1 ELSE 0 END) AS `No Strike`,
-				SUM(CASE WHEN t.restrike_recommended = 1 THEN 1 ELSE 0 END) AS `Restrike`,
+				SUM(CASE WHEN t.is_tst = 1 THEN 1 ELSE 0 END) AS `Time Sensitive`,
 				ROUND(AVG(t.priority_score), 1) AS `Avg Score`
 			FROM `tabTarget` t
 			WHERE t.docstatus < 2
-			GROUP BY t.priority, t.workflow_state
-			ORDER BY FIELD(t.priority, 'Critical','High','Medium','Low'), t.workflow_state
+			GROUP BY t.priority_range, t.workflow_state
+			ORDER BY FIELD(t.priority_range, 'Critical','High','Medium','Low'), t.workflow_state
 		""",
 		"filters": [],
 		"columns": [],
@@ -369,7 +365,7 @@ REPORT_SPECS = [
 				sr.evaluation_unit             AS `Unit`,
 				COUNT(DISTINCT snl.force_arrangement) AS `Units Reported`,
 				ROUND(AVG(snl.strength_pct), 1) AS `Avg Strength Pct`,
-				COUNT(DISTINCT sal.daily_activity)    AS `Linked Activities`
+				COUNT(DISTINCT sal.linked_activity)   AS `Linked Activities`
 			FROM `tabSituation Report` sr
 			LEFT JOIN `tabSituation Snapshot Line` snl ON snl.parent = sr.name
 			LEFT JOIN `tabSituation Activity Link` sal ON sal.parent = sr.name

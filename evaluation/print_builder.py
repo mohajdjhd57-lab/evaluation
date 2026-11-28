@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import frappe
+from frappe import _
 
 BASE_STYLE = """
 <style>
@@ -179,29 +180,36 @@ PRINT_FORMATS = [
 
 
 def build_print_formats():
-	created = 0
+	"""Create or refresh every print format shipped with the app."""
+	created, updated = 0, 0
 	for spec in PRINT_FORMATS:
-		if frappe.db.exists("Print Format", spec["name"]):
-			continue
 		try:
 			html = BASE_STYLE + spec["html"].replace(
 				"{{ classification_bar }}",
 				'<div class="classification">HANDLE VIA SECURE CHANNELS</div>',
 			)
-			frappe.get_doc(
-				{
-					"doctype": "Print Format",
-					"name": spec["name"],
-					"doc_type": spec["doc_type"],
-					"module": "Evaluation",
-					"standard": "Yes",
-					"print_format_type": "Jinja",
-					"html": html,
-					"custom_format": 0,
-				}
-			).insert(ignore_permissions=True, set_name=spec["name"])
+			values = {
+				"doc_type": spec["doc_type"],
+				"module": "Evaluation",
+				"standard": "Yes",
+				"print_format_type": "Jinja",
+				"html": html,
+				"custom_format": 0,
+			}
+			if frappe.db.exists("Print Format", spec["name"]):
+				doc = frappe.get_doc("Print Format", spec["name"])
+				doc.update(values)
+				doc.flags.ignore_permissions = True
+				doc.save(ignore_permissions=True)
+				updated += 1
+				continue
+
+			frappe.get_doc({"doctype": "Print Format", "name": spec["name"], **values}).insert(
+				ignore_permissions=True, set_name=spec["name"]
+			)
 			created += 1
 		except Exception as exc:  # noqa: BLE001
 			frappe.log_error(title=f"Evaluation print format {spec['name']}", message=str(exc))
 	frappe.db.commit()
+	print(_("Print formats: {0} created, {1} updated").format(created, updated))
 	return created

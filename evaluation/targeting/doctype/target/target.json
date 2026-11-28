@@ -146,6 +146,15 @@
    "read_only": 1
   },
   {
+   "fieldname": "operation_order",
+   "fieldtype": "Link",
+   "label": "Operation Order",
+   "options": "Operation Order",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Set when the target is added to an operation order"
+  },
+  {
    "fieldname": "workflow_state",
    "fieldtype": "Link",
    "label": "Workflow State",

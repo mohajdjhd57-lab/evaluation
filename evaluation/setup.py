@@ -45,7 +45,9 @@ def after_migrate():
 	create_workspaces()
 	create_reports()
 	create_dashboards()
+	create_notifications()
 	create_print_formats()
+	create_email_templates()
 
 
 def before_uninstall():

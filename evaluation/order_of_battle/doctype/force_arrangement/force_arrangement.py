@@ -190,5 +190,4 @@ def recompute_all_indexes(evaluation_unit: str | None = None):
 			frappe.db.set_value("Force Arrangement", name, "combat_power_index", index,
 								update_modified=False)
 			updated += 1
-	frappe.db.commit()
 	return updated

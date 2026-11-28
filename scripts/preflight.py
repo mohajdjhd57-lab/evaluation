@@ -346,6 +346,64 @@ def check_locale_files(result: Result) -> None:
                 result.error(f"{rel(path)}:{lineno}: expected 'source,translation'")
 
 
+def _query_report_specs() -> list[dict]:
+    """Read ``REPORT_SPECS`` without importing frappe (it is a literal list)."""
+    source = (APP / "report_builder.py").read_text(encoding="utf-8")
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.Assign) and any(
+            getattr(target, "id", None) == "REPORT_SPECS" for target in node.targets
+        ):
+            try:
+                return ast.literal_eval(node.value)
+            except ValueError:  # pragma: no cover - defensive
+                return []
+    return []
+
+
+QUERY_REPORT_STANDARD_FIELDS = {
+    "name", "docstatus", "owner", "creation", "modified", "modified_by", "idx",
+    "parent", "parenttype", "parentfield",
+}
+
+
+def check_report_queries(result: Result, doctypes: dict[str, dict]) -> None:
+    """Every column and placeholder of a query report must exist."""
+    fields = {
+        name: {df.get("fieldname") for df in meta.get("fields", []) if df.get("fieldname")}
+        | QUERY_REPORT_STANDARD_FIELDS
+        for name, meta in doctypes.items()
+    }
+
+    for spec in _query_report_specs():
+        label = spec.get("report_name", "?")
+        query = spec.get("query") or ""
+
+        ref_doctype = spec.get("ref_doctype")
+        if ref_doctype and ref_doctype not in doctypes:
+            result.error(f"report {label!r}: ref_doctype {ref_doctype!r} does not exist")
+
+        alias = {
+            match.group(2): match.group(1)
+            for match in re.finditer(r"`tab([^`]+)`\s+(?:AS\s+)?([A-Za-z_][A-Za-z0-9_]*)", query)
+        }
+        for match in re.finditer(r"`?([A-Za-z_][A-Za-z0-9_]*)`?\.`?([A-Za-z_][A-Za-z0-9_]*)`?", query):
+            table_alias, column = match.groups()
+            table = alias.get(table_alias)
+            if not table:
+                continue
+            if table not in fields:
+                result.error(f"report {label!r}: table {table!r} does not exist")
+            elif column not in fields[table]:
+                result.error(f"report {label!r}: column {table}.{column} does not exist")
+
+        placeholders = set(re.findall(r"%\((\w+)\)s", query))
+        declared = {flt.get("fieldname") for flt in spec.get("filters", [])}
+        for missing in placeholders - declared:
+            result.error(f"report {label!r}: placeholder %({missing})s has no filter")
+        for unused in declared - placeholders:
+            result.warn(f"report {label!r}: filter {unused!r} is not used in the query")
+
+
 def check_modules(result: Result) -> None:
     """Every module in ``modules.txt`` needs a package folder (and vice versa)."""
     listing = APP / "modules.txt"
@@ -419,6 +477,7 @@ def main() -> int:
     check_roles(result, doctypes)
     check_hooks(result)
     check_locale_files(result)
+    check_report_queries(result, doctypes)
     check_modules(result)
     check_module_folders(result)
 

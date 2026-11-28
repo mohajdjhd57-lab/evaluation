@@ -54,7 +54,6 @@ def refresh_observation_freshness():
 					"Force Arrangement", unit.name,
 					{"observation_confidence": "Doubtful"}, update_modified=False,
 				)
-	frappe.db.commit()
 	_log(f"refresh_observation_freshness: {stale}/{len(units)} units stale")
 	return stale
 
@@ -142,7 +141,6 @@ def purge_old_status_logs(days: int = 365):
 		""",
 		(cutoff,),
 	)
-	frappe.db.commit()
 	count = deleted or 0
 	_log(f"purge_old_status_logs: {count} rows removed")
 	return count

@@ -72,6 +72,14 @@
    "options": "\n1\n2\n3\n4\n5\n6"
   },
   {
+   "fieldname": "confidence_score",
+   "fieldtype": "Percent",
+   "label": "Confidence Score",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Computed from reliability x credibility"
+  },
+  {
    "fieldname": "subject",
    "fieldtype": "Data",
    "in_list_view": 1,

@@ -331,22 +331,24 @@ change invalidates every cached scope immediately without a Redis `KEYS` scan.
 
 ## 9. Workflows
 
-Six workflows ship with the app; they are created by `setup.create_workflows()` and
-exported as fixtures:
+Six workflows ship with the app; they are created by `setup.create_workflows()` from
+`setup_data.WORKFLOWS` and exported as fixtures:
 
-| DocType | States |
-|---|---|
-| Daily Activities | Draft → Pending Review → Validated → Approved → Cancelled |
-| Intel Report | Draft → Submitted → Validated → Rejected |
-| Target | Draft → Pending Approval → Approved → Active → Closed |
-| Operation Order | Draft → Approved → Active → Completed |
-| Situation Report | Draft → Validated → Published |
-| Threat Assessment | Draft → Validated → Published |
+| DocType | Workflow | States |
+|---|---|---|
+| Daily Activities | Daily Activity Review | Draft → Pending Review → Validated → Approved → Rejected / Closed |
+| Intel Report | Intel Report Review | Draft → Pending Review → Validated → Approved → Rejected / Closed |
+| Situation Report | Situation Report Review | Draft → Pending Review → Validated → Approved → Rejected / Closed |
+| Threat Assessment | Threat Assessment Review | Draft → Pending Review → Validated → Approved → Rejected / Closed |
+| Target | Target Approval | Draft → Validated → Approved → Rejected / Closed |
+| Operation Order | Operation Order Approval | Draft → Pending Review → Approved → Active → Rejected / Closed |
 
-Workflow transitions are the only supported way to change `workflow_state`; a
-`Data Change Log` row records every transition.
-
----
+Each state names the role allowed to edit it (`Evaluation User` → `Intel Officer` →
+`Manager`/`Commander`), so the desk enforces the approval chain even for a user who has
+write permission on the DocType. Workflow transitions are the only supported way to move
+a document through its states: every `Target` transition also lands in its
+**Target Status Log** (from state, to state, actor, remarks), and every review-centre
+verdict lands in the **Data Change Log**.
 
 ## 10. Reports, dashboards, print formats
 

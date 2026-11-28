@@ -268,5 +268,4 @@ def recompute_all_priorities(limit: int | None = None) -> dict:
 	"""Recompute every open target's priority (list view action)."""
 	frappe.only_for(("System Manager", "Evaluation Manager", "Evaluation Commander"))
 	updated = recompute_priorities(limit=cint(limit) or None)
-	frappe.db.commit()
 	return {"updated": updated}

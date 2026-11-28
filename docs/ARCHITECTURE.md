@@ -182,7 +182,12 @@ assigned to that unit (whole-token match on `User.evaluation_units`).
 | Workflows | `setup_data.WORKFLOWS` | 6 |
 
 All of them are generated from Python specs during `after_install` / `after_migrate`, so
-a release can change a report without a manual import. `health.run_checks(full=True)`
+a release can change a report without a manual import. **The specs are the single source
+of truth**: no exported copies of those records are shipped in the module folders, because
+a stale copy would be imported by `bench migrate` before `after_migrate` runs and then
+silently overwritten (or, worse, imported on a site that skips the hook). The only
+standard records kept as JSON are the ones that are pure data: module onboarding, the
+review-centre dashboard/chart/card and the two module reports. `health.run_checks(full=True)`
 executes every report and fails if one raises.
 
 ---

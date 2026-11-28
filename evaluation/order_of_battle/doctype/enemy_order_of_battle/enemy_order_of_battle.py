@@ -104,7 +104,6 @@ def import_orbat(rows: list[dict]):
 		doc.flags.ignore_permissions = True
 		doc.insert()
 		created += 1
-	frappe.db.commit()
 	return created
 
 

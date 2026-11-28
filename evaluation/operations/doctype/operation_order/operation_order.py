@@ -96,5 +96,4 @@ def sync_targets_with_operation(operation: str):
 			frappe.db.set_value("Target", row.target, "operation_order", operation,
 								update_modified=False)
 			updated += 1
-	frappe.db.commit()
 	return updated
