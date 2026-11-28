@@ -256,6 +256,32 @@ the seeded reference data it owns; business records are **not** deleted.
 
 ## 9. Troubleshooting
 
+### `install-app` failed halfway - how to resume
+
+A failed `install-app` leaves the site in a partial state: Module Defs created, some or all
+DocTypes imported, the app **not** in `installed_apps`. Re-running the plain command can then
+die on the Module Defs it already made:
+
+```
+DuplicateEntryError: ('Module Def', 'Reconnaissance', IntegrityError(1062, "Duplicate entry ..."))
+```
+
+Resume with `--force`; nothing is dropped, it only changes how the rerun treats what exists:
+
+```bash
+bench --site <site> install-app <app> --force
+```
+
+| flag | effect in `frappe/installer.py` |
+|---|---|
+| (none) | `add_module_defs(app, ignore_if_duplicate=False)` → duplicate Module Def aborts |
+| `--force` | `add_module_defs(app, ignore_if_duplicate=True)` and `sync_for(app, force=True)`, i.e. every fixture is re-imported even if the hash matches |
+
+`--force` does not delete documents, does not touch other apps, and `after_install` is
+idempotent by design. On a brand-new install Frappe also calls
+`set_all_patches_as_completed()`, so shipped patches are recorded as done rather than
+executed - that is expected, and why `v0_2/promote_army_chief` never runs on a fresh site.
+
 ### `No module named evaluation`
 
 The app is installed in another bench, or the bench virtualenv is stale:

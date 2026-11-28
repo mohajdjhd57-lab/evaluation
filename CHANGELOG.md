@@ -28,6 +28,9 @@ project uses [Semantic Versioning](https://semver.org/).
 - `docs/AUDIT.md`, `docs/PROJECT_STATUS.md`, `docs/TECHNICAL_DEBT.md`, `docs/TESTING.md`.
 
 ### Fixed
+- `docs/INSTALL.md` §9 documents how to resume a half-finished `install-app`: a failed run
+  leaves its Module Defs behind, so the retry must use `--force`
+  (`add_module_defs(ignore_if_duplicate=True)`), with a table of exactly what the flag changes.
 - Both report fixtures stored `filters` - a child table - as a JSON string, which made
   `install-app` import 93% of the DocTypes and then fail with `TypeError: 'str' object
   does not support item assignment`. They now carry a list of rows, and preflight gained

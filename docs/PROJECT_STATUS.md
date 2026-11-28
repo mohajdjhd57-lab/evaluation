@@ -15,7 +15,7 @@ Last updated: 2026-11-28.
 | WS | Scope | Status | Evidence / blocker |
 |---|---|---|---|
 | WS-0 | Repository baseline audit | **Verified** | `docs/AUDIT.md`: 19 findings, each with file, consequence, fix and verification |
-| WS-1 | Install / migrate / test on a real bench | **In progress - three runs, three app-side blockers found and fixed, install not yet complete** | owner's bench (bench 5.31.0, site `frappe.com`, ERPNext + HRMS installed): `get-app` cloned, `bench build` failed and `install-app` said "App evaluation not in apps.txt" - root cause was `patches.txt` at the repo root, fixed in `evaluation/patches.txt` (AUDIT #21). Nothing has been installed yet; `migrate`, `run-tests` and `health_gate` are still unrun |
+| WS-1 | Install / migrate / test on a real bench | **In progress - four runs, three app-side blockers fixed, DocType sync passes, install not yet complete** | owner's bench (bench 5.31.0, site `frappe.com`, ERPNext + HRMS installed): `get-app` cloned, `bench build` failed and `install-app` said "App evaluation not in apps.txt" - root cause was `patches.txt` at the repo root, fixed in `evaluation/patches.txt` (AUDIT #21). Nothing has been installed yet; `migrate`, `run-tests` and `health_gate` are still unrun |
 | WS-2 | Install tooling & documentation | **Implemented + Tested** | `docs/INSTALL.md` (7 scenarios), `setup.py` idempotent hooks, `health.run_checks`, `scripts/preflight.py`, CI workflow (never executed) |
 | WS-3 | Architecture | **Implemented** | `docs/ARCHITECTURE.md`; engine / controllers / permissions / builders separated; single source of truth for desk surfaces |
 | WS-4 | Database & DocType integrity | **Implemented + Tested (static)**; one data-model defect resolved (`Army Chief`) | preflight: controller names, `NestedSet`, links, child tables, roles, field references, seed data, folders, patches. Runtime schema sync **unverified** |
@@ -113,6 +113,23 @@ agreed with the sandbox - `scripts/preflight.py` -> `79 DocTypes, 0 errors, 1 wa
 `scripts/run_offline_tests.py` -> `96 tests, OK`. That upgrades WS-8's static layer from
 "tested in the sandbox" to "verified on a v15 bench interpreter"; it says nothing about
 install/migrate, which had not run yet.
+
+### Fourth run: DocType sync passed, Module Defs blocked the retry
+
+After `aa00e75` the fixtures imported cleanly and sync completed, then the installer stopped at
+`add_module_defs()`:
+
+```
+DuplicateEntryError: ('Module Def', 'Reconnaissance', IntegrityError(1062, "Duplicate entry
+'Reconnaissance' for key 'PRIMARY'"))
+```
+
+Not an app defect: the **previous** failed run had already created the eight Module Defs and
+died later, in `sync_for()`. `frappe/installer.py` calls
+`add_module_defs(name, ignore_if_duplicate=force)` before `sync_for`, so a retry without
+`--force` always trips over its own leftovers. The documented resume is
+`bench --site <site> install-app <app> --force` (INSTALL §9, with a table of what the flag
+changes). The app is still not installed; `after_install` has still never run.
 
 ### Third run: `install-app` reached the DocTypes and failed on a fixture shape
 
