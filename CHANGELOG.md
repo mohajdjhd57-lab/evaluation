@@ -7,6 +7,34 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `scripts/health_gate.py`: turns `evaluation.health.run_checks` into a real gate
+  (exits 1 on a red check, 2 when it cannot run) because `bench execute` always exits 0;
+  wired into the CI `server` job. Covered by `tests/offline/test_health_gate.py`.
+- `tests/offline/` + `scripts/run_offline_tests.py`: 64 unit tests that run without a
+  bench (priority scoring, Arabic name matching, coordinate normalisation, and the
+  contract checks themselves), wired into the CI static job.
+- `scripts/preflight.py`: field-reference check (Python `self.x` / `doc.get("x")` /
+  `self.append("x")` and JS `frm.doc.x` / `set_value` against the DocType JSON),
+  record-folder check, `patches.txt` check, seed-data and workflow-role check,
+  query-report column/placeholder check.
+- `scripts/schema_contract.py` + `docs/schema_contract.json`: the expected schema of all
+  79 DocTypes, with a `--check-db` mode that diffs a migrated database against it.
+- `docs/AUDIT.md`, `docs/PROJECT_STATUS.md`, `docs/TECHNICAL_DEBT.md`, `docs/TESTING.md`.
+
+### Fixed
+- CI `server` job: the bench now points at the CI MariaDB/Redis services
+  (`db_host`, `db_port`, `redis_cache`, `redis_queue`, `redis_socketio`) instead of
+  assuming local sockets. Still unverified: the workflow has never been executed.
+- `Target.LIVE_STATES` contained `Active`, a state the Target workflow never reaches, so
+  time-sensitive expiry skipped live targets. Now `Validated`/`Approved`, enforced by a
+  test against `setup_data.WORKFLOWS`.
+- `expire_targets()` recorded `Administrator` as the actor of an automatic close instead
+  of the session user.
+- `coordinate_normalizer._make_display_name()` looped forever when every candidate name
+  was taken; the scan is now bounded with a hash fallback.
+- preflight now checks tree metadata: a DocType with `lft`/`rgt` but without `is_tree`
+  (found on the `Army Chief` child table) is reported.
+
 - `scripts/preflight.py` - static verification of encoding, controller class names,
   `NestedSet` inheritance on tree DocTypes, link targets, role rows, hook paths,
   `doctype_js` and bundle assets, translation catalogues and standard-record folders.
@@ -23,6 +51,11 @@ project uses [Semantic Versioning](https://semver.org/).
 - 48 new Arabic translation rows in `translations/ar.csv`.
 
 ### Changed
+- `Army Chief` promoted from a child table to a document DocType (`Personality`-style
+  permissions, `title_field`, dead `lft`/`rgt`/`old_parent` removed), because
+  `Evaluation Score Card.subject_type` offers it as an evaluation subject.
+  `Force Arrangement.army_chief` is now a **Link** instead of a Table field, and the
+  v0.2 patch `promote_army_chief` migrates existing rows without losing data.
 - Target the **Frappe v15** framework: `requires-python = ">=3.11,<3.15"` and
   `frappe = ">=15.0.0,<16.0.0"`.
 - `Target`: `priority_range`, `workflow_state`, `is_tst` replace the v16-era

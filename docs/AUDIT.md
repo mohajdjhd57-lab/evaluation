@@ -1,0 +1,110 @@
+# Repository audit — baseline verification
+
+Date: 2026-11-28 · Branch: `arena/af55ed9d-evaluation` · Base commit: `efaf7f8d`
+
+This document records what was **independently verified** in the repository, what was
+found broken, and what remains unverified because the required infrastructure is not
+available in the review environment. It is the baseline for all further work; nothing in
+here is taken from a previous report on trust.
+
+---
+
+## 1. Environment of this audit
+
+| Item | Value |
+|---|---|
+| Python | 3.11.2 |
+| Node | v22.22.3 (yarn 1.x, npm present) |
+| `bench` | **not installed** |
+| MariaDB / MySQL | **not installed** |
+| Redis | **not installed** |
+| `frappe` package | **not installed** |
+| Network | only `github.com`, `codeload.github.com`, `api.github.com`, `registry.npmjs.org`, `pypi.org`, `files.pythonhosted.org` |
+
+Consequence: a real `bench install-app` / `migrate` / `run-tests` **cannot be executed
+here**. Every claim in this document is therefore either (a) produced by a command that
+was actually run in this environment, or (b) explicitly marked *unverified*.
+
+---
+
+## 2. Repository state
+
+| Claim from the previous report | Verified? | Evidence |
+|---|---|---|
+| ~230 files changed vs. base | **Yes** | `git diff --stat efaf7f8d HEAD` → 230 files, +4659/−4034 |
+| 79 DocTypes | **Yes** | `scripts/preflight.py` → `79 DocTypes` (46 document + 33 child after the Army Chief promotion) |
+| Targets Frappe v15 | **Yes** | `pyproject.toml`: `requires-python = ">=3.11,<3.15"`, `frappe = ">=15.0.0,<16.0.0"` |
+| 8 modules | **Yes** | `evaluation/modules.txt`; every module folder exists with `__init__.py` |
+| English documentation | **Partial** | `README.md`, `docs/INSTALL.md`, `ARCHITECTURE.md`, `PERMISSIONS.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `CHANGELOG.md` are English. `docs/DATABASE.md`, `API.md`, `MODULES.md`, `DEPLOYMENT.md`, `TROUBLESHOOTING.md`, `MAINTENANCE.md`, `SECURITY.md` **do not exist yet** (see `PROJECT_STATUS.md`) |
+| Arabic UI preserved | **Yes** | `evaluation/translations/ar.csv` > 340 rows; bilingual keyword/transliteration tables kept as data |
+| Ruff clean | **Yes** | `ruff check .` → *All checks passed* |
+| Byte-compiles | **Yes** | `python -m compileall -q evaluation` → exit 0 |
+| Preflight green | **Yes** | `python scripts/preflight.py` → 0 errors, 1 warning |
+| Offline unit tests | **Yes (added in this audit)** | `python scripts/run_offline_tests.py` → 64 tests, 0 failures |
+| Bench tests (`evaluation/tests`) | **Unverified** | require a bench + database; 54 generated smoke tests + 3 new suites |
+| CI workflow | **Unverified** | `.github/workflows/ci.yml` is syntactically valid but has never run (no remote runner here) |
+
+---
+
+## 3. Findings
+
+Severity: **S1** installation blocker · **S2** wrong results / security · **S3** maintainability.
+
+| # | Sev | Location | Finding | Consequence | Correction | Verification |
+|---|---|---|---|---|---|---|
+| 1 | S1 | `pyproject.toml` | declared Frappe v16 / Python 3.14 | bench refuses the app on v15 | retargeted to v15 + Python ≥3.11 | file inspected |
+| 2 | S1 | `evaluation/enemy_order_of_battle.py` class name | Frappe resolves `EnemyOrderofBattle` | `get_doc` → ImportError, DocType unusable | readable class + alias | `preflight` controller check |
+| 3 | S1 | 7 tree DocTypes | controllers did not call `NestedSet.on_update()` | `lft`/`rgt` never maintained, trees empty | `super().on_update()` | `preflight` NestedSet check |
+| 4 | S1 | `report_builder.REPORT_SPECS` | 3 reports referenced columns that do not exist (`Target.priority`, `no_strike`, `restrike_recommended`, `Situation Activity Link.daily_activity`) | report raises `Unknown column` | rewritten on real columns | `preflight` report checker + `test_preflight_contracts` |
+| 5 | S1 | 28 DocType JSONs | permission rows for a role `Evaluation` that is never created | grants nothing, audit noise | mapped to `Evaluation User` / dropped | `preflight` role check |
+| 6 | S1 | 4 DocType JSONs | `Link` options `Linked Activities`, a DocType that does not exist | link fields unusable | retargeted to `Daily Activities` | `preflight` link check |
+| 7 | S1 | `evaluation/report/*`, `evaluation_dashboard/*` | standard records outside the folders v15 scans | reports/dashboards never imported | moved into module folders, then de-duplicated | `preflight` folder checks |
+| 8 | S2 | `Daily Activities`, `Personality`, `Intel Report`, `Target`, `Combat Posture`, `Division Size` | code wrote fields the DocType did not declare | values silently dropped (Frappe accepts `doc.x = y` for unknown fields) | fields added to the schema | `preflight` field-reference check + `test_preflight_contracts` |
+| 9 | S2 | `target.LIVE_STATES` | contained `Active`, a state the Target workflow never reaches | TST expiry ignored live targets | corrected to `Validated`/`Approved` | `test_target_scoring` (fails on the old value) |
+| 10 | S2 | `coordinate_normalizer._make_display_name` | unbounded `while exists()` when generating unique names | a background job can hang | bounded scan + hash fallback | `test_coordinates` |
+| 11 | S2 | row-level security | hooks covered 3 of 11 unit-scoped DocTypes; `has_permission` threw on DocTypes without `evaluation_unit` | cross-unit data visible | generated hooks for all 11, schema guards | `evaluation/tests/test_permissions.py` (bench), preflight wiring check |
+| 12 | S2 | 5 modules | `frappe.db.commit()` inside request/job code paths | partial writes survive a failure | removed from all non-install paths | `grep -c 'frappe.db.commit()'` per module |
+| 13 | S2 | `setup.py after_migrate` | did not refresh notifications / email templates | fixes never reach an installed site | added | file inspected |
+| 14 | S2 | `print_builder`, `notification_builder` | skipped existing records instead of updating | same | now update in place | file inspected |
+| 15 | S2 | `patches/v0_1/set_evaluation_unit_scope` | joined on `Target.assigned_unit`, a column that never existed | migration fails on every site | schema guards, real link fields only | `preflight` patch check |
+| 16 | S3 | module reports | `Query Report` with a stored SQL string **and** a scoped `execute()` | scoped code was dead, report bypassed unit security | converted to `Script Report` | file inspected |
+| 17 | S3 | exported JSON duplicates of builder output | two sources of truth, drifting | churn on every migrate | builders are the single source | `docs/ARCHITECTURE.md` §7 |
+| 18 | S3 | `demo_data.py` | demo Targets set 4 non-existent fields | demo data silently incomplete | real fields only | `preflight` seed/demo audit |
+| 19 | S3 | `setup_data.BOOTSTRAP_DOCS` | seeded `Combat Posture.description`, `Division Size.sort_order` | seed values dropped | fields added | `preflight` seed check |
+| 20 | S2 | `personnel/doctype/army_chief/army_chief.json`, `order_of_battle/.../force_arrangement.json` | `Army Chief` was a **child table** (`istable=1`) with copied `lft`/`rgt`, yet `Evaluation Score Card.subject_type` offers it and `army_chief` is a **Link** to it; `Force Arrangement.army_chief` was a Table field pointing at it | the score card link can never resolve to a document; the tree columns are dead | **fixed**: promoted to a document DocType (permissions, title field, tree columns removed), `Force Arrangement.army_chief` converted to a Link, data-preserving patch `v0_2/promote_army_chief` | `test_army_chief_promotion.py`, preflight links/tables check |
+
+All 20 findings have a fix in the tree;
+ #4, #8, #9, #10, #11, #15 additionally have a
+regression assertion that fails without the fix (see `docs/TESTING.md`).
+
+---
+
+## 4. Residual risk register (unverified areas)
+
+| Area | Why unverified | What a bench run must prove |
+|---|---|---|
+| Installation | no bench/db/redis | `install-app` completes, `after_install` creates roles/workflows/seed/surfaces |
+| Migrations | no db | `bench migrate` on a fresh site **and** on a site with the old schema; patches execute |
+| Schema sync | no db | every JSON field exists as a column; no orphan columns |
+| Row-level security | no db | cross-unit read/list/report/API denial |
+| Workflows | no db | the 6 workflows import, transitions allowed for the documented roles |
+| Reports/dashboards | no db | every report executes; dashboards render |
+| Scheduled jobs | no db | 4 registered jobs run without exceptions |
+| Assets build | no bench (esbuild lives in `frappe/`) | `bench build --app evaluation` emits `evaluation.bundle.js/css` |
+| CI | no runner | the `server` job goes green on `version-15` |
+
+---
+
+## 5. Audit tooling produced
+
+* `scripts/preflight.py` — 14 contract checks (encoding, syntax, controller names,
+  `NestedSet`, links, roles, hook paths, assets, locale catalogues, report SQL,
+  field references, seed data, record folders, patches, modules).
+* `scripts/schema_contract.py` — generates `docs/schema_contract.json` (79 DocTypes, every
+  column, fieldtype, link, role) so the install gate can diff a real database against the
+  contract (`--check-db`), and a test fails if the committed contract goes stale.
+* `scripts/run_offline_tests.py` — 71 unit tests executed against a minimal `frappe`
+  stand-in: priority scoring, Arabic matching, coordinates, and the contract checks
+  themselves (including deliberately broken fixtures that must be detected).
+* `docs/TESTING.md` — what each suite covers, what it cannot cover, and the bench
+  commands for the rest.

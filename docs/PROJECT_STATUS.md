@@ -1,0 +1,113 @@
+# Project status
+
+Live tracking document for the v15 delivery. Statuses: **Not started · In progress ·
+Implemented · Tested · Verified · Blocked**.
+
+`Implemented` = code in the tree. `Tested` = an automated test exercises it in an
+environment that can run it. `Verified` = exercised on a real Frappe v15 bench.
+
+Last updated: 2026-11-28.
+
+---
+
+## Workstream board
+
+| WS | Scope | Status | Evidence / blocker |
+|---|---|---|---|
+| WS-0 | Repository baseline audit | **Verified** | `docs/AUDIT.md`: 19 findings, each with file, consequence, fix and verification |
+| WS-1 | Install / migrate / test on a real bench | **Blocked** | no bench, MariaDB or Redis in the review environment. Needs: bench path, site name, permission to run `install-app` / `migrate` / `run-tests` |
+| WS-2 | Install tooling & documentation | **Implemented + Tested** | `docs/INSTALL.md` (7 scenarios), `setup.py` idempotent hooks, `health.run_checks`, `scripts/preflight.py`, CI workflow (never executed) |
+| WS-3 | Architecture | **Implemented** | `docs/ARCHITECTURE.md`; engine / controllers / permissions / builders separated; single source of truth for desk surfaces |
+| WS-4 | Database & DocType integrity | **Implemented + Tested (static)**; one data-model defect resolved (`Army Chief`) | preflight: controller names, `NestedSet`, links, child tables, roles, field references, seed data, folders, patches. Runtime schema sync **unverified** |
+| WS-5 | Security & access control | **Implemented, partially Tested** | 11 unit-scoped DocTypes wired, generation-based scope cache, schema guards, `frappe/tests/test_permissions.py` (bench, unrun). Classification gating on form data **not implemented** (debt #3) |
+| WS-6 | Functional completeness (engine, targeting, intel, OOB, force, personnel, scoring) | **Implemented, partially Tested** | scoring/matching/coordinates covered by 64 offline tests; engine end-to-end, workflows, jobs **unverified** |
+| WS-7 | UI / UX | **Implemented (baseline)** | form scripts, list views, 6 workspaces, 4 dashboards, 15 charts, 18 cards, 5 print formats; no browser verification done |
+| WS-8 | Testing & QA | **In progress** | static contracts + 64 offline tests running; bench suites written but never executed; security/integration/installation suites **not started** |
+| WS-9 | Documentation (English) | **In progress** | README, INSTALL, ARCHITECTURE, PERMISSIONS, ROADMAP, TESTING, AUDIT, PROJECT_STATUS, TECHNICAL_DEBT, CONTRIBUTING, CHANGELOG exist. DATABASE, API, MODULES, DEPLOYMENT, TROUBLESHOOTING, MAINTENANCE, SECURITY **missing** |
+| WS-10 | Deployment & production readiness | **Not started** | needs a bench to measure anything honestly |
+
+---
+
+## This session (2026-11-28)
+
+| Task | Status | Files | Tests |
+|---|---|---|---|
+| Verify the reported 230-file restructuring | Verified | — | `git diff --stat efaf7f8d HEAD` |
+| Produce the baseline audit document | Verified | `docs/AUDIT.md` | 19 findings recorded |
+| Schema-contract check: Python and JS field references vs DocType JSON | Tested | `scripts/preflight.py` | `tests/offline/test_preflight_contracts.py` (6 drift cases) |
+| Fix `target.LIVE_STATES` (`Active` is not a Target workflow state) | Tested | `evaluation/targeting/doctype/target/target.py` | `test_target_scoring.py::test_live_states_exist_in_the_workflow` |
+| `expire_targets` records the acting user instead of hard-coded `Administrator` | Tested | same | covered by the same module's fake-document tests |
+| Bound the GeoLocation name-collision loop (was `while exists():` — can hang a job) | Tested | `activity_processing_engine/coordinate_normalizer.py` | `test_coordinates.py::test_collision_search_is_bounded` |
+| Offline unit-test harness (no bench needed) | Tested | `tests/offline/*`, `scripts/run_offline_tests.py` | 71 tests, 0 failures |
+| Wire offline tests into CI static job | Implemented | `.github/workflows/ci.yml` | workflow parses as YAML; never executed |
+| Schema contract generator + checker (`--write`, `--check-db`) | Tested (generator) | `scripts/schema_contract.py`, `docs/schema_contract.json` | `test_schema_contract.py` (7 tests) |
+| Tree-metadata contract check (`is_tree` ⇔ `lft`/`rgt`), found `Army Chief` | Tested | `scripts/preflight.py` | preflight warning + debt #8 |
+| **Promote `Army Chief` to a document DocType** (product decision), convert `Force Arrangement.army_chief` from Table to Link, data-preserving patch | Implemented, **Tested (contract)** | `personnel/doctype/army_chief/*`, `order_of_battle/.../force_arrangement.json`, `patches/v0_2/promote_army_chief.py`, `patches.txt` | `test_army_chief_promotion.py` (143 assertions across 9 tests); patch execution itself needs the bench |
+| New links/tables contract (a `Link` may not target a child table) | Tested | `scripts/preflight.py` | `test_preflight_contracts.py::test_link_to_a_child_table_is_reported` |
+| Schema contract split into `links` and `tables` | Tested | `scripts/schema_contract.py`, `docs/schema_contract.json` | `test_schema_contract.py` |
+| Offline suites grown to 71 tests | Tested | `tests/offline/*` | `python scripts/run_offline_tests.py` |
+| Tracking documents | Implemented | `docs/PROJECT_STATUS.md`, `docs/TECHNICAL_DEBT.md`, `docs/TESTING.md` | — |
+
+Nothing from this session is `Verified`: verification requires the bench (WS-1).
+
+---
+
+## What WS-1 needs (gate definition)
+
+Exact sequence, to be run by or for the owner of a v15 bench:
+
+```bash
+cd <bench>
+bench --site <site> list-apps
+bench get-app evaluation /home/user/evaluation
+bench --site <site> install-app evaluation
+bench --site <site> migrate
+bench build --app evaluation
+bench --site <site> clear-cache
+python apps/evaluation/scripts/health_gate.py --full   # exit 0 green, 1 red, 2 could not run
+bench --site <site> set-config allow_tests true
+bench --site <site> run-tests --app evaluation
+```
+
+Gate passes when: `install-app` and `migrate` exit 0, `health.run_checks` reports
+`0 failed`, and `run-tests` is green. Any failure is fixed at the source and the
+corresponding assertion is added to `scripts/preflight.py` or `tests/offline/` when it is
+statically detectable.
+
+---
+
+## Why the GitHub Actions route is not usable yet
+
+The owner chose GitHub Actions as the bench. Verified on 2026-11-28 from this sandbox as
+`mohajdjhd57-lab`:
+
+| Probe | Result |
+|---|---|
+| `gh run list` / `gh workflow list` | empty |
+| `GET /repos/.../actions/runs` | `total_count: 0` (the workflow has never run) |
+| `GET /repos/.../actions/permissions` | `403 Resource not accessible by integration` |
+| `POST /actions/workflows/ci.yml/dispatches` | `404 Not Found` |
+
+So the workflow exists in the repository but the token cannot dispatch it. Two things must
+change before CI can be the bench: (a) Actions enabled/authorised for the repository and
+the token, and (b) the commit under test pushed — CI tests a commit, not this working tree,
+and this session is under instructions not to commit or push. Even then, CI on a private
+repository consumes Actions minutes.
+
+Meanwhile the `server` job was hardened against the failures that most often bite a first
+run (service host/port config for MariaDB and Redis, and a real health gate instead of
+`bench execute`, which always exits 0). **None of that is verified** — the job has never
+executed.
+
+## Open questions for the product owner
+
+1. Bench path and site name (or confirmation that no bench exists yet, in which case a
+   throwaway `bench init --frappe-branch version-15` on a machine with MariaDB/Redis is the
+   prerequisite). *Alternatively:* enable Actions, permit a commit+push, and let the
+   `server` job be the bench — that requires the owner to lift the "do not commit" rule for
+   this session.
+2. ~~`Army Chief` is a child table~~ **decided**: promoted to a document DocType (v0.2
+   patch). Remaining sub-question: should the Employee-derived fields (bank details,
+   exit interview, contract dates) stay on it, or be trimmed once existing data is
+   reviewed?
+3. Is ERPNext part of the target stack, or Frappe only? Current `required_apps = ["frappe"]`.

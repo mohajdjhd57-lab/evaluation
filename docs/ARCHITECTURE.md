@@ -1,6 +1,6 @@
 # Architecture
 
-Frappe **v15** app. 79 DocTypes (45 document types + 34 child tables) across
+Frappe **v15** app. 79 DocTypes (46 document types + 33 child tables) across
 8 modules, one event-driven engine, one review centre.
 
 ---
@@ -78,7 +78,7 @@ maintained and tree views stay empty).
 | Order Of Battle | `evaluation/order_of_battle/` | 10 (7 child) | three trees: EOB, Force Arrangement, Military Divisions |
 | Targeting | `evaluation/targeting/` | 3 (3 child) | Target + CARVER lines + BDA lines + category tree |
 | Operations | `evaluation/operations/` | 6 (9 child) | 5 submittable documents |
-| Personnel | `evaluation/personnel/` | 6 (4 child) | `Personality` is a tree |
+| Personnel | `evaluation/personnel/` | 7 (3 child) | `Personality` is a tree; `Army Chief` is a document (promoted from a child table in v0.2) |
 | Activity Processing Engine | `evaluation/activity_processing_engine/` | – | engine modules + Activity Intelligence report |
 | Data Review Center | `evaluation/data_review_center/` | 4 | queue, decision, change log, match candidate + dashboard |
 

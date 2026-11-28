@@ -26,7 +26,8 @@ daily observations, targets, and the operational picture in one app.
 12. [API](#12-api)
 13. [Development](#13-development)
 14. [Troubleshooting](#14-troubleshooting)
-15. [License](#15-license)
+15. [Documentation map](#15-documentation-map)
+16. [License](#16-license)
 
 ---
 
@@ -243,7 +244,7 @@ Rules that the code base follows:
 | **Order Of Battle** | 10 (3 trees) | Enemy Order of Battle, Force Arrangement, Military Divisions, posture/size/type/reinforcement/supply masters |
 | **Targeting** | 3 (1 tree) | Target with CARVER + BDA lines, 5-dimension priority model, target categories/types, TST handling |
 | **Operations** | 6 | Intel Report, Operation Order, Situation Report (snapshot diff), Threat Assessment, Casualty Report, Situation Layer |
-| **Personnel** | 6 (1 tree) | Personality tree, ranks, branches, designations, salutations, gender |
+| **Personnel** | 7 (1 tree) | Personality tree, Army Chief (the army commander as a document), ranks, branches, designations, salutations, gender |
 | **Activity Processing Engine** | – | The extraction/matching engine and its Activity Intelligence report |
 | **Data Review Center** | 4 | Review queue, decisions, change log, entity match candidates, pending-review dashboard |
 
@@ -406,8 +407,10 @@ returns only the targets of the caller's units.
 ## 13. Development
 
 ```bash
-# static checks that need no bench
-python scripts/preflight.py            # encoding, controllers, links, hooks, roles
+# static checks and unit tests that need no bench
+python scripts/preflight.py            # 14 contract checks (encoding, controllers, links,
+                                       # hooks, roles, report SQL, field references, ...)
+python scripts/run_offline_tests.py    # 64 unit tests (scoring, matching, coordinates)
 ruff check .                           # pyflakes + syntax (config in pyproject.toml)
 
 # on a bench
@@ -442,6 +445,20 @@ More in [`docs/INSTALL.md#troubleshooting`](docs/INSTALL.md#troubleshooting).
 
 ---
 
-## 15. License
+## 15. Documentation map
+
+| Document | Covers |
+|---|---|
+| [`docs/INSTALL.md`](docs/INSTALL.md) | fresh bench, existing bench, new site, migration, upgrade, offline, Docker, recovery, troubleshooting |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | layers, controller naming rule, module map, data flow, hooks, builder surfaces |
+| [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md) | roles, unit scoping, classification gating, auditing, known limitations |
+| [`docs/TESTING.md`](docs/TESTING.md) | the three test layers, what each proves, what is still uncovered |
+| [`docs/AUDIT.md`](docs/AUDIT.md) | baseline verification: what was really broken, what was fixed, what is unverified |
+| [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) | workstream board, gate definition for installation, open questions |
+| [`docs/TECHNICAL_DEBT.md`](docs/TECHNICAL_DEBT.md) | known debt, ordered by risk |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | what is done, what is next, what is out of scope |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`CHANGELOG.md`](CHANGELOG.md) | conventions · history |
+
+## 16. License
 
 MIT — see [`license.txt`](license.txt).
