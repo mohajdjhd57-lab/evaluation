@@ -10,6 +10,7 @@ project uses [Semantic Versioning](https://semver.org/).
 - `scripts/health_gate.py`: turns `evaluation.health.run_checks` into a real gate
   (exits 1 on a red check, 2 when it cannot run) because `bench execute` always exits 0;
   wired into the CI `server` job. Covered by `tests/offline/test_health_gate.py`.
+  Takes `--site`, or falls back to `sites/currentsite.txt`.
 - `tests/offline/` + `scripts/run_offline_tests.py`: 64 unit tests that run without a
   bench (priority scoring, Arabic name matching, coordinate normalisation, and the
   contract checks themselves), wired into the CI static job.

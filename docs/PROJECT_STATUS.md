@@ -64,7 +64,7 @@ bench --site <site> install-app evaluation
 bench --site <site> migrate
 bench build --app evaluation
 bench --site <site> clear-cache
-python apps/evaluation/scripts/health_gate.py --full   # exit 0 green, 1 red, 2 could not run
+./env/bin/python apps/evaluation/scripts/health_gate.py --site <site> --full
 bench --site <site> set-config allow_tests true
 bench --site <site> run-tests --app evaluation
 ```

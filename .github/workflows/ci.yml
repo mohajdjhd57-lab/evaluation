@@ -151,7 +151,7 @@ jobs:
 
       - name: Health gate (fails the job on a red check)
         working-directory: /home/runner/frappe-bench
-        run: python apps/evaluation/scripts/health_gate.py --full
+        run: ./env/bin/python apps/evaluation/scripts/health_gate.py --site test_site --full
 
       - name: Run tests
         working-directory: /home/runner/frappe-bench

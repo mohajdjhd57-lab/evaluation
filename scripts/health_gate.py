@@ -8,9 +8,9 @@ red, so CI and a deployment checklist can rely on the exit code.
 On a bench::
 
     cd <bench>
-    python apps/evaluation/scripts/health_gate.py            # verbose, fast checks
-    python apps/evaluation/scripts/health_gate.py --full     # also executes every report
-    python apps/evaluation/scripts/health_gate.py --json     # machine readable summary
+    ./env/bin/python apps/evaluation/scripts/health_gate.py --site eval.localhost --full
+
+``--site`` defaults to ``sites/currentsite.txt`` when you run it from the bench root.
 
 Exit codes: 0 = all checks passed, 1 = at least one check failed, 2 = could not run
 (no site context / frappe import failed).
@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import pathlib
 import sys
 
 
@@ -35,6 +36,14 @@ def exit_code_for(result: dict) -> int:
     return 1 if failed else 0
 
 
+def bench_site(root: pathlib.Path) -> str | None:
+    """Site name from ``<bench>/sites/currentsite.txt``, or None."""
+    current = root / "sites" / "currentsite.txt"
+    if not current.is_file():
+        return None
+    return current.read_text(encoding="utf-8").strip() or None
+
+
 def failed_checks(result: dict) -> list[str]:
     """Human readable lines for the checks that failed."""
     return [
@@ -46,6 +55,7 @@ def failed_checks(result: dict) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--site", help="site name; defaults to sites/currentsite.txt")
     parser.add_argument("--full", action="store_true", help="also execute every report")
     parser.add_argument("--json", action="store_true", help="print the raw result as JSON")
     args = parser.parse_args(argv)
@@ -57,11 +67,21 @@ def main(argv: list[str] | None = None) -> int:
         print(f"health gate: cannot import frappe ({exc}); run this inside a bench", file=sys.stderr)
         return 2
 
+    site = args.site or bench_site(pathlib.Path.cwd())
+    if not site:
+        print(
+            "health gate: no site given; pass --site <name> or run from a bench that has "
+            "sites/currentsite.txt",
+            file=sys.stderr,
+        )
+        return 2
     try:
-        frappe.init(site=frappe.local.site or None)
-        frappe.connect()
-    except Exception:  # already initialised by bench, or no default site
-        pass
+        if not getattr(frappe.local, "site", None):
+            frappe.init(site=site, sites_path=str(pathlib.Path.cwd() / "sites"))
+            frappe.connect()
+    except Exception as exc:  # pragma: no cover - needs a real site
+        print(f"health gate: cannot connect to {site}: {exc}", file=sys.stderr)
+        return 2
 
     result = run_checks(verbose=not args.json, full=args.full)
 

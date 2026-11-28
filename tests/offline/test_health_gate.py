@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import pathlib
 import sys
+import tempfile
 import unittest
 
 APP_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -39,6 +40,24 @@ class TestExitCode(unittest.TestCase):
 
     def test_non_numeric_counter_is_an_error(self):
         self.assertEqual(gate.exit_code_for({"failed": "many"}), 2)
+
+
+class TestSiteResolution(unittest.TestCase):
+    def test_reads_currentsite(self):
+        with tempfile.TemporaryDirectory() as root:
+            (pathlib.Path(root) / "sites").mkdir()
+            (pathlib.Path(root) / "sites" / "currentsite.txt").write_text("eval.localhost\n")
+            self.assertEqual(gate.bench_site(pathlib.Path(root)), "eval.localhost")
+
+    def test_missing_currentsite_is_none(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertIsNone(gate.bench_site(pathlib.Path(root)))
+
+    def test_blank_currentsite_is_none(self):
+        with tempfile.TemporaryDirectory() as root:
+            (pathlib.Path(root) / "sites").mkdir()
+            (pathlib.Path(root) / "sites" / "currentsite.txt").write_text("  \n")
+            self.assertIsNone(gate.bench_site(pathlib.Path(root)))
 
 
 class TestFailedChecks(unittest.TestCase):
