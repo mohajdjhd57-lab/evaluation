@@ -200,6 +200,7 @@ order → targets) are appended in the same pass via `_append`.
 | Dates | event dates are in the past (the validators reject the future), personal dates may be old |
 | Controller rules | the cross-field rules of `validate*()` that depend only on the dataset: a sub-unit shares its parent's `evaluation_unit`, `is_group` matches the children a node actually has, date ranges are ordered, a score card has one subject, a casualty total matches its personnel lines |
 | Master uniqueness | one default `Evaluation Unit` (the controller silently clears the others), unique abbreviations after the controller's upper-case/10-character normalisation, no date of birth in the future |
+| Naming | a DocType named from a field (`autoname: "field:<x>"`) has that field set on every record, and no two records would produce the same docname |
 | Column widths | no `Data`/`Link`/`Select` value longer than its column - 140 characters unless the DocType sets `length`; `Document._validate_length` raises rather than truncating |
 | Voice | no `todo`/`tbd`/`lorem ipsum`-style placeholders |
 
@@ -257,6 +258,10 @@ The loader checks two things before it writes anything:
 
 * **the declarations** - if the dataset is incomplete it raises instead of leaving half a
   dataset behind, and points at `scripts/experimental_data_report.py` for the details;
+* **the naming** - a DocType named from a field gets its docname from the *declaration*,
+  not from the site's registry: Frappe builds `field:governorate_name` names out of
+  whatever its DocType record says, and on `frappe.com` that record looked for a field
+  called `label` (`No Label is required`). Series-named DocTypes still let Frappe count.
 * **the site's registry** - every field the dataset writes must exist in `frappe.get_meta`.
   Frappe drops unknown fields silently (it only serialises known ones), so writing a field
   the site does not have fails later and elsewhere: `Governorate` was missing

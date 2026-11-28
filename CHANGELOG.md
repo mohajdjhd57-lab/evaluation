@@ -4,6 +4,34 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## 2026-11-28 — bench run 11: atomicity proven, naming taken off the site
+
+Run 11 confirmed two things and found one. Confirmed: the three-phase load leaves nothing
+behind when it fails (a rollback, verified on the site) and the field check catches
+registry drift. Found: `Governorate` still refused to be named — `No Label is required` —
+while every field the app ships existed on the site.
+
+### Fixed
+- **`field:`-autonamed DocTypes are named by the loader.** Frappe builds the name from
+  the DocType record in *its* registry, and `frappe.com` has one that looks for a field
+  called `label` on `Governorate` (the file has always said `governorate_name`). The
+  loader now sets the docname itself from the declared value - identical on a healthy
+  site, immune to a registry that disagrees - and series-named DocTypes still let Frappe
+  count.
+- **The health report compares DocType settings, not just fields.**
+  `doctype definitions match the code` covers `autoname`, `module`, `is_table`,
+  `is_single`, `is_tree`, `nsm_parent_field` and `title_field`; a site whose record
+  differs from the file now says so by name. `meta_drift()` is the pure decision.
+
+### Added
+- Offline rule: a DocType named from a field (`autoname: "field:<x>"`) must have that
+  field set on every record - the message Frappe prints for the alternative names no
+  field at all.
+- `verify_experimental_data` grows `orphans`: rows in the experimental DocTypes that no
+  declaration matches (a failed load from an older revision, or another app's documents in
+  a shared table). Reported, never deleted.
+- 8 new tests (301 total).
+
 ## 2026-11-28 — bench run 10: the hooks run last, and a failed load leaves nothing
 
 Run 10 got through twenty-four DocTypes and stopped on `Daily Activities

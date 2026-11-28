@@ -232,6 +232,7 @@ def check(records: dict[str, list[dict]]) -> Report:
 	_check_tree_declaration_order(records, report)
 	_check_master_uniqueness(records, report)
 	_check_copied_links(records, report)
+	_check_autoname_fields(records, report)
 	_check_varchar_lengths(records, report)
 	_check_personality_dates(records, report)
 	return report
@@ -876,6 +877,49 @@ def _varchar_values(meta, record: dict):
 				value = row.get(definition.fieldname)
 				if value:
 					yield f"{table_field}.{definition.fieldname}", value, width(definition)
+
+
+def _check_autoname_fields(records: dict[str, list[dict]], report: Report) -> None:
+	"""``autoname: "field:<name>"`` builds the docname from that field.
+
+	Frappe refuses the insert when the value is missing, with a message that names the
+	field's *label* - or "No Label" when its registry does not know the field at all.
+	Either way the failure is decided by the declaration, so it belongs here.
+	"""
+	for doctype, rows in records.items():
+		try:
+			meta = meta_module.get_meta(doctype)
+		except KeyError:
+			continue
+		if not (meta.autoname or "").startswith("field:"):
+			continue
+		source = meta.autoname.split(":", 1)[1]
+		taken: dict[str, str] = {}
+		for record in rows:
+			value = record.get(source)
+			if value is None or not str(value).strip():
+				report.findings.append(
+					Finding(
+						ERROR,
+						doctype,
+						record["_key"],
+						f"{doctype} is named from {source!r}, which this record leaves empty",
+					)
+				)
+				continue
+			name = str(value).strip()
+			other = taken.get(name)
+			if other:
+				report.findings.append(
+					Finding(
+						ERROR,
+						doctype,
+						record["_key"],
+						f"{source} is {name!r}, the same docname as {other}: the insert would be a duplicate",
+					)
+				)
+			else:
+				taken[name] = record["_key"]
 
 
 def _check_copied_links(records: dict[str, list[dict]], report: Report) -> None:

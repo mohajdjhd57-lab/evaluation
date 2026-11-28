@@ -69,6 +69,41 @@ def field_drift(declared: list[str], actual: list[str]) -> list[str]:
 	return sorted(set(declared) - set(actual))
 
 
+#: DocType-level settings that decide how a document is named and stored.  A site whose
+#: record differs from the file is running a different DocType than the app ships, even
+#: when every field exists - ``autoname`` most of all.
+META_KEYS = (
+	"autoname",
+	"module",
+	"istable",
+	"issingle",
+	"is_tree",
+	"nsm_parent_field",
+	"title_field",
+)
+
+
+def meta_drift(declared: dict, actual: dict) -> list[str]:
+	"""Differences between the DocType as shipped and the DocType as registered."""
+
+	def normalise(value):
+		if isinstance(value, bool):
+			return value
+		if value in (None, "", 0):
+			return "" if isinstance(value, str) or value is None else value
+		if isinstance(value, int):
+			return bool(value)
+		return str(value).strip()
+
+	differences = []
+	for key in META_KEYS:
+		want = normalise(declared.get(key))
+		got = normalise(actual.get(key))
+		if want != got:
+			differences.append(f"{key}: app {want!r}, site {got!r}")
+	return differences
+
+
 def _declared_doctypes() -> dict[str, dict]:
 	"""``{doctype: {"module": ..., "fields": [names]}}`` from the JSON files this app ships."""
 	import frappe as _frappe  # local alias keeps the pure helpers importable
@@ -83,6 +118,12 @@ def _declared_doctypes() -> dict[str, dict]:
 			continue
 		found[data["name"]] = {
 			"module": data.get("module") or "Evaluation",
+			"autoname": data.get("autoname") or "",
+			"istable": bool(data.get("istable")),
+			"issingle": bool(data.get("issingle")),
+			"is_tree": bool(data.get("is_tree")),
+			"nsm_parent_field": data.get("nsm_parent_field") or "",
+			"title_field": data.get("title_field") or "",
 			"fields": [field["fieldname"] for field in data.get("fields") or [] if field.get("fieldname")],
 		}
 	return found
@@ -99,6 +140,29 @@ def schema_drift(doctypes: list[str]) -> list[str]:
 		site_fields = [field.fieldname for field in frappe.get_meta(doctype).fields]
 		for name in field_drift(spec["fields"], site_fields):
 			problems.append(f"{doctype}.{name}")
+	return problems
+
+
+def doctype_meta_drift(doctypes: list[str]) -> list[str]:
+	"""``DocType: key`` for every DocType whose registered settings differ from the file."""
+	declared = _declared_doctypes()
+	problems: list[str] = []
+	for doctype in doctypes:
+		spec = declared.get(doctype)
+		if not spec:
+			continue
+		meta = frappe.get_meta(doctype)
+		actual = {
+			"module": frappe.db.get_value("DocType", doctype, "module"),
+			"autoname": meta.autoname,
+			"istable": bool(meta.istable),
+			"issingle": bool(meta.issingle),
+			"is_tree": bool(meta.get("is_tree")),
+			"nsm_parent_field": meta.get("nsm_parent_field") or "",
+			"title_field": meta.get("title_field") or "",
+		}
+		for difference in meta_drift(spec, actual):
+			problems.append(f"{doctype}: {difference}")
 	return problems
 
 
@@ -168,6 +232,20 @@ def run_checks(verbose: bool = True, full: bool = False) -> dict:
 				f"{len(drift)} field(s) missing on this site: {', '.join(drift[:6])}"
 				f"{' ...' if len(drift) > 6 else ''} - run evaluation.health.resync_doctypes"
 				if drift
+				else "ok"
+			),
+		)
+	)
+
+	meta_problems = doctype_meta_drift(doctypes)
+	results.append(
+		_check(
+			"doctype definitions match the code",
+			not meta_problems,
+			(
+				f"{len(meta_problems)} difference(s): {'; '.join(meta_problems[:4])}"
+				f"{' ...' if len(meta_problems) > 4 else ''} - run evaluation.health.resync_doctypes"
+				if meta_problems
 				else "ok"
 			),
 		)

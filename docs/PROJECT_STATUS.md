@@ -61,6 +61,23 @@ existing check could see:
 A third, structural change came out of the same reading: `after_install` built workspaces
 before the charts and reports they reference. The step order is now explicit and asserted.
 
+## Bench run 11 (2026-11-28, `b70200c`) - the load is atomic, one naming defect left
+
+| Step | Evidence | Status |
+|---|---|---|
+| `git pull --ff-only` | fast-forward `e866715..b70200c`, 10 files | **Verified** |
+| `clear-cache` + `restart` | web + socketio + schedule + workers restarted | **Verified** |
+| `health.run_checks --kwargs '{"full": True}'` | **31 passed, 0 failed**, including the new *doctype fields match the code* | **Verified** |
+| `verify_experimental_data` | `orphans` block: 4 leftover `THR-*`, plus `Gender` and `Governorate` rows that belong to other apps on the site (a world governorate list) | **Verified** - and it shows the report must be read, not trusted blindly |
+| `create_experimental_data` | 3 DocTypes matched, then `SampleDataError: Governorate: [gov_nineveh] No Label is required` | **defect**: the site's DocType record names `Governorate` from a field called `label`; the app's JSON has always said `field:governorate_name`. Every *field* was present, so the new field check passed - the registered DocType differs in its `autoname` |
+| after that failure | `verify` shows **only** the rows that existed before the run (units 6, genders 2, salutations 4); everything this run had inserted is gone | **Verified** - the transaction rolled back whole. This is the first bench evidence that a failed load leaves nothing behind |
+| `--kwargs '{"verbose": true}'` | `NameError: name 'true' is not defined` | **the recipe was wrong** (again): `bench execute` `eval()`s the string, so it is `True` |
+
+Fixes in the next commit: the loader names `field:`-autonamed DocTypes itself (the
+declared value, which is what Frappe would compute), the health report compares DocType
+*settings* as well as fields (`autoname`, `is_tree`, module, ...), and a record whose
+autoname field is empty fails offline.
+
 ## Bench run 8 (2026-11-28, `2b8a436`) - fifteen more DocTypes loaded, two defects left
 
 | Step | Evidence | Status |

@@ -281,6 +281,26 @@ def _prune_missing_framework_links(doctype: str, values: dict, meta, verbose: bo
 	return values
 
 
+def _declared_name(meta, values: dict) -> str | None:
+	"""The docname a ``autoname: "field:<name>"`` DocType would build, computed here.
+
+	Frappe builds it from the DocType record in *its* registry, and that record can
+	disagree with the JSON the app ships: on ``frappe.com`` the load stopped on
+	``Governorate`` with ``No Label is required``, because that registry looked for a
+	field called ``label`` and got none - a message that names neither the DocType nor
+	the field.  The declared value is the same either way, so the loader sets the name
+	itself; ``insert`` keeps a name that is already set.
+
+	Series-named DocTypes return ``None``: their name has to come from Frappe's counter.
+	"""
+	if not (meta.autoname or "").startswith("field:"):
+		return None
+	value = values.get(meta.autoname[6:])
+	if not value or not isinstance(value, str):
+		return None
+	return value.strip()
+
+
 def _create_doctype(doctype: str, meta, index: dict[str, str]) -> tuple[int, int, set[str]]:
 	created = existing = 0
 	fresh: set[str] = set()
@@ -298,6 +318,12 @@ def _create_doctype(doctype: str, meta, index: dict[str, str]) -> tuple[int, int
 		)
 		try:
 			doc = frappe.get_doc({"doctype": doctype, **values})
+			name = _declared_name(meta, values)
+			if name:
+				# name it exactly as the DocType's own autoname would.  ``insert`` keeps
+				# a name that is already set, so this is identical on a healthy site and
+				# survives one whose registry disagrees with the file (see the docstring).
+				doc.name = name
 			doc.flags.ignore_permissions = True
 			doc.insert()
 		except Exception as exc:  # noqa: BLE001 - the caller adds the doctype

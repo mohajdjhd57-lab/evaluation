@@ -22,6 +22,7 @@ install()
 
 from evaluation.health import (  # noqa: E402
 	field_drift,
+	meta_drift,
 	seeded_doctypes,
 	tree_root_problem,
 	tree_roots,
@@ -123,3 +124,29 @@ class TestFieldDrift(unittest.TestCase):
 
 	def test_it_is_sorted_and_unique(self):
 		self.assertEqual(field_drift(["b", "a", "b"], []), ["a", "b"])
+
+
+class TestMetaDrift(unittest.TestCase):
+	"""A site can register the same DocType with different settings - ``autoname`` first.
+
+	``Governorate`` on ``frappe.com`` answered ``No Label is required`` from Frappe's
+	naming code while every field the app ships was present: the registered DocType was
+	looking for a field called ``label``.
+	"""
+
+	def test_identical_definitions_are_quiet(self):
+		spec = {"autoname": "field:x", "istable": False, "module": "Evaluation"}
+		self.assertEqual(meta_drift(spec, dict(spec)), [])
+
+	def test_a_different_autoname_is_reported(self):
+		declared = {"autoname": "field:governorate_name"}
+		differences = meta_drift(declared, {"autoname": "field:label"})
+		self.assertEqual(len(differences), 1)
+		self.assertIn("autoname", differences[0])
+
+	def test_ints_and_bools_compare_equal(self):
+		declared = {"istable": False, "is_tree": True}
+		self.assertEqual(meta_drift(declared, {"istable": 0, "is_tree": 1}), [])
+
+	def test_empty_and_missing_are_the_same(self):
+		self.assertEqual(meta_drift({"nsm_parent_field": ""}, {"nsm_parent_field": None}), [])

@@ -617,6 +617,11 @@ class TestCoverageCatchesBenchFailures(unittest.TestCase):
 		rows.insert(0, parent)
 		self.assertTrue(any("declared before its parent" in finding.message for finding in self.errors()))
 
+	def test_notices_a_record_that_cannot_be_named(self):
+		"""``autoname: field:<x>`` refuses the insert when <x> is empty."""
+		self.records["Governorate"][0]["governorate_name"] = "   "
+		self.assertTrue(any("is named from" in finding.message for finding in self.errors()))
+
 	def test_notices_a_label_where_a_docname_is_copied_into_a_link(self):
 		"""Bench run 10: ``Could not find Linked Target: Ammunition Depot Alpha``.
 
@@ -846,6 +851,16 @@ class TestCreateIsAtomic(unittest.TestCase):
 	def test_a_failure_rolls_the_whole_run_back(self):
 		body = self.source.split("def create_experimental_data(", 1)[1].split("\ndef ", 1)[0]
 		self.assertIn("frappe.db.rollback()", body)
+
+	def test_a_field_named_doctype_is_named_by_the_loader(self):
+		"""The name does not depend on the site's registry agreeing with the file."""
+		from evaluation.experimental_data.loader import _declared_name
+
+		governorate = meta.get_meta("Governorate")
+		self.assertEqual(_declared_name(governorate, {"governorate_name": " Nineveh "}), "Nineveh")
+		self.assertIsNone(_declared_name(governorate, {}))
+		# a series-named DocType must keep letting Frappe count
+		self.assertIsNone(_declared_name(meta.get_meta("Target"), {"target_name": "Depot"}))
 
 	def test_insert_does_not_run_the_workflow(self):
 		body = self.source.split("def _create_doctype(", 1)[1].split("\n\ndef ", 1)[0]
