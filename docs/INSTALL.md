@@ -45,8 +45,9 @@ bench get-app /srv/code/evaluation
 # bench get-app https://github.com/<owner>/evaluation.git --branch <branch>
 # bench get-app https://github.com/<owner>/evaluation/archive/refs/tags/v0.1.0.tar.gz
 
-# 2.2a verify bench registered it - if this prints nothing, stop and read the note below
-grep -qx evaluation sites/apps.txt || echo "NOT REGISTERED"
+# 2.2a verify bench registered it - and repair the file if it did not
+python3 apps/evaluation/scripts/register_app_in_bench.py --bench .          # dry run
+python3 apps/evaluation/scripts/register_app_in_bench.py --bench . --write  # apply
 
 # 2.3 database + site
 bench new-site eval.example.com \
@@ -73,10 +74,17 @@ bench restart
 > To repair a bench that is already in that state:
 >
 > ```bash
-> grep -qx evaluation sites/apps.txt || echo evaluation >> sites/apps.txt
+> python3 apps/evaluation/scripts/register_app_in_bench.py --bench . --write
 > bench --site <site> install-app evaluation
 > bench build --app evaluation
 > ```
+>
+> **Never `echo evaluation >> sites/apps.txt` blindly.** If the last line has no
+> trailing newline, the append *merges* into it - `naidapa_theme` + `evaluation` becomes
+> `naidapa_themeevaluation` - and every frappe command afterwards dies with
+> `ModuleNotFoundError: No module named 'naidapa_themeevaluation'` while `install-app` keeps
+> saying "App evaluation not in apps.txt". The helper script above splits such a line,
+> removes duplicates, keeps `frappe` first and writes a trailing newline.
 
 `bench install-app` runs `evaluation.setup.after_install`, which creates roles, custom
 fields, workflows, reference data, workspaces, reports, dashboards, notifications and

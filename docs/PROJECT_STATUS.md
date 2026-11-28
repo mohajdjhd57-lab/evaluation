@@ -108,6 +108,27 @@ file inside its package (`frappe/patches.txt`, `erpnext/patches.txt`); this app 
 * Assets, translations and `supervisorctl restart` all completed - the failures are limited
   to the two steps above, not to the app's Python code.
 
+**Verified on the bench (python 3.12):** the static layer ran in the owner's environment and
+agreed with the sandbox - `scripts/preflight.py` -> `79 DocTypes, 0 errors, 1 warnings`, and
+`scripts/run_offline_tests.py` -> `96 tests, OK`. That upgrades WS-8's static layer from
+"tested in the sandbox" to "verified on a v15 bench interpreter"; it says nothing about
+install/migrate, which had not run yet.
+
+### Second run (same day): the repair instruction was wrong
+
+The app fix (`evaluation/patches.txt`) reached the owner's bench, `pip install -e` and
+`preflight`/`96 offline tests` passed there - but the suggested one-liner
+`echo evaluation >> sites/apps.txt` corrupted `sites/apps.txt`: its last line
+(`naidapa_theme`) had **no trailing newline**, so the append produced one ghost app,
+`naidapa_themeevaluation`, and lost both real ones. Symptom: every `frappe.init` died with
+`ModuleNotFoundError: No module named 'naidapa_themeevaluation'`, and `install-app` still
+said "App evaluation not in apps.txt".
+
+Fix: `scripts/register_app_in_bench.py` (12 tests) repairs the file - splits a merged line,
+drops blanks/duplicates, keeps `frappe` first, guarantees a trailing newline, writes a
+`.bak`. It is now the documented step 2.2a in INSTALL; the naive `echo >>` idiom is called
+out as unsafe.
+
 **Not yet proven:** `install-app`, `migrate` (incl. `v0_2/promote_army_chief`), `bench build`
 after the fix, `run-tests --app evaluation`, `health_gate`.
 
