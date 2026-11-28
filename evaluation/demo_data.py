@@ -21,7 +21,7 @@ names are recorded in :data:`CREATED` so ``delete_demo_data()`` can undo it.
 from __future__ import annotations
 
 import frappe
-from frappe.utils import add_days, add_to_date, now_datetime, nowdate
+from frappe.utils import add_days, now_datetime, nowdate
 
 CREATED: dict[str, list[str]] = {}
 
@@ -288,12 +288,9 @@ def _create_targets():
 				"target_type": spec["target_type"],
 				"priority_range": spec["priority"],
 				"confidence": spec["confidence"],
-				"assigned_unit": spec["unit"],
-				"evaluation_unit": "Northern Directorate",
+				"source_reliability": "B",
 				"latitude": 15.35,
 				"longitude": 44.21,
-				"valid_from": now_datetime(),
-				"valid_until": add_to_date(now_datetime(), days=7),
 			}
 		)
 		for criterion, score in zip(criteria, spec["carver"]):

@@ -38,6 +38,8 @@ class TestPreflight(FrappeTestCase):
 		preflight.check_hooks(result)
 		preflight.check_locale_files(result)
 		preflight.check_report_queries(result, doctypes)
+		preflight.check_seed_data(result, doctypes)
+		preflight.check_record_folders(result)
 		preflight.check_modules(result)
 		preflight.check_module_folders(result)
 

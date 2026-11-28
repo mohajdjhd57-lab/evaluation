@@ -30,6 +30,11 @@
    "label": "Posture Name (Arabic)"
   },
   {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
    "default": "0",
    "fieldname": "affects_readiness",
    "fieldtype": "Check",

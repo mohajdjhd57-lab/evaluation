@@ -1,0 +1,35 @@
+{
+ "add_total_row": 0,
+ "creation": "2026-11-04 00:00:00.000000",
+ "description": "Extracted entities and their review status for every observation in scope.",
+ "disable_prepared_report": 1,
+ "docstatus": 0,
+ "doctype": "Report",
+ "filters": "[{\"fieldname\": \"from_date\", \"label\": \"From Date\", \"fieldtype\": \"Date\", \"width\": 100}, {\"fieldname\": \"to_date\", \"label\": \"To Date\", \"fieldtype\": \"Date\", \"width\": 100}, {\"fieldname\": \"unit\", \"label\": \"Observed Unit\", \"fieldtype\": \"Link\", \"options\": \"Force Arrangement\", \"width\": 180}, {\"fieldname\": \"extracted\", \"label\": \"Extracted\", \"fieldtype\": \"Check\", \"width\": 80}]",
+ "idx": 0,
+ "is_standard": "Yes",
+ "module": "Activity Processing Engine",
+ "name": "Activity Intelligence Report",
+ "owner": "Administrator",
+ "query": "",
+ "ref_doctype": "Daily Activities",
+ "report_name": "Activity Intelligence Report",
+ "report_type": "Script Report",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Evaluation Manager"
+  },
+  {
+   "role": "Evaluation Commander"
+  },
+  {
+   "role": "Evaluation Intel Officer"
+  },
+  {
+   "role": "Evaluation User"
+  }
+ ]
+}

@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import importlib.util
 import json
 import re
 import sys
@@ -404,6 +405,70 @@ def check_report_queries(result: Result, doctypes: dict[str, dict]) -> None:
             result.warn(f"report {label!r}: filter {unused!r} is not used in the query")
 
 
+def scrub(name: str) -> str:
+    """Frappe's folder scrubbing: lower case, non alphanumerics to underscores."""
+    return re.sub(r"[^a-z0-9]+", "_", (name or "").lower()).strip("_")
+
+
+def check_record_folders(result: Result) -> None:
+    """``<module>/<type>/<scrubbed name>/<scrubbed name>.json`` is the layout Frappe exports."""
+    types = ("dashboard", "dashboard_chart", "number_card", "report", "print_format",
+             "notification", "workspace", "module_onboarding", "onboarding_step")
+    for path in sorted(APP.rglob("*.json")):
+        if not any(part in types for part in path.parts):
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if not isinstance(data, dict) or not data.get("name"):
+            continue
+        expected = scrub(data["name"])
+        if path.parent.name != expected or path.stem != expected:
+            result.warn(
+                f"{rel(path)}: expected folder and file name {expected!r} "
+                f"(record {data['name']!r})"
+            )
+
+
+def check_seed_data(result: Result, doctypes: dict[str, dict]) -> None:
+    """Every row of ``setup_data.BOOTSTRAP_DOCS`` must fit its DocType."""
+    path = APP / "setup_data.py"
+    if not path.exists():
+        result.error("evaluation/setup_data.py is missing")
+        return
+
+    try:
+        spec = importlib.util.spec_from_file_location("evaluation_setup_data", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    except Exception as exc:  # noqa: BLE001 - a data module must stay importable
+        result.error(f"setup_data.py cannot be imported: {exc}")
+        return
+
+    for doctype, rows in getattr(module, "BOOTSTRAP_DOCS", {}).items():
+        meta = doctypes.get(doctype)
+        if meta is None:
+            result.error(f"seed data: DocType {doctype!r} does not exist")
+            continue
+        fields = {df.get("fieldname") for df in meta.get("fields", [])} | {"name"}
+        for row in rows:
+            for key in row:
+                if key not in fields:
+                    result.error(f"seed data: {doctype}.{key} does not exist")
+                    break
+
+    roles = {row[0] for row in getattr(module, "DEFAULT_ROLES", [])}
+    for workflow in getattr(module, "WORKFLOWS", []):
+        for state in workflow.get("states", []):
+            allow_edit = state.get("allow_edit")
+            if allow_edit and allow_edit not in roles:
+                result.error(
+                    f"workflow {workflow.get('workflow_name')!r}: state "
+                    f"{state.get('state')!r} allows an unknown role {allow_edit!r}"
+                )
+
+
 def check_modules(result: Result) -> None:
     """Every module in ``modules.txt`` needs a package folder (and vice versa)."""
     listing = APP / "modules.txt"
@@ -478,6 +543,8 @@ def main() -> int:
     check_hooks(result)
     check_locale_files(result)
     check_report_queries(result, doctypes)
+    check_seed_data(result, doctypes)
+    check_record_folders(result)
     check_modules(result)
     check_module_folders(result)
 

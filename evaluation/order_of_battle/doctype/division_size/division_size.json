@@ -19,6 +19,11 @@
    "label": "Division Size",
    "reqd": 1,
    "unique": 1
+  },
+  {
+   "fieldname": "sort_order",
+   "fieldtype": "Int",
+   "label": "Sort Order"
   }
  ],
  "index_web_pages_for_search": 1,
