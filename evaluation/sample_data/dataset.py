@@ -180,8 +180,11 @@ def child_row_count(records: dict[str, list[dict]] | None = None) -> int:
 		except KeyError:
 			continue
 		for record in rows:
+			appended = record.get("_append") or {}
 			for fieldname in meta.child_tables():
-				total += len(record.get(fieldname) or ())
+				# ``_append`` rows are added to a document that already exists, so they
+				# are child rows too - the coverage report counts them, and so must this
+				total += len(record.get(fieldname) or ()) + len(appended.get(fieldname) or ())
 	return total
 
 

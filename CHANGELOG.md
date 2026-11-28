@@ -35,6 +35,31 @@ code had, and it found two defects that no offline test could have reached.
 - 3 tests on the lookup contracts (absent parent → `None`, present parent → resolved filter,
   strict resolution still raises). Offline suite: 261 → 264.
 
+### Fixed (same run, second attempt): the GeoJSON fields
+`create_sample_data` then loaded four DocTypes and stopped on
+`[geo_mosul_west] dict can not be used as parameter`.
+
+- **`Geolocation` fields were given dicts.** Frappe serialises a dict for a `JSON` field
+  and for nothing else, so the value reached the driver. `map` and `spread_map` now hold
+  GeoJSON **strings**.
+- **`Geolocation` fields were also given `"@geo_key"` references** - 32 of them, on
+  `Force Arrangement`, `Enemy Order of Battle` and `Intel Report`. Those fields hold
+  GeoJSON, not a link, so a reference would have stored a docname in a map column. They now
+  hold GeoJSON built from the Geolocation record's own coordinates
+  (`records_masters.geojson()`), one source for a point.
+
+### Added (the rules that make that impossible again)
+- `_check_value_shapes`: a dict only in a `JSON` field, a list only in a table.
+- `_check_value_shapes`: a `"@key"` only in a link field (`Data Change Log.source_name` is
+  the documented dynamic-reference exception).
+- `_known_docnames` + the literal check, in parent **and** child rows: a link written as
+  text must name a seeded row or a sample record whose docname is fixed by a `field:`
+  autoname. 361 child-row literals used to be unchecked; a typo in
+  `Readiness Line.readiness_metric` would have failed on the site.
+- `child_row_count()` now counts `_append` rows, so the report and the public API agree
+  (772 rows).
+- 4 tests. Offline suite: 264 → 268.
+
 ## 2026-11-28 — bench run 3: upgrading a site that was installed the old way
 
 The first install on the owner's bench after the deep clean aborted, and the browser

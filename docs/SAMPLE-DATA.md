@@ -33,7 +33,7 @@ and now call the loader below.
 |---|---|
 | DocTypes covered | **79 / 79** (46 parent DocTypes + 33 child tables) |
 | Documents created | **234** |
-| Child rows created | **767** |
+| Child rows created | **772** |
 | Records that rely on seeded reference data | 13 DocTypes (`Division Size`, `Military Rank`, `Combat Posture`, ...) |
 | Workflows exercised | **6 / 6** - `Daily Activity Review`, `Intel Report Review`, `Target Approval`, `Operation Order Approval`, `Situation Report Review`, `Threat Assessment Review` |
 | Trees with depth | **7 / 7** - Evaluation Unit (3 levels), Force Arrangement (4), Personality (4), Enemy Order of Battle (3), Military Divisions (2), Activity Side (2), Target Category (sub-categories under the seeded groups) |
@@ -164,7 +164,10 @@ order → targets) are appended in the same pass via `_append`.
 | Required fields | every `reqd` field is set (or the controller fills it - listed in `AUTO_FILLED`) |
 | Select options | **every option of every Select is used at least once**, child tables included |
 | Option validity | every Select value is one of the options |
-| Links | every `@ref` resolves and targets the right DocType, in child rows as well as parent fields; every literal matches the seed data |
+| Links | every `@ref` resolves and targets the right DocType, in child rows as well as parent fields |
+| Literals | a link written as text names a document that will exist - a seeded row (`Military Rank` = `Colonel`) or a sample record with a fixed docname (`Gender` = `Male`); anything else must be `"@key"` |
+| Reference placement | a `"@key"` only goes into a link field (one documented exception: `Data Change Log.source_name`) |
+| Value shapes | a dict only in a `JSON` field, a list only in a table - a `Geolocation` field holds a GeoJSON **string** |
 | Idempotency | every record has a business key, and no two share one |
 | Child tables | all 33 have rows, and at least one parent carries two or more |
 | Trees | every tree DocType has a second level |
@@ -176,12 +179,14 @@ order → targets) are appended in the same pass via `_append`.
 
 All of it runs without a database, which is why it runs on every pull request
 (`.github/workflows/ci.yml`, step *Sample data coverage*), and as
-`tests/offline/test_sample_data.py` (40 tests).  Eight of those tests cover the loader
+`tests/offline/test_sample_data.py` (44 tests).  Eleven of those tests cover the loader
 contracts rather than the data: every payload resolves without a leftover `@key` (child
 rows included), every deferred reference points at the right DocType, no deferred link is
 declared without a record to write it, no record smuggles in its own `doctype` field, a
-circular dependency fails with a readable message, and a lookup is lenient about a parent
-that is not on the site while a write stays strict about it.
+circular dependency fails with a readable message, a lookup is lenient about a parent that
+is not on the site while a write stays strict about it, references never land in a
+non-link field, dicts and lists only go where Frappe serialises them, every literal link
+names a document that will exist, and every GeoJSON value parses.
 
 ---
 

@@ -213,12 +213,13 @@ def check(records: dict[str, list[dict]]) -> Report:
 		report.counts[doctype] = len(rows)
 
 	keys = _key_index(records, report)
+	known = _known_docnames(records)
 	_check_coverage(records, report)
 	for doctype, rows in records.items():
 		meta = all_meta.get(doctype)
 		if meta is None or meta.istable:
 			continue
-		_check_records(meta, rows, report, keys)
+		_check_records(meta, rows, report, keys, known)
 	_check_matches(records, report)
 	_check_sequences(records, report)
 	_check_option_usage(records, report)
@@ -273,13 +274,16 @@ def _check_coverage(records: dict[str, list[dict]], report: Report) -> None:
 		report.findings.append(Finding(ERROR, name, "", "no sample records and nothing seeds it"))
 
 
-def _check_records(meta: Meta, rows: list[dict], report: Report, keys: dict[str, str]) -> None:
+def _check_records(
+	meta: Meta, rows: list[dict], report: Report, keys: dict[str, str], known: dict[str, set[str]]
+) -> None:
 	for position, record in enumerate(rows):
 		label = record.get("_key") or f"#{position}"
 		_check_fields(meta, record, report, label)
-		_check_values(meta, record, report, label, keys)
+		_check_values(meta, record, report, label, keys, known)
 		_check_selects(meta, record, report, label)
-		_check_children(meta, record, report, label, keys)
+		_check_value_shapes(meta, record, report, label)
+		_check_children(meta, record, report, label, keys, known)
 
 
 def _check_fields(meta: Meta, record: dict, report: Report, label: str) -> None:
@@ -306,7 +310,14 @@ def _check_fields(meta: Meta, record: dict, report: Report, label: str) -> None:
 		report.findings.append(Finding(ERROR, meta.name, label, f"required field {fieldname!r} is missing"))
 
 
-def _check_values(meta: Meta, record: dict, report: Report, label: str, keys: dict[str, str]) -> None:
+def _check_values(
+	meta: Meta,
+	record: dict,
+	report: Report,
+	label: str,
+	keys: dict[str, str],
+	known: dict[str, set[str]],
+) -> None:
 	for name, value in record.items():
 		if name.startswith("_"):
 			continue
@@ -344,16 +355,49 @@ def _check_values(meta: Meta, record: dict, report: Report, label: str, keys: di
 					)
 				)
 			continue
-		seeded = _seeded_names(spec.options, spec.fieldtype)
-		if seeded and value not in seeded:
+		expected = known.get(spec.options or "", set())
+		if expected and value not in expected:
 			report.findings.append(
 				Finding(
 					ERROR,
 					meta.name,
 					label,
-					f"{name} = {value!r} is neither a sample record nor seeded ({', '.join(sorted(seeded)[:4])}, ...)",
+					f"{name} = {value!r} names no {spec.options} that will exist "
+					f'({", ".join(sorted(expected)[:4])}, ...) - use "@key" for a sample record',
 				)
 			)
+
+
+def _known_docnames(records: dict[str, list[dict]]) -> dict[str, set[str]]:
+	"""Per DocType, the docnames a literal link may name.
+
+	Two sources: the bootstrap rows (``Military Rank`` = ``Colonel``) and the sample
+	records whose docname is fixed by a ``field:`` autoname (``Gender`` = ``Male``).
+	A DocType named by ``naming_series`` is deliberately absent: its names come from
+	a database counter, so a literal that claims one cannot be checked - and would
+	almost certainly be a typo. Such references belong in ``"@key"`` form.
+	"""
+	known: dict[str, set[str]] = {}
+	all_meta = meta_module.all_meta()
+	for doctype in records:
+		meta = all_meta.get(doctype)
+		if meta is None or not meta.autoname.startswith("field:"):
+			continue
+		fieldname = meta.autoname.split(":", 1)[1]
+		names = {
+			record[fieldname]
+			for record in records[doctype]
+			if isinstance(record.get(fieldname), str) and record[fieldname]
+		}
+		if names:
+			known[doctype] = names
+
+	seeded_types = _seeded_doctypes()
+	for doctype in seeded_types:
+		names = _seeded_names(doctype, "Link")
+		if names:
+			known.setdefault(doctype, set()).update(names)
+	return known
 
 
 def _seeded_names(doctype: str, fieldtype: str) -> set[str]:
@@ -398,7 +442,70 @@ def _check_selects(meta: Meta, record: dict, report: Report, label: str) -> None
 				)
 
 
-def _check_children(meta: Meta, record: dict, report: Report, label: str, keys: dict[str, str]) -> None:
+#: ``(doctype, field)`` pairs that hold a *docname* in a plain ``Data`` field on
+#: purpose: the second half of a hand-rolled dynamic reference
+DYNAMIC_REFERENCE_FIELDS = {
+	("Data Change Log", "source_name"),  # paired with source_doctype
+}
+
+#: field types whose column holds serialised JSON, so a dict is accepted by Frappe
+#: (``Document.get_valid_dict`` runs ``json.dumps`` for ``JSON`` and nothing else)
+JSON_FIELDS = {"JSON"}
+
+
+def _check_value_shapes(meta: Meta, record: dict, report: Report, label: str) -> None:
+	"""A dict may only go into a ``JSON`` field; a list only into a table.
+
+	Frappe serialises dicts for ``JSON`` alone, and throws ``Value for X cannot be a
+	list`` for anything that is not a table. A ``Geolocation`` field - a data-like
+	column holding GeoJSON - therefore needs a JSON *string*: pass it a dict and the
+	value reaches the driver, which answers ``TypeError: dict can not be used as
+	parameter``. That happened once in the first bench run of this dataset.
+	"""
+	for name, value in record.items():
+		if name.startswith("_"):
+			continue
+		spec = meta.get(name)
+		if spec is None:
+			continue
+		if (
+			isinstance(value, str)
+			and value.startswith("@")
+			and not spec.is_link
+			and (meta.name, name) not in DYNAMIC_REFERENCE_FIELDS
+		):
+			report.findings.append(
+				Finding(
+					ERROR,
+					meta.name,
+					label,
+					f"{name} is a {spec.fieldtype} field, not a link: a '@key' reference here "
+					"would store a docname where the field expects a value",
+				)
+			)
+		if isinstance(value, dict) and spec.fieldtype not in JSON_FIELDS:
+			report.findings.append(
+				Finding(
+					ERROR,
+					meta.name,
+					label,
+					f"{name} is a {spec.fieldtype} field, not JSON: store the value as a JSON string",
+				)
+			)
+		elif isinstance(value, (list, tuple)) and not spec.is_table and spec.fieldtype != "Table MultiSelect":
+			report.findings.append(
+				Finding(
+					ERROR,
+					meta.name,
+					label,
+					f"{name} is a {spec.fieldtype} field, not a table: Frappe rejects a list value",
+				)
+			)
+
+
+def _check_children(
+	meta: Meta, record: dict, report: Report, label: str, keys: dict[str, str], known: dict[str, set[str]]
+) -> None:
 	for fieldname, child in meta.child_tables().items():
 		rows = list(record.get(fieldname) or []) + list((record.get("_append") or {}).get(fieldname) or [])
 		if not rows:
@@ -431,7 +538,7 @@ def _check_children(meta: Meta, record: dict, report: Report, label: str, keys: 
 						Finding(ERROR, child, row_label, f"field {name!r} does not exist on this child table")
 					)
 					continue
-				_check_child_value(child_meta, name, value, report, row_label, keys)
+				_check_child_value(child_meta, name, value, report, row_label, keys, known)
 			for fieldname_required in child_meta.required_fields():
 				spec = child_meta.get(fieldname_required)
 				if fieldname_required in row or (spec and spec.default not in (None, "")):
@@ -442,7 +549,13 @@ def _check_children(meta: Meta, record: dict, report: Report, label: str, keys: 
 
 
 def _check_child_value(
-	child_meta: Meta, name: str, value, report: Report, row_label: str, keys: dict[str, str]
+	child_meta: Meta,
+	name: str,
+	value,
+	report: Report,
+	row_label: str,
+	keys: dict[str, str],
+	known: dict[str, set[str]],
 ) -> None:
 	"""Child rows get the same link and Select scrutiny as their parent."""
 	spec = child_meta.get(name)
@@ -461,7 +574,22 @@ def _check_child_value(
 					)
 				)
 		return
-	if not spec.is_link or not isinstance(value, str) or not value.startswith("@"):
+	if not spec.is_link or not isinstance(value, str):
+		return
+	if not value.startswith("@"):
+		# a literal in a child row is checked against the same list as a parent field:
+		# most child links point at the seeded reference tables
+		expected = known.get(spec.options or "", set())
+		if expected and value not in expected:
+			report.findings.append(
+				Finding(
+					ERROR,
+					child_meta.name,
+					row_label,
+					f"{name} = {value!r} names no {spec.options} that will exist "
+					f'({", ".join(sorted(expected)[:4])}, ...) - use "@key" for a sample record',
+				)
+			)
 		return
 	target_doctype = keys.get(value[1:])
 	if target_doctype is None:

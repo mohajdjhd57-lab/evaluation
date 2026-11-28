@@ -16,6 +16,7 @@ from __future__ import annotations
 import datetime
 
 from evaluation.sample_data.clock import at, date_ago
+from evaluation.sample_data.records_masters import geojson
 
 OPERATIONS: dict[str, list[dict]] = {}
 
@@ -144,7 +145,7 @@ for _index, (
 			"credibility": credibility,
 			"enemy_unit": enemy,
 			"observed_force": force,
-			"location": geo,
+			"location": geojson(geo),
 			"latitude": 36.30 + _index * 0.04,
 			"longitude": 42.40 + _index * 0.09,
 			"mgrs": f"38S {['MB', 'LC', 'MC', 'MD', 'ME'][_index % 5]} {1500 + _index * 233} {4000 + _index * 157}",
@@ -185,7 +186,7 @@ OPERATIONS["Intel Report"].append(
 		"credibility": "2",
 		"observed_force": "@fa_3rd_bde",
 		"enemy_unit": "@ob_11th_div",
-		"location": "@geo_mosul_west",
+		"location": geojson("geo_mosul_west"),
 		"latitude": 36.335,
 		"longitude": 43.117,
 		"mgrs": "38S MB 4521 7834",
@@ -699,7 +700,7 @@ OPERATIONS["Intel Report"].append(
 		"reliability": "D",
 		"credibility": "5",
 		"observed_force": "@fa_9th_bn",
-		"location": "@geo_sinjar_road",
+		"location": geojson("geo_sinjar_road"),
 		"governorate": "@gov_nineveh",
 		"directorate": "@dir_sinjar",
 		"insulation": "@ins_mosul_north",

@@ -75,7 +75,7 @@ were found with it (empty shortcut rows on all six pages; a dead `doc_type` key)
 ## 2. Offline unit tests — `scripts/run_offline_tests.py`
 
 ```bash
-python scripts/run_offline_tests.py        # 264 tests
+python scripts/run_offline_tests.py        # 268 tests
 python scripts/run_offline_tests.py -v
 python scripts/run_offline_tests.py --pattern test_coordinates.py
 ```
@@ -98,7 +98,7 @@ imported in a plain interpreter.
 | `test_framework_contracts.py` | 26 tests: no Custom Field duplicates a shipped DocType field, every `super().<hook>()` resolves in the MRO (AST scan), builders and seed writers raise instead of logging, `DuplicateEntryError` stays tolerated |
 | `test_workspace_surfaces.py` | 19 tests: the six shipped workspaces lint clean, every `content` reference resolves, the shortcut table is populated, sidebar links are grouped, the linter catches each class of breakage, and the installer builds charts/reports before workspaces |
 | `test_register_app.py` | `scripts/register_app_in_bench.py` splits an app name merged into the previous line by a missing trailing newline, drops blanks and duplicates, keeps `frappe` first, is idempotent, refuses to write when an entry names no app directory, and only writes with `--write` (leaving a `.bak`) |
-| `test_sample_data.py` | 40 tests: all 79 DocTypes covered, every Select option used, every required field set, every link resolvable, business keys unique and stable, insertion order respects every link, all six workflows exercised with legal actions, every tree deep enough, no placeholder values, and the loader contracts (payloads resolve, no dead deferred links, a cycle reads as a cycle) |
+| `test_sample_data.py` | 44 tests: all 79 DocTypes covered, every Select option used, every required field set, every link resolvable, business keys unique and stable, insertion order respects every link, all six workflows exercised with legal actions, every tree deep enough, no placeholder values, no references outside link fields, no dict/list values where Frappe will not serialise them, every literal link names a document that will exist, and the loader contracts (payloads resolve, no dead deferred links, a cycle reads as a cycle) |
 | `test_health_checks.py` | 8 tests: the tree-root predicate behind `health.run_checks` (an empty tree is fine, rows without a root are not) |
 | `test_health_gate.py` | `scripts/health_gate.py` maps a health report to an exit code (0 green, 1 red), fails closed (2) on a malformed report, and resolves the site from `--site` or `sites/currentsite.txt` |
 | `test_schema_contract.py` | `docs/schema_contract.json` is current, every link resolves, child tables have parent columns, tree DocTypes have `lft`/`rgt`, every field maps to a column, document DocTypes declare permissions, and every permission role is a role the app creates |

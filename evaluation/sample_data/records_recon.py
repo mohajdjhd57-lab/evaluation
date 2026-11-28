@@ -18,22 +18,28 @@ Coverage notes:
 
 from __future__ import annotations
 
+import json
+
 from evaluation.sample_data.clock import at, date_ago
 
 RECON: dict[str, list[dict]] = {}
 
 
-def _spread_map(latitude: float, longitude: float) -> dict:
-	return {
-		"type": "FeatureCollection",
-		"features": [
-			{
-				"type": "Feature",
-				"properties": {"source": "field report"},
-				"geometry": {"type": "Point", "coordinates": [longitude, latitude]},
-			}
-		],
-	}
+def _spread_map(latitude: float, longitude: float) -> str:
+	"""A GeoJSON point as a string: ``spread_map`` is a ``Geolocation`` field."""
+	return json.dumps(
+		{
+			"type": "FeatureCollection",
+			"features": [
+				{
+					"type": "Feature",
+					"properties": {"source": "field report"},
+					"geometry": {"type": "Point", "coordinates": [longitude, latitude]},
+				}
+			],
+		},
+		separators=(",", ":"),
+	)
 
 
 def _readiness(item: str, group: str, baseline: float, adjustment: float, metric: str) -> dict:

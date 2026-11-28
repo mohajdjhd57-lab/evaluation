@@ -15,6 +15,7 @@ Three trees and the people around them:
 from __future__ import annotations
 
 from evaluation.sample_data.clock import at, date_ago
+from evaluation.sample_data.records_masters import geojson
 
 BATTLEFIELD: dict[str, list[dict]] = {}
 
@@ -1036,9 +1037,9 @@ for _index, (
 		"insulation": ["@ins_mosul_north", "@ins_ramadi_east", "@ins_tikrit_south", "@ins_hawija_west"][
 			_index % 4
 		],
-		"location": ["@geo_mosul_west", "@geo_tal_afar", "@geo_tikrit_ridge", "@geo_baiji_refinery"][
-			_index % 4
-		],
+		"location": geojson(
+			["geo_mosul_west", "geo_tal_afar", "geo_tikrit_ridge", "geo_baiji_refinery"][_index % 4]
+		),
 		"date": date_ago(1 + _index % 5),
 		"observation_confidence": confidence,
 		"last_observed": at(1 + _index % 5, hour=7 + _index % 6),
@@ -1184,13 +1185,15 @@ BATTLEFIELD["Enemy Order of Battle"] = [
 		"latitude": 36.0 + (index % 6) * 0.07,
 		"longitude": 42.4 + (index % 5) * 0.09,
 		"mgrs": f"38S {['MB', 'LC', 'KC', 'MD', 'ME'][index % 5]} {1000 + index * 137} {2000 + index * 211}",
-		"location": [
-			"@geo_mosul_west",
-			"@geo_tal_afar",
-			"@geo_sinjar_road",
-			"@geo_ramadi_bridge",
-			"@geo_tikrit_ridge",
-		][index % 5],
+		"location": geojson(
+			[
+				"geo_mosul_west",
+				"geo_tal_afar",
+				"geo_sinjar_road",
+				"geo_ramadi_bridge",
+				"geo_tikrit_ridge",
+			][index % 5]
+		),
 		"governorate": ["@gov_nineveh", "@gov_nineveh", "@gov_nineveh", "@gov_anbar", "@gov_salah_aldin"][
 			index % 5
 		],

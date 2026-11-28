@@ -14,6 +14,8 @@ names rather than duplicating them.
 
 from __future__ import annotations
 
+import json
+
 from evaluation.sample_data.clock import date_ago
 
 MASTERS: dict[str, list[dict]] = {}
@@ -145,18 +147,42 @@ MASTERS["Insulation"] = [
 ]
 
 
-def _feature(latitude: float, longitude: float) -> dict:
-	"""A one-point GeoJSON collection, the shape the Geolocation field stores."""
-	return {
-		"type": "FeatureCollection",
-		"features": [
-			{
-				"type": "Feature",
-				"properties": {},
-				"geometry": {"type": "Point", "coordinates": [longitude, latitude]},
-			}
-		],
-	}
+def _feature(latitude: float, longitude: float) -> str:
+	"""A one-point GeoJSON collection, serialised the way Frappe stores it.
+
+	``Geolocation`` is a data-like field, not ``JSON``: Frappe only runs
+	``json.dumps`` for the latter, so a dict reaching the column is a ``TypeError``
+	from the driver (see ``_check_value_shapes`` in the coverage checker).
+	"""
+	return json.dumps(
+		{
+			"type": "FeatureCollection",
+			"features": [
+				{
+					"type": "Feature",
+					"properties": {},
+					"geometry": {"type": "Point", "coordinates": [longitude, latitude]},
+				}
+			],
+		},
+		separators=(",", ":"),
+	)
+
+
+#: ``geo_key -> (latitude, longitude)`` - one source for a point, so a record that
+#: sits at "Mosul West Bank" shows the same coordinates as the Geolocation record
+GEO_COORDINATES: dict[str, tuple[float, float]] = {}
+
+
+def geojson(key: str) -> str:
+	"""The GeoJSON string a ``Geolocation`` field stores, for a sample location.
+
+	``location`` and ``map`` are ``Geolocation`` columns, not links: they hold
+	GeoJSON, so a ``@geo_key`` reference there would store a docname in a map field.
+	Accepts the key with or without the ``@``.
+	"""
+	latitude, longitude = GEO_COORDINATES[key.lstrip("@")]
+	return _feature(latitude, longitude)
 
 
 _GEO_POINTS = [
@@ -288,12 +314,15 @@ MASTERS["Geolocation"] = [
 			else (f"Reported as {name} ({mgrs})" if system != "degrees" else "")
 		),
 		"map": _feature(latitude, longitude) if index in (0, 5) else None,
+		"_coordinates": (latitude, longitude),
 		# which observation produced this location (patched after the activity exists)
 		"source_activity": "@activity_patrol_01" if index == 0 else None,
 		"date": date_ago(6 + index * 2),
 	}
 	for index, (key, name, address, latitude, longitude, mgrs, system, status) in enumerate(_GEO_POINTS)
 ]
+
+GEO_COORDINATES.update({record["_key"]: record["_coordinates"] for record in MASTERS["Geolocation"]})
 
 
 # ---------------------------------------------------------------------------

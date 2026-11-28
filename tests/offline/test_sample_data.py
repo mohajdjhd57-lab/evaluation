@@ -231,6 +231,94 @@ class TestTrees(unittest.TestCase):
 class TestDataQuality(unittest.TestCase):
 	"""The data has to look like a sector, not like a fixture."""
 
+	def test_no_dict_values_outside_json_fields(self):
+		"""Frappe serialises dicts for JSON fields only; anything else reaches the driver."""
+		offenders = []
+		for doctype, rows in RECORDS.items():
+			meta_object = meta.get_meta(doctype)
+			for record in rows:
+				for name, value in record.items():
+					if name.startswith("_"):
+						continue
+					spec = meta_object.get(name)
+					if spec is None or spec.is_table:
+						continue
+					if isinstance(value, dict) and spec.fieldtype != "JSON":
+						offenders.append(f"{doctype}.{name} ({spec.fieldtype}) in {record['_key']}")
+					elif isinstance(value, (list, tuple)) and spec.fieldtype != "Table MultiSelect":
+						offenders.append(f"{doctype}.{name} list in {record['_key']}")
+		self.assertEqual(offenders, [])
+
+	def test_literal_links_name_documents_that_will_exist(self):
+		"""A link written as text must hit a seeded row or a fixed sample docname."""
+		from evaluation.sample_data.coverage import _known_docnames
+
+		known = _known_docnames(RECORDS)
+		offenders = []
+
+		def check(owner, record_key, name, spec, value, where=""):
+			if spec is None or not spec.is_link or not isinstance(value, str) or value.startswith("@"):
+				return
+			expected = known.get(spec.options or "")
+			if expected and value not in expected:
+				offenders.append(f"{owner}.{where}{name} = {value!r} ({record_key})")
+
+		for doctype, rows in RECORDS.items():
+			meta_object = meta.get_meta(doctype)
+			for record in rows:
+				for name, value in record.items():
+					spec = meta_object.get(name)
+					if spec is not None and spec.is_table and isinstance(value, list):
+						child = meta.all_meta().get(spec.options)
+						for row in value:
+							if isinstance(row, dict):
+								for child_name, child_value in row.items():
+									check(
+										spec.options,
+										record["_key"],
+										child_name,
+										child.get(child_name),
+										child_value,
+										f"{name}.",
+									)
+					else:
+						check(doctype, record["_key"], name, spec, value)
+		self.assertEqual(offenders, [])
+
+	def test_references_only_go_into_link_fields(self):
+		"""A "@key" in a Data or Geolocation field stores a docname where a value belongs."""
+		allowed = {("Data Change Log", "source_name")}
+		offenders = []
+		for doctype, rows in RECORDS.items():
+			meta_object = meta.get_meta(doctype)
+			for record in rows:
+				for name, value in record.items():
+					spec = meta_object.get(name)
+					if spec is None or spec.is_link or (doctype, name) in allowed:
+						continue
+					if isinstance(value, str) and value.startswith("@"):
+						offenders.append(f"{doctype}.{name} ({spec.fieldtype}) in {record['_key']}")
+		self.assertEqual(offenders, [])
+
+	def test_geolocation_values_are_valid_geojson_strings(self):
+		import json
+
+		seen = 0
+		for doctype, rows in RECORDS.items():
+			meta_object = meta.get_meta(doctype)
+			for record in rows:
+				for name, value in record.items():
+					spec = meta_object.get(name)
+					if spec is None or spec.fieldtype != "Geolocation" or not value:
+						continue
+					parsed = json.loads(value)
+					self.assertEqual(
+						parsed["type"], "FeatureCollection", f"{doctype}.{name} in {record['_key']}"
+					)
+					self.assertEqual(len(parsed["features"]), 1)
+					seen += 1
+		self.assertGreaterEqual(seen, 3, "the dataset should exercise the Geolocation fields")
+
 	def test_no_placeholder_values(self):
 		suspicious = {"todo", "tbd", "test", "foo", "bar", "xxx", "lorem ipsum", "n/a"}
 		found = []
