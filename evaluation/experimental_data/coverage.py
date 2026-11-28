@@ -30,6 +30,7 @@ from __future__ import annotations
 import datetime
 from dataclasses import dataclass, field
 
+from evaluation.experimental_data import clock
 from evaluation.experimental_data import meta as meta_module
 from evaluation.experimental_data.meta import Meta, derive_match
 
@@ -227,6 +228,11 @@ def check(records: dict[str, list[dict]]) -> Report:
 	_check_child_coverage(records, report)
 	_check_states(records, report)
 	_check_trees(records, report, keys)
+	_check_controller_rules(records, report)
+	_check_tree_declaration_order(records, report)
+	_check_master_uniqueness(records, report)
+	_check_varchar_lengths(records, report)
+	_check_personality_dates(records, report)
 	return report
 
 
@@ -500,6 +506,416 @@ def _check_value_shapes(meta: Meta, record: dict, report: Report, label: str) ->
 					label,
 					f"{name} is a {spec.fieldtype} field, not a table: Frappe rejects a list value",
 				)
+			)
+
+
+# ---------------------------------------------------------------------------
+# Controller rules
+# ---------------------------------------------------------------------------
+#: tree DocTypes whose controller insists that a child sits in its parent's unit
+SCOPED_TREES = {
+	"Force Arrangement": ("evaluation_unit", "parent_force_arrangement"),
+}
+
+#: tree DocTypes whose controller auto-sets is_group on the parent
+GROUP_TREES = {
+	"Force Arrangement": ("is_group", "parent_force_arrangement"),
+	"Enemy Order of Battle": ("is_group", "parent_enemy_ob"),
+}
+
+#: (doctype, start field, end field) pairs the controllers compare
+ORDERED_RANGES = {
+	"Operation Order": ("start_datetime", "end_datetime"),
+	"Evaluation Score Card": ("period_from", "period_to"),
+}
+
+
+def _as_datetime(value):
+	if value is None or value == "":
+		return None
+	if isinstance(value, datetime.datetime):
+		return value
+	if isinstance(value, datetime.date):
+		return datetime.datetime(*value.timetuple()[:3])
+	if isinstance(value, str):
+		try:
+			return datetime.datetime.fromisoformat(value)
+		except ValueError:
+			return None
+	return None
+
+
+def _check_controller_rules(records: dict[str, list[dict]], report: Report) -> None:
+	"""Re-implement, offline, the cross-field rules the controllers enforce.
+
+	Every bench run so far failed on a rule that only the *controller* knew about -
+	``Sub-units must belong to the same Evaluation Unit as their parent`` is the
+	first one data could have caught by itself. The rules below are the subset of
+	``validate*()`` that depend on the dataset alone, so the same mistake fails here
+	instead of on a site.
+	"""
+	for doctype, (unit_field, parent_field) in SCOPED_TREES.items():
+		by_key = {record["_key"]: record for record in records.get(doctype, [])}
+		for key, record in by_key.items():
+			parent = by_key.get((record.get(parent_field) or "").lstrip("@"))
+			if not parent:
+				continue
+			child_unit = record.get(unit_field)
+			parent_unit = parent.get(unit_field)
+			if parent_unit and child_unit != parent_unit:
+				report.findings.append(
+					Finding(
+						ERROR,
+						doctype,
+						key,
+						f"{unit_field} is {child_unit!r} but the parent {parent['_key']!r} is "
+						f"{parent_unit!r} - the controller refuses that",
+					)
+				)
+
+	for doctype, (group_field, parent_field) in GROUP_TREES.items():
+		children: dict[str, int] = {}
+		for record in records.get(doctype, []):
+			parent = (record.get(parent_field) or "").lstrip("@")
+			if parent:
+				children[parent] = children.get(parent, 0) + 1
+		for record in records.get(doctype, []):
+			has_children = children.get(record["_key"], 0) > 0
+			is_group = bool(record.get(group_field))
+			if has_children and not is_group:
+				report.findings.append(
+					Finding(
+						ERROR,
+						doctype,
+						record["_key"],
+						f"has {children[record['_key']]} child row(s) but {group_field} is 0",
+					)
+				)
+			elif is_group and not has_children:
+				report.findings.append(
+					Finding(
+						WARNING, doctype, record["_key"], f"{group_field} is 1 but the node has no children"
+					)
+				)
+
+	for doctype, (start_field, end_field) in ORDERED_RANGES.items():
+		for record in records.get(doctype, []):
+			start = _as_datetime(record.get(start_field))
+			end = _as_datetime(record.get(end_field))
+			if start and end and end < start:
+				report.findings.append(
+					Finding(
+						ERROR,
+						doctype,
+						record["_key"],
+						f"{end_field} {end} is earlier than {start_field} {start}",
+					)
+				)
+
+	_check_operation_tasks(records, report)
+	_check_operation_status(records, report)
+	_check_coordinates(records, report)
+	_check_score_card_subjects(records, report)
+	_check_criteria_groups(records, report)
+	_check_casualty_totals(records, report)
+
+
+def _check_operation_tasks(records: dict[str, list[dict]], report: Report) -> None:
+	for record in records.get("Operation Order", []):
+		start = _as_datetime(record.get("start_datetime"))
+		phases = [row.get("phase_name") for row in record.get("phases") or [] if row.get("phase_name")]
+		if len(phases) != len(set(phases)):
+			report.findings.append(
+				Finding(ERROR, "Operation Order", record["_key"], "duplicate phase name in phases")
+			)
+		for row in record.get("tasks") or []:
+			task_start = _as_datetime(row.get("start_datetime"))
+			due = _as_datetime(row.get("due_datetime"))
+			label = row.get("task_code") or row.get("task_name") or "task"
+			if start and task_start and task_start < start:
+				report.findings.append(
+					Finding(ERROR, "Operation Order", record["_key"], f"{label} starts before the operation")
+				)
+			if task_start and due and due < task_start:
+				report.findings.append(
+					Finding(ERROR, "Operation Order", record["_key"], f"{label} is due before it starts")
+				)
+
+
+def _check_operation_status(records: dict[str, list[dict]], report: Report) -> None:
+	for record in records.get("Operation Order", []):
+		if record.get("status") == "Active" and not record.get("assigned_forces"):
+			report.findings.append(
+				Finding(
+					ERROR,
+					"Operation Order",
+					record["_key"],
+					"status is Active but assigned_forces is empty - the controller refuses that",
+				)
+			)
+
+
+def _check_coordinates(records: dict[str, list[dict]], report: Report) -> None:
+	"""Latitude/longitude ranges, on every DocType that carries a pair."""
+	for doctype, rows in records.items():
+		if doctype not in ("Force Arrangement", "Enemy Order of Battle", "Intel Report", "Geolocation"):
+			continue
+		for record in rows:
+			latitude = record.get("latitude")
+			longitude = record.get("longitude")
+			try:
+				if latitude not in (None, "") and not -90 <= float(latitude) <= 90:
+					report.findings.append(
+						Finding(ERROR, doctype, record["_key"], f"latitude {latitude} is out of range")
+					)
+				if longitude not in (None, "") and not -180 <= float(longitude) <= 180:
+					report.findings.append(
+						Finding(ERROR, doctype, record["_key"], f"longitude {longitude} is out of range")
+					)
+			except (TypeError, ValueError):
+				report.findings.append(Finding(ERROR, doctype, record["_key"], "coordinates are not numbers"))
+
+
+def _check_score_card_subjects(records: dict[str, list[dict]], report: Report) -> None:
+	"""``subject_type`` and the subject link must agree, and only one may be set."""
+	subject_fields = {
+		"Personality": "personality",
+		"Army Chief": "army_chief",
+		"Force Arrangement": "force_arrangement",
+	}
+	for record in records.get("Evaluation Score Card", []):
+		expected = subject_fields.get(record.get("subject_type"))
+		if expected is None:
+			continue
+		if not record.get(expected):
+			report.findings.append(
+				Finding(
+					ERROR,
+					"Evaluation Score Card",
+					record["_key"],
+					f"subject_type is {record['subject_type']!r} but {expected} is empty",
+				)
+			)
+		for other in subject_fields.values():
+			if other != expected and record.get(other):
+				report.findings.append(
+					Finding(
+						ERROR,
+						"Evaluation Score Card",
+						record["_key"],
+						f"{other} is set but subject_type is {record['subject_type']!r}",
+					)
+				)
+
+
+def _check_criteria_groups(records: dict[str, list[dict]], report: Report) -> None:
+	criteria = {record["_key"]: record for record in records.get("Evaluation Criteria", [])}
+	weights = {record["_key"]: record.get("weight") for record in criteria.values()}
+	for record in records.get("Evaluation Criteria Group", []):
+		lines = record.get("criteria_lines") or []
+		if not lines:
+			report.findings.append(
+				Finding(ERROR, "Evaluation Criteria Group", record["_key"], "no criteria_lines")
+			)
+			continue
+		seen = set()
+		total = 0.0
+		for row in lines:
+			criterion = (row.get("criterion") or "").lstrip("@")
+			if criterion in seen:
+				report.findings.append(
+					Finding(
+						ERROR, "Evaluation Criteria Group", record["_key"], f"{criterion} is listed twice"
+					)
+				)
+			seen.add(criterion)
+			total += float(row.get("weight_override") or weights.get(criterion) or 0)
+		if total <= 0:
+			report.findings.append(
+				Finding(
+					ERROR,
+					"Evaluation Criteria Group",
+					record["_key"],
+					"the total weight is not greater than zero",
+				)
+			)
+
+
+def _check_casualty_totals(records: dict[str, list[dict]], report: Report) -> None:
+	"""The controller recomputes the totals from the lines; a lying total is a defect."""
+	for record in records.get("Casualty Report", []):
+		kia = sum(
+			int(row.get("count") or 0)
+			for row in record.get("personnel_lines") or []
+			if (row.get("casualty_type") or "") == "KIA"
+		)
+		wia = sum(
+			int(row.get("count") or 0)
+			for row in record.get("personnel_lines") or []
+			if (row.get("casualty_type") or "") == "WIA"
+		)
+		for field_name, expected in (("total_kia", kia), ("total_wia", wia)):
+			if (
+				field_name in record
+				and record[field_name] is not None
+				and int(record[field_name]) != expected
+			):
+				report.findings.append(
+					Finding(
+						ERROR,
+						"Casualty Report",
+						record["_key"],
+						f"{field_name} is {record[field_name]} but the personnel lines add up to {expected}",
+					)
+				)
+
+
+def _check_tree_declaration_order(records: dict[str, list[dict]], report: Report) -> None:
+	"""A tree node must be declared after its parent.
+
+	Frappe's ``NestedSet.on_update`` calls ``update_nsm``, which loads the parent with
+	``frappe.get_doc`` - so inserting a child whose parent does not exist yet raises
+	``DoesNotExistError``. A self-reference is invisible to :func:`order`, which works
+	on DocTypes, so the constraint has to be checked per row.
+	"""
+	for doctype, rows in records.items():
+		try:
+			meta = meta_module.get_meta(doctype)
+		except KeyError:
+			continue
+		if not meta.is_tree:
+			continue
+		parent_field = meta.nsm_parent_field or "parent_" + meta.name.lower().replace(" ", "_")
+		seen: set[str] = set()
+		for record in rows:
+			raw = record.get(parent_field) or ""
+			parent = raw.lstrip("@")
+			# a literal parent is a seeded row (a sub-category hanging off a core
+			# category): it exists on the site before the dataset runs at all
+			if parent and raw.startswith("@") and parent not in seen:
+				report.findings.append(
+					Finding(
+						ERROR,
+						doctype,
+						record["_key"],
+						f"declared before its parent {parent!r}: NestedSet.on_update needs the parent row to exist",
+					)
+				)
+			seen.add(record["_key"])
+
+
+#: ``frappe.database.database.VARCHAR_LEN`` - the column width every varchar-like
+#: fieldtype gets unless the DocType sets ``length``.
+VARCHAR_LIMIT = 140
+VARCHAR_TYPES = frozenset(
+	{"Data", "Link", "Dynamic Link", "Select", "Read Only", "Colour", "Color", "Icon", "Phone"}
+)
+
+
+def _check_varchar_lengths(records: dict[str, list[dict]], report: Report) -> None:
+	"""``Document._validate_length`` truncates nothing - it raises ``CharacterLengthExceeded``.
+
+	A 141-character ``Data`` value therefore fails on the bench, after the row before it
+	was already written. MariaDB stores these as ``varchar(140)`` (or the field's own
+	``length``), so the limit is known offline.
+	"""
+	for doctype, rows in records.items():
+		try:
+			meta = meta_module.get_meta(doctype)
+		except KeyError:
+			continue
+		for record in rows:
+			for label, value, limit in _varchar_values(meta, record):
+				if len(str(value)) > limit:
+					report.findings.append(
+						Finding(
+							ERROR,
+							doctype,
+							record["_key"],
+							f"{label} is {len(str(value))} characters, the column holds {limit}",
+						)
+					)
+
+
+def _varchar_values(meta, record: dict):
+	"""Yield ``(label, value, column width)`` for the varchar-like values a record sets."""
+
+	def width(definition) -> int:
+		return definition.length or VARCHAR_LIMIT
+
+	for definition in meta.fields:
+		if definition.fieldtype not in VARCHAR_TYPES:
+			continue
+		value = record.get(definition.fieldname)
+		if value:
+			yield definition.fieldname, value, width(definition)
+
+	for table_field, child_doctype in meta.child_tables().items():
+		try:
+			child_meta = meta_module.get_meta(child_doctype)
+		except KeyError:
+			continue
+		for row in record.get(table_field) or ():
+			for definition in child_meta.fields:
+				if definition.fieldtype not in VARCHAR_TYPES:
+					continue
+				value = row.get(definition.fieldname)
+				if value:
+					yield f"{table_field}.{definition.fieldname}", value, width(definition)
+
+
+def _check_master_uniqueness(records: dict[str, list[dict]], report: Report) -> None:
+	"""Rules that only make sense once the whole table is known.
+
+	``Evaluation Unit.validate`` enforces both of these in the controller, and both
+	fail *after* other rows were already written, so they have to fail offline:
+
+	* only one unit may be the default - the controller silently resets the others,
+	  which would mean the loader mutates a row it did not touch this run;
+	* an abbreviation is normalised (upper-cased, trimmed to ten characters) and
+	  then has to be unique.
+	"""
+	units = records.get("Evaluation Unit", [])
+	defaults = [row["_key"] for row in units if row.get("is_default")]
+	if len(defaults) > 1:
+		report.findings.append(
+			Finding(
+				ERROR,
+				"Evaluation Unit",
+				defaults[1],
+				f"more than one default unit ({', '.join(defaults)}): the controller keeps only the last one written",
+			)
+		)
+
+	seen: dict[str, str] = {}
+	for row in units:
+		abbreviation = (row.get("abbreviation") or "").strip().upper()[:10]
+		if not abbreviation:
+			continue
+		other = seen.get(abbreviation)
+		if other:
+			report.findings.append(
+				Finding(
+					ERROR,
+					"Evaluation Unit",
+					row["_key"],
+					f"abbreviation {abbreviation!r} is already used by {other}",
+				)
+			)
+		else:
+			seen[abbreviation] = row["_key"]
+
+
+def _check_personality_dates(records: dict[str, list[dict]], report: Report) -> None:
+	"""``Personality.validate`` refuses a date of birth in the future."""
+	today = clock.today().isoformat()
+	for row in records.get("Personality", []):
+		born = row.get("date_of_birth")
+		if not born:
+			continue
+		if str(born)[:10] > today:
+			report.findings.append(
+				Finding(ERROR, "Personality", row["_key"], f"date_of_birth {born} is in the future")
 			)
 
 

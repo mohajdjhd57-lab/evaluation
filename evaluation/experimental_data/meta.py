@@ -44,6 +44,7 @@ class Field:
 	default: object = None
 	read_only: bool = False
 	in_list_view: bool = False
+	length: int = 0
 
 	@property
 	def is_link(self) -> bool:
@@ -128,6 +129,7 @@ def build_meta(data: dict, module: str) -> Meta:
 			default=field.get("default"),
 			read_only=bool(field.get("read_only")),
 			in_list_view=bool(field.get("in_list_view")),
+			length=int(field.get("length") or 0),
 		)
 		for field in data.get("fields", [])
 		if field.get("fieldname") and field.get("fieldtype") not in LAYOUT

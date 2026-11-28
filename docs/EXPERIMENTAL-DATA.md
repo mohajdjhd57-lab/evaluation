@@ -180,12 +180,25 @@ order → targets) are appended in the same pass via `_append`.
 | Value shapes | a dict only in a `JSON` field, a list only in a table - a `Geolocation` field holds a GeoJSON **string** |
 | Idempotency | every record has a business key, and no two share one |
 | Child tables | all 33 have rows, and at least one parent carries two or more |
-| Trees | every tree DocType has a second level |
+| Trees | every tree DocType has a second level, and a node is declared **after** its parent (Frappe's `NestedSet.on_update` loads the parent row) |
 | States | every submittable DocType has drafts and submitted documents; cancelled is covered on five |
 | Workflows | every action is legal from the state the record is in |
 | Order | the insertion order respects every single link |
 | Dates | event dates are in the past (the validators reject the future), personal dates may be old |
+| Controller rules | the cross-field rules of `validate*()` that depend only on the dataset: a sub-unit shares its parent's `evaluation_unit`, `is_group` matches the children a node actually has, date ranges are ordered, a score card has one subject, a casualty total matches its personnel lines |
+| Master uniqueness | one default `Evaluation Unit` (the controller silently clears the others), unique abbreviations after the controller's upper-case/10-character normalisation, no date of birth in the future |
+| Column widths | no `Data`/`Link`/`Select` value longer than its column - 140 characters unless the DocType sets `length`; `Document._validate_length` raises rather than truncating |
 | Voice | no `todo`/`tbd`/`lorem ipsum`-style placeholders |
+
+The *controller rules* row exists because of a bench failure: `Force Arrangement`
+refused the tree with *"Sub-units must belong to the same Evaluation Unit as their
+parent"* after every offline check had passed.  The rule was in the controller, not in
+the DocType metadata, so nothing could see it.  The lesson generalises - **any `validate()`
+rule that reads only the declarations has to be re-implemented in
+`evaluation/experimental_data/coverage.py`**, or the site is the first place it runs.
+`tests/offline` breaks the dataset on purpose (an over-long value, two default units, a
+duplicate abbreviation, a future birthday, a child declared before its parent, a
+sub-unit with the wrong unit) and expects `check()` to notice.
 
 All of it runs without a database, which is why it runs on every pull request
 (`.github/workflows/ci.yml`, step *Sample data coverage*), and as
@@ -208,9 +221,9 @@ names a document that will exist, and every GeoJSON value parses.
 ```bash
 cd ~/frappe-bench
 bench --site <site> migrate                      # schema first
-bench --site <site> execute evaluation.experimental_data.create_experimental_data
 bench --site <site> execute evaluation.experimental_data.create_experimental_data   # must change nothing
 bench --site <site> execute evaluation.experimental_data.verify_experimental_data
+bench --site <site> execute evaluation.experimental_data.delete_experimental_data   # optional round trip
 bench --site <site> clear-cache
 ```
 
@@ -218,13 +231,13 @@ bench --site <site> clear-cache
 `--kwargs '{"verbose": True}'`, not `false`/`true`. (*Not* needed for the commands
 above - `create_sample_data` and `delete_sample_data` print their summary by default.)
 
-`create_sample_data` prints one line per DocType and a total:
+`create_experimental_data` prints one line per DocType and a total:
 
 ```
   Evaluation Unit                     6 created,   0 already there
   Force Arrangement                  14 created,   0 already there
   ...
-Sample data: 234 document(s) created, 0 already present
+Experimental data: 234 document(s) created, 0 already present
 ```
 
 The loader checks the declarations before it writes anything: if the dataset is
@@ -233,7 +246,7 @@ incomplete it raises instead of leaving half a dataset behind, and points at
 particular site may not have (a `Currency` that was never enabled, a `Country`) are left
 empty with a `!` note rather than failing the whole load.
 
-`verify_sample_data` returns `{"doctypes": {...}, "missing": [...]}` - an empty
+`verify_experimental_data` returns `{"doctypes": {...}, "missing": [...]}` - an empty
 `missing` list means the site matches the declarations.
 
 Both `verify` and `delete` find a record by the same business key the loader uses, so
@@ -252,10 +265,23 @@ deliberate (they are what the review queue and the target list show).
 bench --site <site> execute evaluation.experimental_data.delete_experimental_data
 ```
 
-Documents are deleted in reverse dependency order, and the by-products of the activity
-engine (auto intel reports, review-queue rows, entity-match candidates) go with them.
-Use it on a scratch site: it deletes by business key, so it will also remove records you
-edited - not records you created.
+Deletion has to satisfy three framework rules, and only one of them is visible in the
+declarations - so `dataset.deletion_order()` and the loader take care of all three:
+
+| Rule | What the loader does |
+|---|---|
+| `delete_doc` rejects a **submitted** document, and `force=1` does not change that (`PermissionError` unless it is cancelled) | a record the dataset submitted, or approved through a workflow, is cancelled first, then deleted |
+| `NestedSet.on_trash` refuses a node that still has children | each tree is walked deepest-first, so `lft`/`rgt` stay consistent without `ignore_on_trash` |
+| `Data Change Log` and `Data Review Decision` raise from `on_trash` by design (append-only audit) | only these two get `ignore_on_trash=True` - the rows the dataset wrote must go, or they dangle from activities that no longer exist. The set lives in `dataset.AUDIT_DOCTYPES`, and a test compares it with the controllers |
+
+Master records are reached last, so `MasterRecord.on_trash` (which refuses a record that
+is still linked) never fires on the way down. Documents are deleted in reverse dependency
+order, and the by-products of the activity engine (auto intel reports, review-queue rows,
+entity-match candidates) go with them. A document that still cannot be removed - typically
+a row a human linked to after loading - is reported as `skipped` and the run continues, so
+a half-deleted dataset can be cleaned up rather than stranding the site. Use it on a
+scratch site: it deletes by business key, so it will also remove records you edited - not
+records you created.
 
 ---
 

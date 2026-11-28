@@ -1054,6 +1054,34 @@ for _index, (
 	BATTLEFIELD["Force Arrangement"].append(_record)
 
 
+def _settle_force_tree():
+	"""Make the tree agree with the controller, the way the controller would.
+
+	``validate_force`` cascades the evaluation unit down the tree and throws when a
+	child disagrees with its parent, and it turns a parent with children into a
+	group. The dataset cannot rely on that being done for it - a rejected insert
+	stops the load - so the same two rules are applied here, once, after the tree is
+	complete.
+	"""
+	records = BATTLEFIELD["Force Arrangement"]
+	by_key = {record["_key"]: record for record in records}
+	has_children: set[str] = set()
+
+	for record in records:
+		parent_key = (record.get("parent_force_arrangement") or "").lstrip("@")
+		if parent_key:
+			has_children.add(parent_key)
+			parent = by_key.get(parent_key)
+			if parent and parent.get("evaluation_unit"):
+				record["evaluation_unit"] = parent["evaluation_unit"]
+
+	for record in records:
+		record["is_group"] = 1 if record["_key"] in has_children else 0
+
+
+_settle_force_tree()
+
+
 # ---------------------------------------------------------------------------
 # Enemy Order of Battle - the opposing force, mapped to the friendly picture
 # ---------------------------------------------------------------------------

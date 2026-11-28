@@ -12,6 +12,9 @@ a validator has no sample data behind it, so nobody would notice it breaking.
 
 from __future__ import annotations
 
+import ast
+import copy
+import json
 import subprocess
 import sys
 import unittest
@@ -22,8 +25,11 @@ if str(APP_ROOT) not in sys.path:
 	sys.path.insert(0, str(APP_ROOT))
 
 from evaluation.experimental_data import RECORDS, coverage_report, meta, plan  # noqa: E402
+from evaluation.experimental_data import coverage  # noqa: E402
 from evaluation.experimental_data.dataset import (  # noqa: E402
+	AUDIT_DOCTYPES,
 	child_row_count,
+	deletion_order,
 	dependency_graph,
 	document_count,
 	order,
@@ -371,18 +377,20 @@ class TestDataQuality(unittest.TestCase):
 		self.assertEqual(problems, [])
 
 	def test_the_story_is_coherent(self):
-		"""The units, targets and reports all belong to the same sector."""
-		units = {record["evaluation_unit"] for record in RECORDS["Force Arrangement"]}
-		self.assertEqual(
-			units,
-			{
-				"@unit_north",
-				"@unit_alpha",
-				"@unit_alpha_fires",
-				"@unit_bravo",
-				"@unit_bravo_manoeuvre",
-				"@unit_alpha_recon",
-			},
+		"""The units, targets and reports all belong to the same sector.
+
+		``Force Arrangement.validate_force`` refuses a child whose ``evaluation_unit``
+		differs from its parent's, so the force tree is scoped to the root's unit and
+		every branch inherits it (``_settle_force_tree``).  The dataset still declares
+		the other units - the organisation exists - but no force row may carry one.
+		"""
+		units = {record.get("evaluation_unit") for record in RECORDS["Force Arrangement"]}
+		self.assertEqual(units, {"@unit_north"})
+		declared = {record["_key"] for record in RECORDS["Evaluation Unit"]}
+		self.assertLessEqual(
+			{value.lstrip("@") for value in units if value},
+			declared,
+			"every force row must point at a declared Evaluation Unit",
 		)
 		governorates = {
 			record["governorate_name"]
@@ -460,6 +468,132 @@ class TestDataLayers(unittest.TestCase):
 		self.assertIs(legacy.delete_sample_data, legacy.delete_experimental_data)
 		self.assertIs(legacy.verify_sample_data, legacy.verify_experimental_data)
 		self.assertEqual(legacy.document_count(legacy.RECORDS), document_count(RECORDS))
+
+
+class TestDeletionOrder(unittest.TestCase):
+	"""Delete has to satisfy two framework rules; both are decided here, not on the site.
+
+	``delete_doc`` refuses a submitted document even with ``force=1``, and
+	``NestedSet.on_trash`` refuses a node that still has children.  Only the second one
+	is visible from the dataset - the loader cancels first, then deletes.
+	"""
+
+	def test_every_record_is_deleted_exactly_once(self):
+		for doctype in order():
+			rows = deletion_order(doctype)
+			self.assertEqual(
+				sorted(row["_key"] for row in rows),
+				sorted(row["_key"] for row in RECORDS[doctype]),
+				f"deletion_order dropped or duplicated a row of {doctype}",
+			)
+
+	def test_trees_are_deleted_leaf_first(self):
+		checked = 0
+		for doctype in order():
+			spec = meta.get_meta(doctype)
+			if not spec.is_tree:
+				continue
+			position = {row["_key"]: index for index, row in enumerate(deletion_order(doctype))}
+			parent_field = spec.nsm_parent_field or "parent_" + doctype.lower().replace(" ", "_")
+			for row in RECORDS[doctype]:
+				parent = (row.get(parent_field) or "").lstrip("@")
+				if not parent or parent not in position:
+					continue
+				self.assertLess(
+					position[row["_key"]],
+					position[parent],
+					f"{doctype}[{row['_key']}] would be deleted after its parent {parent}",
+				)
+				checked += 1
+		self.assertGreater(checked, 0, "no tree rows to check - has the dataset gone flat?")
+
+	def test_non_trees_keep_declaration_order(self):
+		for doctype in order():
+			if meta.get_meta(doctype).is_tree:
+				continue
+			self.assertEqual(
+				[row["_key"] for row in deletion_order(doctype)],
+				[row["_key"] for row in RECORDS[doctype]],
+			)
+
+	def test_append_only_doctypes_are_the_ones_that_refuse_deletion(self):
+		"""``on_trash`` that always raises means ``force=1`` is not enough.
+
+		The loader passes ``ignore_on_trash`` for exactly :data:`AUDIT_DOCTYPES`; if a
+		controller grows such a guard without the set growing with it, teardown would
+		stop half way - on the site, not here.
+		"""
+		guarded = set()
+		for path in (APP_ROOT / "evaluation").rglob("doctype/*/*.py"):
+			tree = ast.parse(path.read_text())
+			for node in tree.body:
+				if not isinstance(node, ast.ClassDef):
+					continue
+				for function in node.body:
+					if not isinstance(function, ast.FunctionDef) or function.name != "on_trash":
+						continue
+					raises = any("throw" in ast.dump(statement) for statement in ast.walk(function))
+					if raises:
+						guarded.add(_doctype_of(path))
+		self.assertEqual(guarded, set(AUDIT_DOCTYPES))
+
+
+class TestCoverageCatchesBenchFailures(unittest.TestCase):
+	"""Each case below failed on the bench at least once, or would have.
+
+	The dataset is copied and broken on purpose; ``check()`` has to notice.  A blind
+	spot here costs a full migrate/build/restart round on the owner's site.
+	"""
+
+	def setUp(self):
+		self.records = copy.deepcopy(RECORDS)
+
+	def errors(self):
+		return [finding for finding in coverage.check(self.records).findings if finding.severity == "error"]
+
+	def test_notices_a_value_longer_than_its_column(self):
+		self.records["Personality"][0]["first_name"] = "x" * 200
+		self.assertTrue(any("column holds" in finding.message for finding in self.errors()))
+
+	def test_notices_two_default_units(self):
+		for record in self.records["Evaluation Unit"][:2]:
+			record["is_default"] = 1
+		self.assertTrue(any("default unit" in finding.message for finding in self.errors()))
+
+	def test_notices_a_duplicate_abbreviation(self):
+		first, second = self.records["Evaluation Unit"][:2]
+		second["abbreviation"] = f" {first['abbreviation'].lower()} "
+		self.assertTrue(any("abbreviation" in finding.message for finding in self.errors()))
+
+	def test_notices_a_birthday_in_the_future(self):
+		self.records["Personality"][0]["date_of_birth"] = "2099-01-01"
+		self.assertTrue(any("date_of_birth" in finding.message for finding in self.errors()))
+
+	def test_notices_a_child_declared_before_its_parent(self):
+		rows = self.records["Force Arrangement"]
+		parent = next(row for row in rows if row.get("parent_force_arrangement"))
+		rows.remove(parent)
+		rows.insert(0, parent)
+		self.assertTrue(any("declared before its parent" in finding.message for finding in self.errors()))
+
+	def test_notices_a_child_whose_unit_differs_from_its_parent(self):
+		"""The run-9 failure: ``validate_force`` throws on the bench."""
+		rows = self.records["Force Arrangement"]
+		child = next(row for row in rows if row.get("parent_force_arrangement"))
+		child["evaluation_unit"] = "@unit_bravo"
+		self.assertTrue(any("evaluation_unit is" in finding.message for finding in self.errors()))
+
+
+def _doctype_of(path: Path) -> str:
+	"""The DocType a controller file belongs to, as declared in its own JSON."""
+	for candidate in path.parent.glob("*.json"):
+		try:
+			data = json.loads(candidate.read_text())
+		except (OSError, json.JSONDecodeError):
+			continue
+		if isinstance(data, dict) and data.get("name"):
+			return data["name"]
+	return path.parent.name
 
 
 class TestLoaderContracts(unittest.TestCase):

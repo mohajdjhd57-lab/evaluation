@@ -4,6 +4,53 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## 2026-11-28 — bench run 9: the controller is the specification
+
+Run 9 was green except for one thing: `create_experimental_data` aborted on
+`Force Arrangement [fa_3rd_bde]` with *"Sub-units must belong to the same Evaluation Unit
+as their parent (Northern Evaluation Directorate)"*. Every offline gate had passed - the
+rule lives in `validate_force()`, not in the DocType metadata, so nothing could see it.
+The dataset was wrong (branches declared their own units under a Northern parent) **and**
+the checker was blind. Both are fixed, and the delete path - never exercised on a bench -
+was audited against the framework before it could fail the same way.
+
+### Fixed
+- **The force tree is scoped to one evaluation unit.** New `_settle_force_tree()` in
+  `records_battlefield.py` cascades the root's `evaluation_unit` down
+  `parent_force_arrangement` and sets `is_group` from the children a node actually has,
+  exactly as the controller would. The semantic change: branches now report under the
+  parent's unit (`fa_3rd_bde`, `fa_5th_arty`, `fa_9th_bn`, ... -> Northern), overriding the
+  per-branch units declared earlier. The other units still exist in the organisation tree.
+- **Delete would have stopped on the first submitted document.** `delete_doc` rejects a
+  submitted row even with `force=1` (`check_permission_and_not_submitted` ignores it), and
+  the dataset submits six documents and approves several through workflows. Teardown now
+  cancels first, then deletes.
+- **Delete would have stopped on a tree parent and on the audit tables.** `NestedSet.on_trash`
+  refuses a node with children, so trees are now walked leaf-first
+  (`dataset.deletion_order()`); `Data Change Log` and `Data Review Decision` raise from
+  `on_trash` by design, so only those two are deleted with `ignore_on_trash=True`
+  (declared once, in `dataset.AUDIT_DOCTYPES`). A row that still cannot be removed is
+  reported as `skipped` instead of aborting the run.
+
+### Added
+- **The controller's cross-field rules are now offline checks** (`coverage.py`):
+  scoped trees, `is_group` vs. actual children, ordered date ranges, operation task phases,
+  a single score-card subject, criteria-group duplicates and zero weights, casualty totals
+  against personnel lines, one default unit, unique abbreviations after normalisation, no
+  future date of birth, and **column widths** (`Data`/`Link`/`Select` are `varchar(140)`
+  unless the DocType sets `length`; `_validate_length` raises rather than truncating).
+- **Trees must be declared parents-first** - `NestedSet.on_update` loads the parent row, so
+  a child declared before its parent fails on the site and nowhere else.
+- Ten new offline tests (282 total): deletion order covers every record exactly once,
+  trees are leaf-first, non-trees keep declaration order, `AUDIT_DOCTYPES` matches the
+  controllers that refuse deletion, and six deliberate dataset breakages are caught by
+  `check()`.
+
+### Changed
+- `docs/EXPERIMENTAL-DATA.md`: the checks table grew the controller rules, the widths, and
+  the parents-first rule; *Removing it* now documents the three framework rules delete has
+  to satisfy and the `skipped` behaviour.
+
 ## 2026-11-28 — bench run 8: the layers get names, the order gets honest
 
 The third attempt on `frappe.com` loaded fifteen DocTypes, then stopped on

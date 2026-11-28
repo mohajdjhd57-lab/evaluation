@@ -180,6 +180,53 @@ def _describe_cycle(graph: dict[str, set[str]], remaining: list[str]) -> str:
 # ---------------------------------------------------------------------------
 # Summaries
 # ---------------------------------------------------------------------------
+AUDIT_DOCTYPES = frozenset({"Data Change Log", "Data Review Decision"})
+"""DocTypes whose ``on_trash`` refuses deletion on purpose.
+
+Both are append-only audit trails: the controller raises ``PermissionError`` for every
+caller, ``force=1`` included.  The dataset still has to remove the rows it wrote -
+otherwise they dangle from activities that no longer exist - so teardown passes
+``ignore_on_trash=True`` for exactly these DocTypes and nothing else.  The rule is
+declared here, next to the dataset, so a future append-only DocType cannot be added
+without this set being revisited (``tests/offline`` compares it against the
+controllers).
+"""
+
+
+def deletion_order(doctype: str, records: dict[str, list[dict]] | None = None) -> list[dict]:
+	"""The records of ``doctype`` in the order they have to be deleted.
+
+	Two framework rules decide this order:
+
+	* ``delete_doc`` walks ``reversed(order())`` so that a master is only reached
+	  after every document that links to it is gone - ``MasterRecord.on_trash``
+	  refuses to remove a record that is still referenced.
+	* ``NestedSet.on_trash`` refuses to remove a node that still has children, so
+	  inside one tree the deepest node has to go first.  ``force=1`` does not skip
+	  that check (only ``ignore_on_trash`` does, which would leave ``lft``/``rgt``
+	  inconsistent).
+
+	The result is therefore: non-tree DocTypes in declaration order, tree DocTypes
+	sorted by depth descending, stable within one depth.
+	"""
+	records = records if records is not None else RECORDS
+	rows = records.get(doctype, [])
+	meta = meta_module.get_meta(doctype)
+	if not meta.is_tree:
+		return list(rows)
+
+	parent_field = meta.nsm_parent_field or "parent_" + meta.name.lower().replace(" ", "_")
+	by_key = {row["_key"]: row for row in rows}
+
+	def depth(row: dict, seen: frozenset[str] = frozenset()) -> int:
+		parent = (row.get(parent_field) or "").lstrip("@")
+		if not parent or parent in seen or parent not in by_key:
+			return 0
+		return 1 + depth(by_key[parent], seen | {row["_key"]})
+
+	return sorted(rows, key=depth, reverse=True)
+
+
 def document_count(records: dict[str, list[dict]] | None = None) -> int:
 	records = records if records is not None else RECORDS
 	return sum(len(rows) for rows in records.values())

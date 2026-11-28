@@ -27,7 +27,13 @@ from __future__ import annotations
 import frappe
 
 from evaluation.experimental_data import meta as meta_module
-from evaluation.experimental_data.dataset import DEFERRED_LINKS, RECORDS, order
+from evaluation.experimental_data.dataset import (
+	AUDIT_DOCTYPES,
+	DEFERRED_LINKS,
+	RECORDS,
+	deletion_order,
+	order,
+)
 from evaluation.experimental_data.meta import derive_match
 
 
@@ -321,9 +327,33 @@ def delete_experimental_data(verbose: bool = False, commit: bool = True) -> dict
 
 	Only documents the dataset declares are touched, matched by business key; core
 	reference rows are never candidates, so this cannot empty the reference tables.
+
+	Two framework constraints decide the order, and both bite only on a bench:
+
+	* ``delete_doc`` refuses a submitted document **even with** ``force=1**
+	  (``check_permission_and_not_submitted`` ignores ``force``), so anything the
+	  dataset submitted or approved through a workflow is cancelled first.
+	* ``NestedSet.on_trash`` refuses a node that still has children, so each tree is
+	  walked leaf first (see :func:`evaluation.experimental_data.dataset.deletion_order`).
+
+	A document that cannot be removed - typically a row a human linked to afterwards -
+	is reported and skipped instead of aborting the run, so a half-deleted dataset can
+	still be retried.
 	"""
 	deleted: dict[str, int] = {}
-	generated = _generated_names()
+	skipped: list[tuple[str, str, str]] = []
+
+	# documents the activity engine raised from the observations are the most
+	# derived rows on the site, so they go before anything that points at them
+	for doctype, names in _generated_names().items():
+		for name in names:
+			if _delete_one(doctype, name, skipped):
+				deleted[doctype] = deleted.get(doctype, 0) + 1
+
+	# the extraction engine's rows hang off the observations too; they have to be found
+	# while the activities still exist (``_activities`` reads docnames from the site)
+	for doctype, count in cleanup_review_rows(skipped).items():
+		deleted[doctype] = deleted.get(doctype, 0) + count
 
 	# identities are resolved in insertion order, because a child's business key may
 	# point at its parent's docname; deletion then runs the other way round
@@ -333,30 +363,47 @@ def delete_experimental_data(verbose: bool = False, commit: bool = True) -> dict
 		meta = meta_module.get_meta(doctype)
 		if meta.istable:
 			continue
-		for record in RECORDS[doctype]:
+		for record in deletion_order(doctype):
 			name = index.get(record["_key"])
 			if not name:
 				continue
-			if frappe.db.exists(doctype, name):
-				frappe.delete_doc(doctype, name, force=1, ignore_permissions=True)
+			if _delete_one(doctype, name, skipped):
 				deleted[doctype] = deleted.get(doctype, 0) + 1
 		if commit:
 			frappe.db.commit()
 
-	# documents the activity engine created from the observations
-	for doctype, names in generated.items():
-		for name in names:
-			if frappe.db.exists(doctype, name):
-				frappe.delete_doc(doctype, name, force=1, ignore_permissions=True)
-				deleted[doctype] = deleted.get(doctype, 0) + 1
-	cleanup_review_rows()
-	if commit:
-		frappe.db.commit()
-
+	total = sum(deleted.values())
 	if verbose:
-		total = sum(deleted.values())
 		print(f"Experimental data: {total} document(s) deleted")
+		for doctype, name, reason in skipped:
+			print(f"  skipped {doctype} {name}: {reason}")
 	return deleted
+
+
+def _delete_one(doctype: str, name: str, skipped: list[tuple[str, str, str]]) -> bool:
+	"""Delete one document, cancelling it first when it is submitted."""
+	if not name or not frappe.db.exists(doctype, name):
+		return False
+	try:
+		doc = frappe.get_doc(doctype, name)
+		if doc.meta.is_submittable and doc.docstatus == 1:
+			# ``delete_doc`` rejects submitted rows whatever ``force`` says
+			doc.flags.ignore_permissions = True
+			doc.cancel()
+		frappe.delete_doc(
+			doctype,
+			name,
+			force=1,
+			ignore_permissions=True,
+			# the two audit DocTypes raise from on_trash by design; ``force`` does not
+			# skip that, only this flag does - see dataset.AUDIT_DOCTYPES
+			ignore_on_trash=doctype in AUDIT_DOCTYPES,
+		)
+	except Exception as exc:  # noqa: BLE001 - one stuck row must not strand the rest
+		reason = str(exc).strip().splitlines()
+		skipped.append((doctype, name, reason[0] if reason else exc.__class__.__name__))
+		return False
+	return True
 
 
 def _activities() -> list[str]:
@@ -396,12 +443,13 @@ def _generated_names() -> dict[str, list[str]]:
 	return out
 
 
-def cleanup_review_rows() -> int:
+def cleanup_review_rows(skipped: list[tuple[str, str, str]] | None = None) -> dict[str, int]:
 	"""Delete review-queue rows the extraction engine created from sample activities."""
+	skipped = skipped if skipped is not None else []
 	activities = _activities()
 	if not activities:
-		return 0
-	removed = 0
+		return {}
+	removed: dict[str, int] = {}
 	for doctype in ("Data Review Queue", "Entity Match Candidate", "Data Change Log"):
 		rows = frappe.get_all(
 			doctype,
@@ -410,8 +458,8 @@ def cleanup_review_rows() -> int:
 			limit_page_length=0,
 		)
 		for name in rows:
-			frappe.delete_doc(doctype, name, force=1, ignore_permissions=True)
-			removed += 1
+			if _delete_one(doctype, name, skipped):
+				removed[doctype] = removed.get(doctype, 0) + 1
 	return removed
 
 
