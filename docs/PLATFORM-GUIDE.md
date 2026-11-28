@@ -544,7 +544,7 @@ def execute(filters=None):
 ```
 
 A report's `filters` fixture field is a **child table** (`Report Filter`) — a list of rows,
-never a JSON string (see §16.2; this repo shipped that bug and it stopped `install-app`).
+never a JSON string (see §16.3; this repo shipped that bug and it stopped `install-app`).
 
 ---
 
@@ -603,7 +603,52 @@ Any `*.json` under `<app>/<module>/<folder>/<name>/<name>.json` is imported on
 skipped, changed ones overwrite the document (`ignore_version=True`). That is why fixtures
 are the right place for anything that must exist on every site.
 
-### 16.2 Shape rules (two hard-won ones)
+### 16.2 Three traps that only show up on an upgraded site
+
+**A standard record cannot be edited, ever.** `Report.validate` throws *"Cannot edit a
+standard report"* whenever `frappe.db.get_value("Report", name, "is_standard") == "Yes"` -
+including the save that would clear the flag. `Dashboard Chart.validate` is equally strict
+outside developer mode. If you take over a record that an earlier version created as
+standard, clear the flag with `frappe.db.set_value(doctype, name, "is_standard", 0,
+update_modified=False)` **before** `save()`:
+
+```python
+def adopt(doctype, name, values):
+	if frappe.db.has_column(doctype, "is_standard") and frappe.db.get_value(doctype, name, "is_standard") in (
+		1,
+		"Yes",
+	):
+		frappe.db.set_value(doctype, name, "is_standard", 0, update_modified=False)
+	doc = frappe.get_doc(doctype, name)
+	doc.update(values)
+	doc.save(ignore_permissions=True)
+```
+
+**A Query Report is handed exactly the filters the user filled in.** `query_report.js`
+(`get_filter_values`) drops empty ones, and `execute_query_report` passes that dict straight
+to `frappe.db.sql`, so any `%(name)s` placeholder that is missing raises `KeyError` - a 500
+on the page, not a friendly "no filter". Either write queries that do not take optional
+placeholders, or fill the gaps once for every report:
+
+```python
+# hooks.py
+override_doctype_class = {"Report": ["myapp.overrides.MyReport"]}
+
+
+# myapp/overrides.py
+class MyReport(Report):
+	def execute_query_report(self, filters):
+		for row in self.get("filters") or []:
+			filters.setdefault(row.fieldname, None)
+		return super().execute_query_report(filters)
+```
+
+**A tree DocType with rows but no root renders a blank page.** `treeview.js::get_root` reads
+`r.message[0].value`; when the server returns `[]` the browser logs *"Unable to handle
+success response {message: Array(0)}"* and no tree appears. Seed a root (`nsm_parent_field`
+empty) or check for it in your health command.
+
+### 16.3 Shape rules (two hard-won ones)
 
 | Rule | Failure if broken |
 |---|---|
@@ -612,7 +657,7 @@ are the right place for anything that must exist on every site.
 
 `preflight.check_fixture_shapes()` enforces the first for every fixture this app ships.
 
-### 16.3 Developer mode writes standard documents back into your source tree
+### 16.4 Developer mode writes standard documents back into your source tree
 
 `Report.on_update`, `PrintFormat.on_update` and friends call `export_doc()`, which calls
 `frappe/modules/export_file.py: write_document_file()`: when the record is standard **and**
@@ -629,7 +674,7 @@ at runtime and keep `is_standard = 0`. Do not do both — that is two sources of
 (Removing the file by hand does not help: the record is still in the database and will be
 exported again on the next save.)
 
-### 16.4 A `doc_events["*"]` entry is a tax on every app on the site
+### 16.5 A `doc_events["*"]` entry is a tax on every app on the site
 
 `Document.run_method` composes `doc_events[doctype][event]` **and** `doc_events["*"][event]`,
 so a wildcard handler runs on every insert/save/delete of every DocType of every installed
@@ -657,7 +702,7 @@ The value of an event key is a **list** of dotted paths; Frappe composes them in
 the common rules can run before the DocType-specific ones. If you need a handler on another
 app's DocType (this app clears its scope cache from `User`), add that DocType explicitly.
 
-### 16.5 Patches are skipped on install
+### 16.6 Patches are skipped on install
 
 `install_app()` calls `set_all_patches_as_completed(app)`, so a fresh site records every
 patch in `patches.txt` as done without running it. Patches exist for **existing** sites;

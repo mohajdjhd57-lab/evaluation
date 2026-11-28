@@ -717,8 +717,18 @@ def _ensure_charts_and_cards() -> None:
 	_CHARTS_AND_CARDS_BUILT = True
 
 
+#: frappe-charts only reads ``Dashboard Chart.color`` for line and bar charts
+#: (``chart_widget.js: get_chart_colors`` -> ``colors = [this.chart_doc.color || []]``).
+#: Left empty that array holds an empty string and the browser logs
+#: ``"" is not a valid color`` for every such chart on the page.
+DEFAULT_CHART_COLOR = "light-blue"
+
+
 def chart_values(chart: dict, module: str) -> dict:
 	"""Field values for one ``Dashboard Chart`` record."""
+	color = chart.get("color")
+	if not color and chart.get("type") in ("Line", "Bar"):
+		color = DEFAULT_CHART_COLOR
 	return {
 		"chart_name": chart["chart_name"],
 		"chart_type": chart["chart_type"],
@@ -729,6 +739,7 @@ def chart_values(chart: dict, module: str) -> dict:
 		"group_by_type": chart.get("group_by_type", "Count"),
 		"number_of_groups": chart.get("number_of_groups", 0),
 		"type": chart["type"],
+		"color": color,
 		"timespan": chart.get("timespan", "Last Year"),
 		"time_interval": chart.get("time_interval", "Monthly"),
 		"timeseries": 1 if chart.get("based_on") else 0,

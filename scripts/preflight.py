@@ -379,6 +379,19 @@ def check_hooks(result: Result) -> None:
 		if not list((APP / "public").rglob(asset)):
 			result.error(f"hooks.py: bundle asset {match.group(1)!r} not found under evaluation/public")
 
+	# override_doctype_class replaces a DocType controller for the whole site: a typo in the
+	# path is an ImportError on the first validation of that DocType, not an import-time error
+	override_block = re.search(r"^override_doctype_class\s*=\s*\{(.*?)^\}", source, re.MULTILINE | re.DOTALL)
+	for dotted in re.findall(r'"(evaluation\.[\w.]+)"', override_block.group(1) if override_block else ""):
+		module_path, _, classname = dotted.rpartition(".")
+		target = APP.parent / (module_path.replace(".", "/") + ".py")
+		if not target.exists():
+			result.error(f"hooks.py: override_doctype_class -> {dotted}: module does not exist")
+		elif not re.search(
+			rf"^class {re.escape(classname)}\b", target.read_text(encoding="utf-8"), re.MULTILINE
+		):
+			result.error(f"hooks.py: override_doctype_class -> {dotted}: class not defined")
+
 	# a "*" key (not a comment about one) makes every handler run for every document of
 	# every installed app - ERPNext's and HRMS's included
 	if re.search(r'^\s*"\*"\s*:', source, re.MULTILINE):

@@ -210,15 +210,22 @@ class _Document:
 		self.flags = types.SimpleNamespace()
 		self._fields = dict(kwargs)
 		self.meta = _Meta()
+		# a loaded Document exposes fields as plain attributes (real Frappe does too), and
+		# ``Document.get`` reads ``self.__dict__`` - mirror that here so a controller under
+		# test sees what it would see on a bench
+		self.__dict__.update(kwargs)
 
 	def get(self, key, default=None):
+		if key in self.__dict__:
+			return self.__dict__[key]
 		return self._fields.get(key, default)
 
 	def set(self, key, value):
 		self._fields[key] = value
+		self.__dict__[key] = value
 
 	def db_set(self, key, value, **kwargs):
-		self._fields[key] = value
+		self.set(key, value)
 
 	def append(self, key, value):
 		self._fields.setdefault(key, []).append(value)
@@ -325,6 +332,33 @@ def install() -> types.ModuleType:
 	nestedset.NestedSet = _NestedSet
 	utils.nestedset = nestedset
 
+	# ``evaluation/overrides.py`` subclasses the real Report controller, so the stub needs
+	# that module to exist: Report is the one core class this app overrides.
+	core = types.ModuleType("frappe.core")
+	core.__path__ = []
+	core_doctype = types.ModuleType("frappe.core.doctype")
+	core_doctype.__path__ = []
+	core_report = types.ModuleType("frappe.core.doctype.report")
+	core_report.__path__ = []
+	report_controller = types.ModuleType("frappe.core.doctype.report.report")
+
+	class _Report(_Document):
+		"""Records what the base class was asked to execute."""
+
+		def __init__(self, *args, **kwargs):
+			super().__init__(*args, **kwargs)
+			self.executed_filters = None
+
+		def execute_query_report(self, filters):
+			self.executed_filters = filters
+			return {"result": [], "columns": []}
+
+	report_controller.Report = _Report
+	core_report.report = report_controller
+	core_doctype.report = core_report
+	core.doctype = core_doctype
+	frappe.core = core
+
 	model = types.ModuleType("frappe.model")
 	model.__path__ = []  # mark as a package
 	document = types.ModuleType("frappe.model.document")
@@ -338,6 +372,10 @@ def install() -> types.ModuleType:
 		("frappe.model", model),
 		("frappe.model.document", document),
 		("frappe.utils.nestedset", nestedset),
+		("frappe.core", core),
+		("frappe.core.doctype", core_doctype),
+		("frappe.core.doctype.report", core_report),
+		("frappe.core.doctype.report.report", report_controller),
 	):
 		sys.modules[name] = module
 

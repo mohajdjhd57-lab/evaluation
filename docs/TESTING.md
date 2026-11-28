@@ -58,7 +58,7 @@ were found with it (empty shortcut rows on all six pages; a dead `doc_type` key)
 ## 2. Offline unit tests — `scripts/run_offline_tests.py`
 
 ```bash
-python scripts/run_offline_tests.py        # 194 tests
+python scripts/run_offline_tests.py        # 215 tests
 python scripts/run_offline_tests.py -v
 python scripts/run_offline_tests.py --pattern test_coordinates.py
 ```
@@ -74,13 +74,14 @@ imported in a plain interpreter.
 | `test_coordinates.py` | `0` treated as a valid coordinate (the `flt(0)` regression), precision rounding, dedup filters, display-name collisions and the bounded naming loop, source-activity appending |
 | `test_preflight_contracts.py` | the whole repository is clean **and** every checker detects a deliberately broken fixture (undeclared field, wrong controller name, tree without `NestedSet`, dangling link, unknown role, JS field reference), plus the CLI exit code |
 | `test_army_chief_promotion.py` | `Army Chief` is a document DocType with permissions and no tree columns, every `Link` targets a document and every `Table` a child table, `Force Arrangement.army_chief` is a Link, and the v0.2 patch is registered and data-guarded |
-| `test_workspace_telemetry.py` | 23 tests: number-card filters against the real field types and Select options, workflow-state values against each DocType's workflow, chart group-by/value fields, duplicate cards, and entries nothing renders |
+| `test_workspace_telemetry.py` | 27 tests: number-card filters against the real field types and Select options, workflow-state values against each DocType's workflow, chart group-by/value fields, duplicate cards, and entries nothing renders |
 | `test_api_doc.py` | 4 tests: `docs/API.md` is generated from the source and current, every endpoint listed, no endpoint is guest-accessible |
 | `test_docs_commands.py` | 4 tests: every `bench execute evaluation.…` and `python scripts/…` the docs print actually exists |
-| `test_desk_surfaces_source.py` | 12 tests: no report/chart/card/dashboard may ship as fixture JSON (with a negative control), report filters and roles are written, Script Report modules exist with `execute()`, dashboard-level telemetry is built once and groups by a real field, `run_report` dispatches Script Reports to their `execute()` |
-| `test_framework_contracts.py` | 17 tests: no Custom Field duplicates a shipped DocType field, every `super().<hook>()` resolves in the MRO (AST scan), builders and seed writers raise instead of logging, `DuplicateEntryError` stays tolerated |
+| `test_desk_surfaces_source.py` | 21 tests: no report/chart/card/dashboard may ship as fixture JSON (with a negative control), report filters and roles are written, Script Report modules exist with `execute()`, dashboard-level telemetry is built once and groups by a real field, `run_report` dispatches Script Reports to their `execute()` |
+| `test_framework_contracts.py` | 22 tests: no Custom Field duplicates a shipped DocType field, every `super().<hook>()` resolves in the MRO (AST scan), builders and seed writers raise instead of logging, `DuplicateEntryError` stays tolerated |
 | `test_workspace_surfaces.py` | 19 tests: the six shipped workspaces lint clean, every `content` reference resolves, the shortcut table is populated, sidebar links are grouped, the linter catches each class of breakage, and the installer builds charts/reports before workspaces |
 | `test_register_app.py` | `scripts/register_app_in_bench.py` splits an app name merged into the previous line by a missing trailing newline, drops blanks and duplicates, keeps `frappe` first, is idempotent, refuses to write when an entry names no app directory, and only writes with `--write` (leaving a `.bak`) |
+| `test_health_checks.py` | 3 tests: the tree-root predicate behind `health.run_checks` (an empty tree is fine, rows without a root are not) |
 | `test_health_gate.py` | `scripts/health_gate.py` maps a health report to an exit code (0 green, 1 red), fails closed (2) on a malformed report, and resolves the site from `--site` or `sites/currentsite.txt` |
 | `test_schema_contract.py` | `docs/schema_contract.json` is current, every link resolves, child tables have parent columns, tree DocTypes have `lft`/`rgt`, every field maps to a column, document DocTypes declare permissions, and every permission role is a role the app creates |
 

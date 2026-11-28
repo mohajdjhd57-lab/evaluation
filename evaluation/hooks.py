@@ -47,6 +47,15 @@ doctype_list_js = {
 
 
 # ---------------------------------------------------------------------------
+# DocType class overrides
+# ---------------------------------------------------------------------------
+override_doctype_class = {
+	# a Query Report must not 500 when the user leaves every filter empty
+	"Report": ["evaluation.overrides.EvaluationReport"],
+}
+
+
+# ---------------------------------------------------------------------------
 # Document events
 # ---------------------------------------------------------------------------
 def _shipped_doctypes() -> tuple[str, ...]:

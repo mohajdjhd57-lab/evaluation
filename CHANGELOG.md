@@ -4,6 +4,33 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## 2026-11-28 — bench run 3: upgrading a site that was installed the old way
+
+The first install on the owner's bench after the deep clean aborted, and the browser
+console showed three more defects. All five are fixed here.
+
+### Fixed
+- **Install/migrate aborted with *"Cannot edit a standard report"*.** Records created by an
+  older version are stored as *standard* documents and `Report.validate` refuses every save
+  of one. `desk_writer.adopt_standard_record()` now clears the flag with a direct write
+  before saving, so the specs can take the records over.
+- **Every Query Report 500'd on an empty filter** (`KeyError: 'priority_range'` on
+  `CARVER Matrix`). The desk sends only the filters that have a value and Frappe hands that
+  dict to `frappe.db.sql` unchanged. `evaluation.overrides.EvaluationReport` fills the
+  declared filters with `None` first (hooked through `override_doctype_class`).
+- **Charts logged `"" is not a valid color`.** The specs declared a colour for every chart
+  and `chart_values()` wrote every field except `color`.
+- Reports now also write `description`, and `preflight` validates the new
+  `override_doctype_class` target.
+- `health.run_checks` reports a tree DocType whose rows have no root - the blank tree page
+  (`message: Array(0)`) seen in the browser console.
+
+### Added
+- `scripts/clean_exported_desk_records.py` - deletes the desk-record JSON that an older
+  version exported into the checkout, **before** the migrate that adopts the records.
+  `docs/INSTALL.md` §6.1 explains the two-step upgrade.
+- Offline suite: 194 → 215 tests.
+
 ## 2026-11-28 — deep clean
 
 The bench run went green (install, migrate, build, `run-tests`: 193 tests). This pass

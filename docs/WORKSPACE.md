@@ -312,6 +312,7 @@ It also lints the **telemetry** the workspace depends on, across all workspaces:
 | no two cards share DocType + function + field + filters | the same number shown twice under two names |
 | every declared chart/card is rendered by a workspace or listed on a dashboard | dead catalogues |
 | every dashboard entry is backed by a spec | a dashboard pointing at a chart that is never built |
+| a Line/Bar chart carries a colour | `chart_widget.js` builds `colors = [chart.color \|\| []]`, so an empty colour is a palette entry of `""` and the browser logs `"" is not a valid color` |
 
 Run the whole thing on the previous commit and it reports exactly the three defects this
 pass fixed; run it on this one and it reports none.

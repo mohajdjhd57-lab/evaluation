@@ -78,6 +78,29 @@ def card(**overrides):
 	return payload
 
 
+class TestChartColour(unittest.TestCase):
+	"""Line and bar charts are the only types whose `color` reaches the palette."""
+
+	def test_line_chart_without_a_colour_is_reported(self):
+		problems = lint.lint_chart_colour({"chart_name": "Probe", "type": "Line"})
+		self.assertTrue(problems)
+		self.assertIn("Probe", problems[0])
+
+	def test_bar_chart_without_a_colour_is_reported(self):
+		self.assertTrue(lint.lint_chart_colour({"chart_name": "Probe", "type": "Bar"}))
+
+	def test_a_colour_satisfies_the_rule(self):
+		self.assertEqual(
+			lint.lint_chart_colour({"chart_name": "Probe", "type": "Bar", "color": "#2490ef"}), []
+		)
+
+	def test_other_types_do_not_need_a_colour(self):
+		for chart_type in ("Donut", "Pie", "Percentage", "Heatmap"):
+			self.assertEqual(
+				lint.lint_chart_colour({"chart_name": "Probe", "type": chart_type}), [], chart_type
+			)
+
+
 class TestShippedTelemetry(unittest.TestCase):
 	def test_every_shipped_chart_and_card_is_sound(self):
 		rendered = lint.rendered_names([workspace_values(spec) for spec in WORKSPACE_SPECS])

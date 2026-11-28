@@ -26,6 +26,16 @@ MODULES = (
 )
 
 
+def tree_root_problem(total: int, roots: int) -> str | None:
+	"""Return why a tree DocType is unrenderable, or ``None`` when it is fine.
+
+	An empty tree renders no page, so it is fine; a tree with rows but no root is not.
+	"""
+	if total and not roots:
+		return f"{total} nodes but no root node - its tree view stays blank"
+	return None
+
+
 def _check(name: str, ok: bool, detail: str = "") -> dict:
 	return {"check": name, "ok": bool(ok), "detail": detail}
 
@@ -73,6 +83,33 @@ def run_checks(verbose: bool = True, full: bool = False) -> dict:
 	):
 		count = frappe.db.count(doctype)
 		results.append(_check(f"reference data: {doctype}", count >= minimum, f"{count} rows"))
+
+	# ------------------------------------------------------------ tree integrity
+	# A tree DocType whose rows have no root (empty parent field) breaks its own desk page:
+	# ``treeview.js::get_root`` reads ``r.message[0].value`` and the server returns ``[]``,
+	# so the browser logs "Unable to handle success response {message: Array(0)}" and the
+	# page stays blank (seen in the bench run of 2026-11-28). An *empty* tree is fine - no
+	# page to break - but rows without a root never are.
+	tree_doctypes = [
+		dt for dt in doctypes if frappe.get_meta(dt).get("is_tree") and frappe.db.table_exists(dt)
+	]
+	tree_problems = []
+	for doctype in tree_doctypes:
+		parent_field = frappe.get_meta(doctype).get("nsm_parent_field")
+		if not parent_field:
+			continue
+		total = frappe.db.count(doctype)
+		roots = frappe.db.count(doctype, {parent_field: ("in", ("", None))})
+		problem = tree_root_problem(total, roots)
+		if problem:
+			tree_problems.append(f"{doctype}: {problem}")
+	results.append(
+		_check(
+			"every tree has a root",
+			not tree_problems,
+			"; ".join(tree_problems) if tree_problems else f"{len(tree_doctypes)} trees",
+		)
+	)
 
 	# ----------------------------------------------------------------- surfaces
 	# the expected numbers come from the same specs the installer uses, so a spec that is

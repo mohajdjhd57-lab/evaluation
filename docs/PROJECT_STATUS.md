@@ -15,14 +15,14 @@ Last updated: 2026-11-28.
 | WS | Scope | Status | Evidence / blocker |
 |---|---|---|---|
 | WS-0 | Repository baseline audit | **Verified** | `docs/AUDIT.md`: 19 findings, each with file, consequence, fix and verification |
-| WS-1 | Install / migrate / test on a real bench | **Verified for `803ff94`; the deep clean that followed needs one more run** | install `--force`, migrate, build, `list-apps` and `run-tests --app evaluation` (**193 tests, OK**) all green on the owner's site; see the verification table below. The 5 defects that run exposed are fixed on this branch, so the labels above are one bench run behind |
+| WS-1 | Install / migrate / test on a real bench | **Verified for a fresh install at `803ff94`; the upgrade path failed at `876ae46` and is fixed but unverified** | install `--force`, migrate, build, `list-apps` and `run-tests --app evaluation` (**193 tests, OK**) all green on the owner's site; see the verification table below. The 5 defects that run exposed are fixed on this branch, so the labels above are one bench run behind |
 | WS-2 | Install tooling & documentation | **Implemented + Tested** | `docs/INSTALL.md` (7 scenarios), `setup.py` idempotent hooks, `health.run_checks`, `scripts/preflight.py`, CI workflow (never executed) |
 | WS-3 | Architecture | **Implemented** | `docs/ARCHITECTURE.md`; engine / controllers / permissions / builders separated; single source of truth for desk surfaces |
 | WS-4 | Database & DocType integrity | **Implemented + Tested (static)**; one data-model defect resolved (`Army Chief`) | preflight: controller names, `NestedSet`, links, child tables, roles, field references, seed data, folders, patches. Runtime schema sync **unverified** |
 | WS-5 | Security & access control | **Implemented, partially Tested** | 11 unit-scoped DocTypes wired, generation-based scope cache, schema guards, `frappe/tests/test_permissions.py` (bench, unrun). Classification gating on form data **not implemented** (debt #3) |
 | WS-6 | Functional completeness (engine, targeting, intel, OOB, force, personnel, scoring) | **Implemented, partially Tested** | scoring/matching/coordinates covered by 64 offline tests; engine end-to-end, workflows, jobs **unverified** |
 | WS-7 | UI / UX | **Implemented (baseline)** | form scripts, list views, 6 workspaces, 5 dashboards, 12 charts, 19 cards, 19 reports, 5 print formats, all **non-standard** (nothing writes into the app tree); telemetry linted offline; no browser verification done |
-| WS-8 | Testing & QA | **In progress** | 194 offline tests + 193 bench tests green; controller/engine integration, security and installation suites **not started**; `health_gate` unrun |
+| WS-8 | Testing & QA | **In progress** | 215 offline tests + 193 bench tests green; controller/engine integration, security and installation suites **not started**; `health_gate` unrun |
 | WS-9 | Documentation (English) | **In progress** | README, INSTALL, ARCHITECTURE, PERMISSIONS, API (generated), ROADMAP, TESTING, AUDIT, PROJECT_STATUS, TECHNICAL_DEBT, WORKSPACE, PLATFORM-GUIDE, CONTRIBUTING, CHANGELOG exist. DATABASE, MODULES, DEPLOYMENT, TROUBLESHOOTING, MAINTENANCE, SECURITY **missing** |
 | WS-10 | Deployment & production readiness | **Not started** | needs a bench to measure anything honestly |
 
@@ -42,6 +42,26 @@ existing check could see:
 
 A third, structural change came out of the same reading: `after_install` built workspaces
 before the charts and reports they reference. The step order is now explicit and asserted.
+
+## Bench run 4 (2026-11-28, `876ae46`) — the upgrade path was broken, and is now fixed
+
+The first run after the deep clean **failed**, on the same site that had installed cleanly an
+hour earlier. That is the point of re-running: the failure was in the upgrade, not the code.
+
+| Step | Result | Cause |
+|---|---|---|
+| `install-app --force` | **Failed** at `create_reports`: `Cannot edit a standard report` | the site's reports are *standard* records exported by the previous version; `Report.validate` refuses any save of one (AUDIT #39) |
+| `migrate` | **Failed** in `after_migrate`, same error | same |
+| `bench build` | OK | - |
+| `run-tests --app evaluation` | **193 tests, OK** | the test suite does not exercise the upgrade path |
+| `scripts/preflight.py` | 79 DocTypes, 0 errors, **4 warnings** | the warnings are stale exported `evaluation_dashboard/*.json` in the checkout (now removable with `scripts/clean_exported_desk_records.py`) |
+| `scripts/run_offline_tests.py` | **192 tests, 2 failed** | the two failures are the fixture guards finding those same stale exports - they were right |
+| browser console | `KeyError: 'priority_range'` on `CARVER Matrix`; `"" is not a valid color` on every line/bar chart; a blank tree page with `message: Array(0)` | AUDIT #40, #41, #42 |
+
+Fixed since: standard-record adoption, the report filter override, the chart colour, the
+cleanup script, a tree-root health check, and preflight validation of
+`override_doctype_class`. **Status: implemented and tested offline; the upgrade itself is
+still to be verified on the bench** (re-run §6.1 of `docs/INSTALL.md`).
 
 ## Bench verification 2026-11-28 (second run, commit `803ff94`)
 
@@ -79,7 +99,7 @@ bench log*.
 | Observation | Reading | State |
 |---|---|---|
 | preflight 79 DocTypes, 0 errors, 0 warnings | the wildcard `doc_events` warning is gone (AUDIT #38) | **Verified** |
-| offline suite 131 → 194 tests, 0 failed | grew with every fix; still green | **Verified** |
+| offline suite 131 → 194 → 215 tests, 0 failed | grew with every fix; still green | **Verified** |
 | `bench --site frappe.com migrate` reached `after_migrate`, then `create_custom_fields()` raised `ValidationError: A field with the name entity_extraction_done already exists in Daily Activities` | five Custom Fields duplicated fields their DocType already ships; the throw lands **after** the DocTypes are synced | **fixed, awaiting re-run** |
 | `install-app evaluation --force` got past `add_module_defs` and `sync_for` (79 DocTypes), then failed in the same `create_custom_fields()` | `--force` did its job: the module-def blocker is gone | **fix verified by log** |
 | `run-tests --app evaluation` → 190 tests, 3 errors + 2 failures | errors: `super().on_trash()` on `Document` (no such method in v15); failures: priority band fixture drift, scope epoch masked by the request cache | **all three fixed, awaiting re-run** |

@@ -492,6 +492,24 @@ def _lint_filter_value(
 	return problems
 
 
+def lint_chart_colour(chart: dict) -> list[str]:
+	"""Line and bar charts must name a colour.
+
+	``chart_widget.js`` builds ``colors = [chart.color || []]`` for those two types only, so
+	an empty ``color`` becomes an empty string in the palette and the browser logs
+	``"" is not a valid color`` once per chart.
+	"""
+	if chart.get("type") not in ("Line", "Bar"):
+		return []
+	if chart.get("color"):
+		return []
+	return [
+		f"{chart.get('chart_name', '?')}: {chart['type']} chart without a colour "
+		"(frappe-charts logs '"
+		" is not a valid color')"
+	]
+
+
 def lint_number_card(
 	card: dict, schema: dict[str, dict[str, dict]], workflow_states: dict[str, set[str]] | None = None
 ) -> list[str]:
@@ -715,6 +733,16 @@ def main(argv: list[str] | None = None) -> int:
 			problems.extend(lint_spec(spec))
 			problems.extend(lint_workspace_doc(doc))
 		problems.extend(lint_collection(specs, DASHBOARD_SPECS, rendered=rendered_names(docs)))
+
+		# the colour rule has to run on the *built* values: the builder supplies the default
+		from evaluation.workspace_builder import chart_values
+
+		for spec in specs:
+			for chart in spec.get("charts") or []:
+				problems.extend(lint_chart_colour(chart_values(chart, spec["module"])))
+		for dashboard in DASHBOARD_SPECS:
+			for chart in dashboard.get("chart_defs") or []:
+				problems.extend(lint_chart_colour(chart_values(chart, dashboard["module"])))
 		checked = len(specs)
 
 	if not args.quiet:

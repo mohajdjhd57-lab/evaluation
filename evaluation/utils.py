@@ -169,6 +169,18 @@ def weighted_average(pairs: Iterable[tuple[float, float]]) -> float:
 	return round(total / total_weight, 2) if total_weight else 0.0
 
 
+def fill_missing_filters(filters: dict, fieldnames) -> dict:
+	"""Give every declared report filter a value, defaulting to ``None``.
+
+	The desk only sends filters the user actually filled in (``query_report.js``), and
+	Frappe runs ``frappe.db.sql(self.query, filters)`` verbatim - a missing key is a
+	``KeyError`` and a 500 on the report page. Our queries read ``None`` as "not filtered".
+	"""
+	for fieldname in fieldnames:
+		filters.setdefault(fieldname, None)
+	return filters
+
+
 def haversine_km(lat1, lon1, lat2, lon2) -> float:
 	"""Great-circle distance in kilometres between two points."""
 	try:

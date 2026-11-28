@@ -21,11 +21,11 @@ import importlib.util
 import json
 import pathlib
 import sys
+import types
 import unittest
 
 APP_ROOT = pathlib.Path(__file__).resolve().parents[2]
 PACKAGE = APP_ROOT / "evaluation"
-DESK_RECORD_FOLDERS = ("report", "dashboard_chart", "number_card", "dashboard")
 
 
 def load(name: str, path: pathlib.Path):
@@ -35,6 +35,10 @@ def load(name: str, path: pathlib.Path):
 	spec.loader.exec_module(module)
 	return module
 
+
+cleaner = load(
+	"evaluation_clean_exported_desk_records", APP_ROOT / "scripts" / "clean_exported_desk_records.py"
+)
 
 sys.path.insert(0, str(APP_ROOT / "tests" / "offline"))
 sys.path.insert(0, str(APP_ROOT))
@@ -55,28 +59,28 @@ class TestNoFixtureJson(unittest.TestCase):
 	"""A shipped JSON record would be re-exported on every save of a developer-mode site."""
 
 	def test_no_desk_record_ships_as_json(self):
-		found = [
-			str(path.relative_to(APP_ROOT))
-			for folder in DESK_RECORD_FOLDERS
-			for path in PACKAGE.rglob(f"{folder}/*/*.json")
-		]
+		# the detector the cleanup script uses, so "no fixtures" means exactly one thing
+		found = [str(path.relative_to(APP_ROOT)) for path in cleaner.find_record_files()]
 		self.assertEqual(
 			found,
 			[],
-			"desk records are built from the specs, not imported from fixtures:\n" + "\n".join(found),
+			"desk records are built from the specs, not imported from fixtures.\n"
+			"These files were exported into the checkout by an older version; delete them with\n"
+			"'python3 scripts/clean_exported_desk_records.py --write', then migrate:\n" + "\n".join(found),
 		)
 
 	def test_the_scan_would_notice_a_fixture(self):
-		"""Negative control: the glob above must match a file if one exists."""
+		"""Negative control: the detector must match a real export if one exists."""
 		probe = PACKAGE / "targeting" / "report" / "probe" / "probe.json"
 		probe.parent.mkdir(parents=True, exist_ok=True)
-		probe.write_text("{}", encoding="utf-8")
+		probe.write_text('{"doctype": "Report", "name": "Probe"}', encoding="utf-8")
 		try:
-			found = [path for folder in DESK_RECORD_FOLDERS for path in PACKAGE.rglob(f"{folder}/*/*.json")]
-			self.assertTrue(found)
+			self.assertIn(probe, cleaner.find_record_files())
 		finally:
 			probe.unlink()
 			probe.parent.rmdir()
+			if not any(probe.parent.parent.iterdir()):
+				probe.parent.parent.rmdir()
 
 
 class TestReportSpecs(unittest.TestCase):
@@ -192,6 +196,112 @@ class TestRunReportDispatch(unittest.TestCase):
 
 		self.assertIn("tabEvaluation Score Card", executed["query"])
 		self.assertEqual(result["columns"], ["Evaluation Unit", "Cards"])
+
+
+class TestEmptyReportFilters(unittest.TestCase):
+	"""A report must not 500 because the user left a filter empty.
+
+	``query_report.js`` sends only the filters that have a value, and Frappe runs the SQL with
+	exactly that dict - ``KeyError: 'priority_range'`` on ``CARVER Matrix`` in the bench run
+	of 2026-11-28.
+	"""
+
+	def test_fill_missing_filters_keeps_given_values(self):
+		from evaluation.utils import fill_missing_filters
+
+		filters = {"priority_range": "High"}
+		result = fill_missing_filters(filters, ["priority_range", "target_category"])
+		self.assertEqual(result["priority_range"], "High")
+		self.assertIsNone(result["target_category"])
+
+	def test_the_override_fills_declared_filters(self):
+		from evaluation.overrides import EvaluationReport
+
+		report = object.__new__(EvaluationReport)
+		report.filters = [
+			types.SimpleNamespace(fieldname="priority_range"),
+			types.SimpleNamespace(fieldname="target_category"),
+		]
+		report.execute_query_report({})
+		self.assertEqual(
+			report.executed_filters,
+			{"priority_range": None, "target_category": None},
+		)
+
+	def test_the_override_keeps_the_value_the_user_set(self):
+		from evaluation.overrides import EvaluationReport
+
+		report = object.__new__(EvaluationReport)
+		report.filters = [types.SimpleNamespace(fieldname="priority_range")]
+		report.execute_query_report({"priority_range": "High"})
+		self.assertEqual(report.executed_filters, {"priority_range": "High"})
+
+	def test_the_hook_registers_the_override(self):
+		from frappe.core.doctype.report.report import Report as BaseReport
+
+		from evaluation import hooks
+
+		paths = hooks.override_doctype_class["Report"]
+		module_path, _, classname = paths[-1].rpartition(".")
+		module = __import__(module_path, fromlist=["_"])
+		controller = getattr(module, classname)
+		self.assertTrue(issubclass(controller, BaseReport))
+		self.assertIn("execute_query_report", vars(controller))
+
+	def test_every_placeholder_of_a_query_is_a_declared_filter(self):
+		import re
+
+		problems = []
+		for spec in REPORT_SPECS:
+			if spec.get("report_type") == "Script Report":
+				continue
+			declared = {flt["fieldname"] for flt in spec.get("filters") or []}
+			for name in set(re.findall(r"%\((\w+)\)s", spec["query"])):
+				if name not in declared:
+					problems.append(f"{spec['report_name']}: %({name})s has no filter")
+		self.assertEqual(problems, [], "\n".join(problems))
+
+
+class TestChartColourIsWritten(unittest.TestCase):
+	"""The specs always declared a chart colour; the builder used to drop it.
+
+	`chart_widget.js` builds `colors = [chart.color || []]` for line and bar charts, so an
+	unwritten colour became `""` in the palette and the browser logged
+	`"" is not a valid color` for every such chart (bench run 2026-11-28).
+	"""
+
+	def test_a_declared_colour_is_written(self):
+		values = workspace_builder.chart_values(
+			{
+				"chart_name": "Probe",
+				"chart_type": "Group By",
+				"document_type": "Target",
+				"type": "Bar",
+				"color": "#2490ef",
+			},
+			"Targeting",
+		)
+		self.assertEqual(values["color"], "#2490ef")
+
+	def test_a_bar_chart_without_a_colour_gets_the_default(self):
+		values = workspace_builder.chart_values(
+			{"chart_name": "Probe", "chart_type": "Group By", "document_type": "Target", "type": "Bar"},
+			"Targeting",
+		)
+		self.assertEqual(values["color"], workspace_builder.DEFAULT_CHART_COLOR)
+
+	def test_a_donut_keeps_its_own_palette(self):
+		values = workspace_builder.chart_values(
+			{"chart_name": "Probe", "chart_type": "Group By", "document_type": "Target", "type": "Donut"},
+			"Targeting",
+		)
+		self.assertIsNone(values["color"])
+
+	def test_every_shipped_chart_is_drawable(self):
+		for chart, module in iter_chart_specs():
+			values = workspace_builder.chart_values(chart, module)
+			if values["type"] in ("Line", "Bar"):
+				self.assertTrue(values["color"], chart["chart_name"])
 
 
 class TestDashboardTelemetry(unittest.TestCase):

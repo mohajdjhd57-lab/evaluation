@@ -208,6 +208,33 @@ bench restart
 notifications, print formats, workflows) so a release that adds a report or a workflow
 state does not need a manual import.
 
+### 6.1 Upgrading from a version that exported standard documents
+
+Up to commit `803ff94` this app created its desk records as **standard** documents, and
+Frappe's developer mode wrote each of them back into the checkout
+(`evaluation/<module>/report/<name>/<name>.json`, …). Two consequences you have to clear
+once, when upgrading a site installed from such a version:
+
+```bash
+cd ~/frappe-bench/apps/evaluation
+git pull
+python3 scripts/clean_exported_desk_records.py           # list the stale exports
+python3 scripts/clean_exported_desk_records.py --write   # delete them
+cd ~/frappe-bench
+bench --site <site> migrate                              # the builders take the records over
+```
+
+What each half does:
+
+| Step | Why |
+|---|---|
+| delete the JSON | Frappe re-imports `report/`, `notification/` and `print_format/` files on **every** migrate (`IMPORTABLE_DOCTYPES` in `frappe/model/sync.py`) and re-creates the records as standard ones, overwriting what the specs built |
+| `migrate` | `evaluation.desk_writer.adopt_standard_record()` clears the `is_standard` flag on the existing database records with a direct write, because `Report.validate` refuses *any* save while it is set ("Cannot edit a standard report") |
+
+Without the first step the second fails; without the second the records stay standard and
+keep being exported. After both, `bench migrate` is silent and the specs are the only
+source of truth.
+
 Before a production upgrade: take a database backup
 (`bench --site eval.example.com backup --with-files`) and run
 `python scripts/preflight.py` on the new checkout.
@@ -271,6 +298,48 @@ Resume with `--force`; nothing is dropped, it only changes how the rerun treats 
 ```bash
 bench --site <site> install-app <app> --force
 ```
+
+### `Cannot edit a standard report` during install or migrate
+
+```
+frappe.exceptions.ValidationError: Could not write Report <b>Unit Ranking</b>:
+Cannot edit a standard report. Please duplicate and create a new report
+```
+
+The record exists in the database with `is_standard = "Yes"` - an older version of this app
+created it as a standard document. `Report.validate` refuses **every** save of a standard
+report, so the flag has to be cleared outside `save()`. That is what
+`evaluation.desk_writer.adopt_standard_record()` does on the next migrate; if the error is
+still coming from an older checkout, delete the exported JSON first
+(§6.1) and pull this branch.
+
+### A report page returns 500 with `KeyError: '<filter>'`
+
+```
+KeyError: 'priority_range'    (frappe/core/doctype/report/report.py: execute_query_report)
+```
+
+The report ran with a filter the user never filled in. The desk only sends filters that have
+a value, and `frappe.db.sql(self.query, filters)` turns a missing key into a `KeyError`, so
+`evaluation.overrides.EvaluationReport` fills every *declared* filter with `None` before the
+query runs. If you see this on your site the override is not loaded: check
+`bench --site <site> console` -> `frappe.get_hooks("override_doctype_class")` and clear the
+cache (`bench --site <site> clear-cache && bench restart`).
+
+### A tree page stays blank and the console says `message: Array(0)`
+
+An empty tree DocType (`Evaluation Unit`, `Personality`, `Force Arrangement`, …) renders no
+root, `treeview.js` reads `message[0].value` and the page never paints. Create a root record
+(parent field empty) or seed demo data (`evaluation.demo_data.create_demo_data`);
+`bench --site <site> execute evaluation.health.run_checks` reports trees that have rows but
+no root.
+
+### Charts log `"" is not a valid color`
+
+`chart_widget.js` builds `colors = [chart.color || []]` for line and bar charts. The builder
+now always writes a colour (`DEFAULT_CHART_COLOR` when the spec has none), so this only
+appears on records created by an older version - re-run the builders
+(`bench --site <site> execute evaluation.setup.create_dashboards`).
 
 | flag | effect in `frappe/installer.py` |
 |---|---|

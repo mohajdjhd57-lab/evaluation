@@ -99,7 +99,11 @@ class TestRepositoryIsClean(unittest.TestCase):
 		# every save when developer_mode is on). A fixture here would be a second source of
 		# truth - see tests/offline/test_desk_surfaces_source.py.
 		self.assertEqual(
-			paths, [], "reports are built from REPORT_SPECS; a report fixture would win on migrate"
+			paths,
+			[],
+			"reports are built from REPORT_SPECS; a report fixture would win on migrate.\n"
+			"These were exported by an older version - remove them with "
+			"'python3 scripts/clean_exported_desk_records.py --write'",
 		)
 
 	def test_patches_txt_lives_inside_the_package(self):

@@ -19,6 +19,7 @@ import ast
 import json
 import pathlib
 import sys
+import types
 import unittest
 
 APP_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -256,6 +257,120 @@ class TestHookTargets(unittest.TestCase):
 
 	def test_there_are_hooks_to_check(self):
 		self.assertGreater(len(self.local_paths()), 20)
+
+
+class TestStandardRecordAdoption(unittest.TestCase):
+	"""A record exported as standard by an older install must be adoptable, not fatal.
+
+	The bench run of 2026-11-28 died at ``create_reports`` with *"Cannot edit a standard
+	report"*: `Report.validate` refuses **any** save while the stored `is_standard` is
+	``Yes``, so the flag has to be cleared with a direct write before the save.
+	"""
+
+	def setUp(self):
+		sys.path.insert(0, str(APP_ROOT / "tests" / "offline"))
+		sys.path.insert(0, str(APP_ROOT))
+		from frappe_stub import install
+
+		install()
+		import frappe
+
+		self.frappe = frappe
+		self.order = []
+		self._columns = dict(frappe.db.columns)
+		self._values = dict(frappe.db.values)
+		self._set_value = frappe.db.set_value
+		self._get_doc = frappe.get_doc
+		self._get_meta = frappe.get_meta
+		frappe.db.set_value = self._record_set_value
+
+	def tearDown(self):
+		self.frappe.db.columns = self._columns
+		self.frappe.db.values = self._values
+		self.frappe.db.set_value = self._set_value
+		self.frappe.get_doc = self._get_doc
+		self.frappe.get_meta = self._get_meta
+
+	def _record_set_value(self, doctype, name, field, value=None, **kwargs):
+		self.order.append(("set_value", field, value))
+
+	def _fake_doc(self, doctype, name):
+		order = self.order
+
+		class FakeDoc:
+			flags = types.SimpleNamespace()
+
+			def update(self, values):
+				order.append(("update", None, None))
+
+			def save(self, **kwargs):
+				order.append(("save", None, None))
+
+			def insert(self, **kwargs):
+				order.append(("insert", None, None))
+
+		return FakeDoc()
+
+	def _setup(self, doctype, fieldtype, stored):
+		self.frappe.db.columns[doctype] = {"is_standard"}
+		self.frappe.db.values[(doctype, name_of(doctype), "is_standard")] = stored
+		self.frappe.get_meta = fake_meta(doctype, fieldtype)
+		self.frappe.get_doc = self._fake_doc
+		# exists() has to say yes, otherwise the writer takes the insert path
+		self.frappe.db.exists = lambda doctype, name, **kwargs: name
+
+	def test_a_standard_report_is_adopted_with_the_select_value(self):
+		from evaluation.desk_writer import save_standard_doc
+
+		self._setup("Report", "Select", "Yes")
+		result = save_standard_doc("Report", name_of("Report"), {"is_standard": "No"})
+		self.assertEqual(result, "updated")
+		self.assertEqual(self.order[0][:2], ("set_value", "is_standard"))
+		self.assertEqual(self.order[0][2], "No")
+		self.assertLess(
+			self.order.index(("set_value", "is_standard", "No")),
+			self.order.index(("save", None, None)),
+			"the flag must be cleared before save(), validate() blocks the save otherwise",
+		)
+
+	def test_a_standard_chart_is_adopted_with_the_check_value(self):
+		from evaluation.desk_writer import save_standard_doc
+
+		self._setup("Dashboard Chart", "Check", 1)
+		save_standard_doc("Dashboard Chart", name_of("Dashboard Chart"), {"is_standard": 0})
+		self.assertEqual(self.order[0][2], 0)
+
+	def test_a_non_standard_record_is_left_alone(self):
+		from evaluation.desk_writer import save_standard_doc
+
+		self._setup("Report", "Select", "No")
+		save_standard_doc("Report", name_of("Report"), {"is_standard": "No"})
+		self.assertEqual([row for row in self.order if row[0] == "set_value"], [])
+
+	def test_a_doctype_without_the_flag_is_left_alone(self):
+		from evaluation.desk_writer import save_standard_doc
+
+		self._setup("Workspace", "Check", 1)
+		self.frappe.db.columns.pop("Workspace", None)
+		save_standard_doc("Workspace", name_of("Workspace"), {"name": "x"})
+		self.assertEqual([row for row in self.order if row[0] == "set_value"], [])
+
+	def test_the_metadata_value_type_is_used_when_known(self):
+		from evaluation.desk_writer import _standard_value
+
+		self.assertEqual(_standard_value("Report", "Yes"), "No")
+		self.assertEqual(_standard_value("Dashboard Chart", 1), 0)
+
+
+def name_of(doctype: str) -> str:
+	return f"{doctype} Probe"
+
+
+def fake_meta(doctype: str, fieldtype: str):
+	field = types.SimpleNamespace(fieldname="is_standard", fieldtype=fieldtype)
+	meta = types.SimpleNamespace(fields=[field], has_field=lambda name: name == "is_standard")
+	meta.get_field = lambda name: field if name == "is_standard" else None
+	return lambda name: meta if name == doctype else types.SimpleNamespace(get_field=lambda _n: None)
 
 
 class TestDocEvents(unittest.TestCase):
