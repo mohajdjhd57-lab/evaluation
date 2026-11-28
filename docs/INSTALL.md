@@ -141,7 +141,7 @@ python scripts/preflight.py        # 0.3 s, no bench needed
 ruff check .                       # configured in pyproject.toml
 bench --site eval.example.com run-tests --app evaluation
 bench --site eval.example.com execute evaluation.demo_data.create_demo_data
-bench --site eval.example.com execute evaluation.demo_data.clear_demo_data
+bench --site eval.example.com execute evaluation.demo_data.delete_demo_data
 ```
 
 Demo data is namespaced (every record is prefixed `DEMO-`) and can be deleted again

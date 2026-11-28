@@ -301,7 +301,29 @@ def install() -> types.ModuleType:
 	utils.escape_html = _str
 	utils.random_string = lambda length=10: "x" * length
 	utils.get_url = lambda path=None, *a, **k: path or ""
+	utils.__path__ = []  # a package: controllers import frappe.utils.nestedset
 	frappe.utils = utils
+
+	# NestedSet is the only v15 base class that defines lifecycle hooks: ``Document``
+	# defines none of them.  Mirroring that here is what lets the offline suite catch
+	# ``super().on_trash()`` on a non-tree controller.
+	nestedset = types.ModuleType("frappe.utils.nestedset")
+
+	class _NestedSet(_Document):
+		def on_update(self):
+			return None
+
+		def on_trash(self):
+			return None
+
+		def after_insert(self):
+			return None
+
+		def validate(self):
+			return None
+
+	nestedset.NestedSet = _NestedSet
+	utils.nestedset = nestedset
 
 	model = types.ModuleType("frappe.model")
 	model.__path__ = []  # mark as a package
@@ -315,6 +337,7 @@ def install() -> types.ModuleType:
 		("frappe.utils", utils),
 		("frappe.model", model),
 		("frappe.model.document", document),
+		("frappe.utils.nestedset", nestedset),
 	):
 		sys.modules[name] = module
 

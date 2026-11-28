@@ -82,8 +82,10 @@ def build_notifications():
 			"message": spec["message"],
 			"channel": "System Notification",
 			"enabled": 0 if spec.get("disabled") else 1,
-			"module": "Evaluation",
-			"is_standard": 1,
+			# the module of the DocType it watches
+			"module": getattr(frappe.get_meta(spec["document_type"]), "module", None) or "Evaluation",
+			# not standard: standard records are exported into the app tree in developer mode
+			"is_standard": 0,
 			"send_system_notification": 1,
 			"send_email": 1,
 			"recipients": [{"receiver_by_role": role} for role in spec["roles"]],

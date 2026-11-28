@@ -261,21 +261,3 @@ def _make_target(doc, silent: bool = False) -> str:
 # ---------------------------------------------------------------------------
 # Scheduled / bulk helpers
 # ---------------------------------------------------------------------------
-def flag_missing_observations(days: int = 3):
-	"""Notify when a high priority unit had no observation for ``days`` days."""
-	rows = frappe.db.sql(
-		"""
-		SELECT name, name_div, last_observed
-		FROM `tabForce Arrangement`
-		WHERE is_group = 0
-		  AND IFNULL(last_observed, '2000-01-01') < DATE_SUB(NOW(), INTERVAL %s DAY)
-		""",
-		(days,),
-		as_dict=True,
-	)
-	for row in rows:
-		frappe.publish_realtime(
-			"eval:observation_stale",
-			{"unit": row.name, "unit_name": row.name_div, "last_observed": row.last_observed},
-		)
-	return rows

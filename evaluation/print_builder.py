@@ -181,6 +181,12 @@ PRINT_FORMATS = [
 ]
 
 
+def _module_of(doctype: str) -> str:
+	"""Module that owns *doctype* (falls back to Evaluation when the DocType is elsewhere)."""
+	module = getattr(frappe.get_meta(doctype), "module", None)
+	return module or "Evaluation"
+
+
 def build_print_formats():
 	"""Create or refresh every print format shipped with the app."""
 	created, updated = 0, 0
@@ -191,8 +197,10 @@ def build_print_formats():
 		)
 		values = {
 			"doc_type": spec["doc_type"],
-			"module": "Evaluation",
-			"standard": "Yes",
+			# the module of the DocType it prints, so the desk files it where a user looks
+			"module": _module_of(spec["doc_type"]),
+			# not standard: standard records are exported into the app tree in developer mode
+			"standard": "No",
 			"print_format_type": "Jinja",
 			"html": html,
 			"custom_format": 0,

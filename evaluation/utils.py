@@ -20,8 +20,6 @@ from frappe.utils import (
 	flt,
 	get_datetime,
 	getdate,
-	now_datetime,
-	time_diff_in_seconds,
 )
 
 # ---------------------------------------------------------------------------
@@ -62,8 +60,9 @@ def validate_common_rules(doc, method=None):
 	* rejects dates in the impossible future (data entry mistakes)
 	* keeps ``is_active`` style flags sane
 
-	Registered on ``"*"`` in ``hooks.py``, therefore it returns immediately for
-	documents that do not belong to this app.
+	``hooks.py`` lists it as the first ``validate`` handler of every DocType this app
+	ships (``_build_doc_events``), so it does not run for other apps' documents. The
+	module guard is kept as a second line of defence.
 	"""
 	if getattr(doc.meta, "module", None) not in APP_MODULES:
 		return
@@ -168,32 +167,6 @@ def weighted_average(pairs: Iterable[tuple[float, float]]) -> float:
 		total += flt(value) * weight
 		total_weight += weight
 	return round(total / total_weight, 2) if total_weight else 0.0
-
-
-def days_between(later, earlier) -> int:
-	if not later or not earlier:
-		return 0
-	delta = get_datetime(later) - get_datetime(earlier)
-	return int(delta.total_seconds() // 86400)
-
-
-def is_stale(last_seen, max_age_hours: int = 48) -> bool:
-	"""True when a record has not been refreshed within ``max_age_hours``."""
-	if not last_seen:
-		return True
-	return time_diff_in_seconds(now_datetime(), get_datetime(last_seen)) > max_age_hours * 3600
-
-
-def freshness_label(last_seen) -> str:
-	"""Human label used on lists / dashboards."""
-	if not last_seen:
-		return _("Never observed")
-	hours = int(time_diff_in_seconds(now_datetime(), get_datetime(last_seen)) // 3600)
-	if hours < 1:
-		return _("Fresh (under 1 hour)")
-	if hours < 24:
-		return _("{0} hours ago").format(hours)
-	return _("{0} days ago").format(hours // 24)
 
 
 def haversine_km(lat1, lon1, lat2, lon2) -> float:

@@ -256,6 +256,29 @@ something `doc.save()` merges cleanly.
 
 ---
 
+## 7.4 Why the shipped desk records are *not* standard documents
+
+`Report`, `Dashboard Chart`, `Number Card`, `Dashboard`, `Notification` and `Print Format`
+each export themselves when `is_standard` is set and the site runs with
+`developer_mode = 1` (`frappe/modules/export_file.py: write_document_file`). A builder that
+creates standard records therefore rewrites the app's own source tree on every install and
+every migrate: this app produced 60+ files per run, dirtied the checkout, and created a
+second source of truth next to the Python specs.
+
+The builders therefore create **non-standard** records and keep `module` for desk grouping.
+Consequences worth knowing:
+
+| Effect | Detail |
+|---|---|
+| No export | nothing is written into `apps/<app>` by a migrate |
+| Still visible | non-standard dashboards/charts/cards/reports appear in the desk for users with read permission |
+| Rebuild is the migration | `after_migrate` re-runs the builders, so a spec change reaches existing sites without a patch |
+| Fixtures | the app ships no JSON for these records, so `bench export-fixtures` has nothing to collect |
+| Dashboards | `DASHBOARD_SPECS[*].chart_defs` / `card_defs` let a module *without* a workspace (Data Review Center) ship telemetry; `iter_chart_specs()` / `iter_card_specs()` read both sources, so nothing is built twice |
+
+If a future version wants real fixtures, the switch is one flag per builder — but then the
+Python specs must go, not coexist.
+
 ## 8. Verifying without a browser
 
 ```bash
@@ -275,6 +298,23 @@ It checks, from the same rules the framework applies:
 * no invented child-table fields (a key the DocType does not have is dead data — this is
   how the `doc_type` key was found);
 * a private workspace has a `for_user`.
+
+It also lints the **telemetry** the workspace depends on, across all workspaces:
+
+| Rule | Why |
+|---|---|
+| number-card filters name a field that exists on the card's DocType | a typo silently counts nothing |
+| a `Select` filter value is one of the field's options | `priority_range = "Urgent"` is a valid string and an impossible match |
+| a `Date`/`Datetime` filter is a real date or uses `Timespan` | `start_of_event = "Today"` never matches |
+| a `workflow_state` filter names a state that DocType's workflow reaches | `workflow_state = "Active"` on Target never matches |
+| `Sum`/`Average`/`Minimum`/`Maximum` aggregate a numeric field | otherwise Frappe sums text |
+| `Group By` charts carry `group_by_based_on`; `Sum`/`Average` carry `value_based_on` | an incomplete chart renders an empty frame |
+| no two cards share DocType + function + field + filters | the same number shown twice under two names |
+| every declared chart/card is rendered by a workspace or listed on a dashboard | dead catalogues |
+| every dashboard entry is backed by a spec | a dashboard pointing at a chart that is never built |
+
+Run the whole thing on the previous commit and it reports exactly the three defects this
+pass fixed; run it on this one and it reports none.
 
 Two real defects came out of writing it:
 

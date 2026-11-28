@@ -75,10 +75,44 @@ def run_checks(verbose: bool = True, full: bool = False) -> dict:
 		results.append(_check(f"reference data: {doctype}", count >= minimum, f"{count} rows"))
 
 	# ----------------------------------------------------------------- surfaces
+	# the expected numbers come from the same specs the installer uses, so a spec that is
+	# added or removed can never drift away from this check
+	from evaluation.notification_builder import NOTIFICATIONS
+	from evaluation.print_builder import PRINT_FORMATS
+	from evaluation.report_builder import REPORT_SPECS
+	from evaluation.workspace_builder import DASHBOARD_SPECS, WORKSPACE_SPECS
+
+	expected_charts = sorted(
+		{row["chart_name"] for spec in WORKSPACE_SPECS for row in spec.get("charts", []) or []}
+		| {row["chart_name"] for spec in DASHBOARD_SPECS for row in spec.get("chart_defs", []) or []}
+	)
+	expected_cards = sorted(
+		{row["label"] for spec in WORKSPACE_SPECS for row in spec.get("number_cards", []) or []}
+		| {row["label"] for spec in DASHBOARD_SPECS for row in spec.get("card_defs", []) or []}
+	)
+
 	surfaces = (
-		("Workspaces", frappe.db.count("Workspace", {"module": ("in", MODULES)}), 6),
-		("Reports", frappe.db.count("Report", {"module": ("in", MODULES)}), 15),
-		("Print Formats", frappe.db.count("Print Format", {"module": "Evaluation"}), 4),
+		("Workspaces", frappe.db.count("Workspace", {"module": ("in", MODULES)}), len(WORKSPACE_SPECS)),
+		("Reports", frappe.db.count("Report", {"module": ("in", MODULES)}), len(REPORT_SPECS)),
+		(
+			"Dashboard Charts",
+			frappe.db.count("Dashboard Chart", {"name": ("in", expected_charts)}),
+			len(expected_charts),
+		),
+		(
+			"Number Cards",
+			frappe.db.count("Number Card", {"name": ("in", expected_cards)}),
+			len(expected_cards),
+		),
+		(
+			"Dashboards",
+			frappe.db.count(
+				"Dashboard", {"name": ("in", [row["dashboard_name"] for row in DASHBOARD_SPECS])}
+			),
+			len(DASHBOARD_SPECS),
+		),
+		("Print Formats", frappe.db.count("Print Format", {"module": ("in", MODULES)}), len(PRINT_FORMATS)),
+		("Notifications", frappe.db.count("Notification", {"module": ("in", MODULES)}), len(NOTIFICATIONS)),
 		(
 			"Workflows",
 			frappe.db.count(

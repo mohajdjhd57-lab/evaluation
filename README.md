@@ -109,7 +109,7 @@ Open `http://eval.localhost:8000` and log in as `Administrator`.
 | `seed_reference_data()` | units, division sizes/types, postures, ranks, target types, … |
 | `create_workspaces()` | 6 desk workspaces with charts and shortcuts |
 | `create_reports()` | 17 query reports |
-| `create_dashboards()` | 4 dashboards (`Recon Overview`, `Targeting Board`, …) |
+| `create_dashboards()` | 5 dashboards (`Recon Overview`, `Targeting Board`, …) |
 | `create_notifications()` | 4 notifications + 2 email templates |
 | `create_print_formats()` | 5 print formats |
 
@@ -152,7 +152,7 @@ bench --site eval.localhost execute evaluation.health.run_checks --kwargs '{"ful
 
 # 2. optional: realistic demo data in a scratch site
 bench --site eval.localhost execute evaluation.demo_data.create_demo_data
-bench --site eval.localhost execute evaluation.demo_data.clear_demo_data
+bench --site eval.localhost execute evaluation.demo_data.delete_demo_data
 ```
 
 Expected: `0 failed`. Every check prints a readable line, for example
@@ -355,10 +355,12 @@ verdict lands in the **Data Change Log**.
 ## 10. Reports, dashboards, print formats
 
 * **17 query reports** across the six business modules (Unit Ranking, Combat Power
-  Index, CARVER Matrix, BDA Register, Target Priority Board, Threat Matrix, …), plus
-  **Activity Intelligence** and **Data Review Queue** in their own modules.
-* **4 dashboards**: Recon Overview, Targeting Board, Evaluation Overview, Operations
-  Overview; plus the **Pending Reviews** dashboard of the review centre.
+  Index, CARVER Matrix, BDA Register, Target Priority Board, Threat Matrix, …) — each with
+  its filters and roles — plus two **script reports**, Activity Intelligence and Data
+  Review Queue, in their own modules.
+* **5 dashboards**: Recon Overview, Targeting Board, Evaluation Overview, Operations
+  Overview and the review centre's Pending Reviews, with 12 charts and 19 number cards
+  between them.
 * **5 print formats**: Target Dossier, Daily Observation Report, Situation Report,
   Intel Report, Force Arrangement Summary.
 
@@ -452,6 +454,7 @@ More in [`docs/INSTALL.md#troubleshooting`](docs/INSTALL.md#troubleshooting).
 |---|---|
 | [`docs/INSTALL.md`](docs/INSTALL.md) | fresh bench, existing bench, new site, migration, upgrade, offline, Docker, recovery, troubleshooting |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | layers, controller naming rule, module map, data flow, hooks, builder surfaces |
+| [`docs/API.md`](docs/API.md) | every whitelisted endpoint, its arguments and its purpose (generated from the source) |
 | [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md) | roles, unit scoping, classification gating, auditing, known limitations |
 | [`docs/TESTING.md`](docs/TESTING.md) | the three test layers, what each proves, what is still uncovered |
 | [`docs/AUDIT.md`](docs/AUDIT.md) | baseline verification: what was really broken, what was fixed, what is unverified |

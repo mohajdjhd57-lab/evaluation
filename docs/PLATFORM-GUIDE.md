@@ -612,7 +612,52 @@ are the right place for anything that must exist on every site.
 
 `preflight.check_fixture_shapes()` enforces the first for every fixture this app ships.
 
-### 16.3 Patches are skipped on install
+### 16.3 Developer mode writes standard documents back into your source tree
+
+`Report.on_update`, `PrintFormat.on_update` and friends call `export_doc()`, which calls
+`frappe/modules/export_file.py: write_document_file()`: when the record is standard **and**
+`developer_mode = 1`, the JSON is written to `<app>/<module>/<doctype>/<name>/<name>.json`
+inside the checkout. On a developer bench that means:
+
+* every `bench migrate` can dirty `apps/<app>` (60+ files in this app's case);
+* a record created *programmatically* collides with the fixture you are supposed to edit;
+* the next `git pull` shows conflicts in files nobody edited by hand.
+
+Two honest ways out: ship the record as a fixture and never build it at runtime, or build it
+at runtime and keep `is_standard = 0`. Do not do both — that is two sources of truth, and the
+`Wrote document file for … at …` lines in your migrate output are the tell.
+(Removing the file by hand does not help: the record is still in the database and will be
+exported again on the next save.)
+
+### 16.4 A `doc_events["*"]` entry is a tax on every app on the site
+
+`Document.run_method` composes `doc_events[doctype][event]` **and** `doc_events["*"][event]`,
+so a wildcard handler runs on every insert/save/delete of every DocType of every installed
+app. On a site with ERPNext and HRMS that is thousands of calls a day for a rule that can
+only ever apply to your own documents. List your DocTypes instead — decided from the tree, no
+DB needed in `hooks.py`:
+
+```python
+COMMON = "myapp.utils.validate_common_rules"
+_DOC_EVENTS = {"My DocType": {"validate": "myapp...validate_mine"}}
+
+
+def _build_doc_events():
+	events = {dt: {"validate": [COMMON]} for dt in _shipped_doctypes()}
+	for dt, hooks in _DOC_EVENTS.items():
+		for event, handler in hooks.items():
+			events.setdefault(dt, {}).setdefault(event, []).append(handler)
+	return events
+
+
+doc_events = _build_doc_events()
+```
+
+The value of an event key is a **list** of dotted paths; Frappe composes them in order, so
+the common rules can run before the DocType-specific ones. If you need a handler on another
+app's DocType (this app clears its scope cache from `User`), add that DocType explicitly.
+
+### 16.5 Patches are skipped on install
 
 `install_app()` calls `set_all_patches_as_completed(app)`, so a fresh site records every
 patch in `patches.txt` as done without running it. Patches exist for **existing** sites;

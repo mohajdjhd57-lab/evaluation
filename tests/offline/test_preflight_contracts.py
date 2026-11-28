@@ -94,13 +94,13 @@ class TestRepositoryIsClean(unittest.TestCase):
 	def test_report_fixtures_encode_child_tables_as_lists(self):
 		"""A string ``filters`` makes install-app die at "'str' object ..."."""
 		paths = sorted((APP_ROOT / "evaluation").rglob("report/*/*.json"))
-		self.assertTrue(paths, "no report fixtures found")
-		for path in paths:
-			data = json.loads(path.read_text(encoding="utf-8"))
-			self.assertIsInstance(data.get("filters"), list, path)
-			self.assertIsInstance(data.get("roles"), list, path)
-			for row in data["filters"]:
-				self.assertIsInstance(row, dict, path)
+		# the app ships no report fixtures any more: records are built from REPORT_SPECS as
+		# non-standard documents (a standard record is re-exported into the app tree on
+		# every save when developer_mode is on). A fixture here would be a second source of
+		# truth - see tests/offline/test_desk_surfaces_source.py.
+		self.assertEqual(
+			paths, [], "reports are built from REPORT_SPECS; a report fixture would win on migrate"
+		)
 
 	def test_patches_txt_lives_inside_the_package(self):
 		"""bench only sees an app whose ``*/patches.txt`` is one level deep."""

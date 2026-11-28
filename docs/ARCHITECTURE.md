@@ -82,11 +82,16 @@ maintained and tree views stay empty).
 | Activity Processing Engine | `evaluation/activity_processing_engine/` | – | engine modules + Activity Intelligence report |
 | Data Review Center | `evaluation/data_review_center/` | 4 | queue, decision, change log, match candidate + dashboard |
 
-Standard records (reports, dashboards, charts, number cards, notifications, print
-formats) **must** sit in `<module folder>/<type folder>/<record name>/<record name>.json`.
-Frappe v15 discovers them by that path; a report in `evaluation/report/...` is simply
-never imported. `scripts/preflight.py` warns when the folder does not match the record's
-`module`.
+Standard records (fixtures) **must** sit in
+`<module folder>/<type folder>/<record name>/<record name>.json`. Frappe v15 discovers
+them by that path; a report in `evaluation/report/...` is simply never imported.
+`scripts/preflight.py` warns when the folder does not match the record's `module`.
+
+This app deliberately ships **no** fixture JSON for its desk records. They are built from
+the Python specs as non-standard documents, because standard records are re-exported into
+the checkout on every save when `developer_mode` is on
+(`frappe/modules/export_file.py`); see `docs/WORKSPACE.md` §7.4. The `module` field is
+still set on every record — that is what puts it in the right desk module.
 
 ---
 
@@ -174,12 +179,19 @@ assigned to that unit (whole-token match on `User.evaluation_units`).
 
 | Surface | Shipped by | Count |
 |---|---|---|
-| Workspaces | `workspace_builder.build_workspaces()` | 6 + charts/cards |
-| Reports | `report_builder.REPORT_SPECS` | 17 (+2 module reports) |
-| Dashboards | `workspace_builder.DASHBOARD_SPECS` | 4 (+1 review dashboard) |
+| Workspaces | `workspace_builder.WORKSPACE_SPECS` | 6 |
+| Charts | workspace blocks + `DASHBOARD_SPECS[*].chart_defs` | 12 |
+| Number cards | workspace blocks + `DASHBOARD_SPECS[*].card_defs` | 19 |
+| Dashboards | `workspace_builder.DASHBOARD_SPECS` | 5 |
+| Shortcuts | `workspace_builder.WORKSPACE_SPECS` | 24 |
+| Reports | `report_builder.REPORT_SPECS` (17 Query + 2 Script) | 19 |
 | Print formats | `print_builder.PRINT_FORMATS` | 5 |
-| Notifications | `notification_builder.NOTIFICATIONS` | 4 (+2 email templates) |
+| Notifications | `notification_builder.NOTIFICATIONS` | 4 |
+| Email templates | `notification_builder` | 2 |
 | Workflows | `setup_data.WORKFLOWS` | 6 |
+
+Every count above is asserted by `evaluation/health.py` (derived from the same specs), so
+this table and the installer cannot drift apart.
 
 All of them are generated from Python specs during `after_install` / `after_migrate`, so
 a release can change a report without a manual import. **The specs are the single source

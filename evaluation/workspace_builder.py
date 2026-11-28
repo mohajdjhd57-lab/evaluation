@@ -18,55 +18,11 @@ import json
 import frappe
 
 from evaluation.desk_writer import save_standard_doc
+from evaluation.targeting.doctype.target.target import LIVE_STATES
 
 
 def _exists(doctype: str, name: str) -> bool:
 	return bool(frappe.db.exists(doctype, name))
-
-
-def _upsert(doctype: str, name: str, values: dict):
-	"""Create or update a standard document by name."""
-	if _exists(doctype, name):
-		doc = frappe.get_doc(doctype, name)
-		doc.update(values)
-		doc.flags.ignore_permissions = True
-		doc.flags.ignore_links = True
-		doc.save(ignore_permissions=True)
-		return doc
-	doc = frappe.get_doc({"doctype": doctype, "name": name, **values})
-	doc.flags.ignore_permissions = True
-	doc.insert(ignore_permissions=True, ignore_if_duplicate=True)
-	return doc
-
-
-# ---------------------------------------------------------------------------
-# Workspace definition
-# ---------------------------------------------------------------------------
-def _link(label, doctype, link_type="DocType", **kw):
-	return {
-		"type": "Link",
-		"label": label,
-		"link_type": link_type,
-		"link_to": doctype,
-		"hidden": 0,
-		"onboard": 0,
-		"is_query_report": 0,
-		"dependencies": "",
-		"link_count": 0,
-		**kw,
-	}
-
-
-def _card(label):
-	return {
-		"type": "Card Break",
-		"label": label,
-		"hidden": 0,
-		"onboard": 0,
-		"is_query_report": 0,
-		"link_count": 0,
-		"dependencies": "",
-	}
 
 
 def _shortcut(label, link_to, link_type="DocType", color="Blue", stats_filter=None):
@@ -263,18 +219,15 @@ WORKSPACE_SPECS = [
 				"label": "Observations Today",
 				"document_type": "Daily Activities",
 				"function": "Count",
+				# start_of_event is a Date: "=" with the string "Today" compares a date to
+				# text and matches nothing.  "Timespan"/"today" is expanded server-side by
+				# db_query._get_timespan_condition().
 				"filters_json": json.dumps(
 					[
-						["Daily Activities", "start_of_event", "=", "Today"],
+						["Daily Activities", "start_of_event", "Timespan", "today"],
 						["Daily Activities", "docstatus", "=", 1],
 					]
 				),
-			},
-			{
-				"label": "Units Under Observation",
-				"document_type": "Force Arrangement",
-				"function": "Count",
-				"filters_json": json.dumps([["Force Arrangement", "is_group", "=", 0]]),
 			},
 			{
 				"label": "Active Observers",
@@ -439,7 +392,9 @@ WORKSPACE_SPECS = [
 				"label": "Active Targets",
 				"document_type": "Target",
 				"function": "Count",
-				"filters_json": json.dumps([["Target", "workflow_state", "=", "Active"]]),
+				# the Target workflow goes Draft -> Validated -> Approved -> Closed; there
+				# is no "Active" state, so the old filter counted zero for ever
+				"filters_json": json.dumps([["Target", "workflow_state", "in", list(LIVE_STATES)]]),
 			},
 			{
 				"label": "Time Sensitive",
@@ -748,54 +703,101 @@ def _build_workspace(spec: dict):
 # ---------------------------------------------------------------------------
 # Charts, number cards and dashboards
 # ---------------------------------------------------------------------------
+#: charts and cards are written once per process: ``after_migrate`` asks for them twice
+#: (through dashboards and again through the number-card helper) and every extra pass
+#: rewrote 30 documents, which developer mode then exported to disk each time.
+_CHARTS_AND_CARDS_BUILT = False
+
+
+def _ensure_charts_and_cards() -> None:
+	global _CHARTS_AND_CARDS_BUILT
+	if _CHARTS_AND_CARDS_BUILT:
+		return
+	build_charts_and_cards()
+	_CHARTS_AND_CARDS_BUILT = True
+
+
+def chart_values(chart: dict, module: str) -> dict:
+	"""Field values for one ``Dashboard Chart`` record."""
+	return {
+		"chart_name": chart["chart_name"],
+		"chart_type": chart["chart_type"],
+		"document_type": chart["document_type"],
+		"based_on": chart.get("based_on"),
+		"value_based_on": chart.get("value_based_on"),
+		"group_by_based_on": chart.get("group_by_based_on"),
+		"group_by_type": chart.get("group_by_type", "Count"),
+		"number_of_groups": chart.get("number_of_groups", 0),
+		"type": chart["type"],
+		"timespan": chart.get("timespan", "Last Year"),
+		"time_interval": chart.get("time_interval", "Monthly"),
+		"timeseries": 1 if chart.get("based_on") else 0,
+		"is_public": 1,
+		# not standard: a standard document is exported into the app source tree by
+		# Frappe in developer mode (export_file.write_document_file), which made every
+		# migrate dirty the checkout.  The builder is the source of truth.
+		"is_standard": 0,
+		"module": module,
+	}
+
+
+def card_values(card: dict, module: str) -> dict:
+	"""Field values for one ``Number Card`` record."""
+	return {
+		"label": card["label"],
+		"document_type": card["document_type"],
+		"function": card["function"],
+		"aggregate_function_based_on": card.get("aggregate_function_based_on") or "",
+		"filters_json": card.get("filters_json") or "[]",
+		"is_public": 1,
+		"is_standard": 0,
+		"module": module,
+		"show_percentage_stats": card.get("show_percentage_stats", 0),
+	}
+
+
+def iter_chart_specs():
+	"""Yield ``(chart, module)`` for every chart the app ships.
+
+	Charts normally live in a workspace block; a module without a workspace (Data Review
+	Center) declares its telemetry on the dashboard instead, under ``chart_defs``.
+	"""
+	for spec in WORKSPACE_SPECS:
+		for chart in spec.get("charts", []) or []:
+			yield chart, spec["module"]
+	for spec in DASHBOARD_SPECS:
+		for chart in spec.get("chart_defs", []) or []:
+			yield chart, spec["module"]
+
+
+def iter_card_specs():
+	"""Yield ``(card, module)`` for every number card the app ships."""
+	for spec in WORKSPACE_SPECS:
+		for card in spec.get("number_cards", []) or []:
+			yield card, spec["module"]
+	for spec in DASHBOARD_SPECS:
+		for card in spec.get("card_defs", []) or []:
+			yield card, spec["module"]
+
+
 def build_charts_and_cards():
-	"""Create the Dashboard Chart / Number Card records referenced by workspaces."""
+	"""Create the Dashboard Chart / Number Card records the app refers to."""
 	seen_charts: set[str] = set()
 	seen_cards: set[str] = set()
 
-	for spec in WORKSPACE_SPECS:
-		for chart in spec.get("charts", []):
-			key = chart["chart_name"]
-			if key in seen_charts:
-				continue
-			seen_charts.add(key)
-			values = {
-				"chart_name": key,
-				"chart_type": chart["chart_type"],
-				"document_type": chart["document_type"],
-				"based_on": chart.get("based_on"),
-				"value_based_on": chart.get("value_based_on"),
-				"group_by_based_on": chart.get("group_by_based_on"),
-				"group_by_type": chart.get("group_by_type", "Count"),
-				"number_of_groups": chart.get("number_of_groups", 0),
-				"type": chart["type"],
-				"timespan": chart.get("timespan", "Last Year"),
-				"time_interval": chart.get("time_interval", "Monthly"),
-				"timeseries": 1 if chart.get("based_on") else 0,
-				"is_public": 1,
-				"is_standard": 1,
-				"module": "Evaluation",
-				"filters_json": "[]",
-			}
-			_save_doc("Dashboard Chart", key, values)
+	for chart, module in iter_chart_specs():
+		key = chart["chart_name"]
+		if key in seen_charts:
+			continue
+		seen_charts.add(key)
+		_save_doc("Dashboard Chart", key, chart_values(chart, module))
 
-		for nc in spec.get("number_cards", []):
-			key = nc["label"]
-			if key in seen_cards:
-				continue
-			seen_cards.add(key)
-			values = {
-				"label": key,
-				"document_type": nc["document_type"],
-				"function": nc["function"],
-				"aggregate_function_based_on": nc.get("aggregate_function_based_on") or "",
-				"filters_json": nc.get("filters_json") or "[]",
-				"is_public": 1,
-				"is_standard": 1,
-				"module": "Evaluation",
-				"show_percentage_stats": 0,
-			}
-			_save_doc("Number Card", key, values)
+	for card, module in iter_card_specs():
+		key = card["label"]
+		if key in seen_cards:
+			continue
+		seen_cards.add(key)
+		_save_doc("Number Card", key, card_values(card, module))
 
 	frappe.db.commit()
 
@@ -813,21 +815,55 @@ def _save_doc(doctype: str, name: str, values: dict) -> str:
 DASHBOARD_SPECS = [
 	{
 		"dashboard_name": "Recon Overview",
+		"module": "Reconnaissance",
 		"charts": ["Observation Trend", "Activities by Side", "Strength Distribution", "Posture Breakdown"],
-		"cards": ["Observations Today", "Units Under Observation", "Observed Units", "Active Observers"],
+		"cards": ["Observations Today", "Observed Units", "Active Observers"],
 	},
 	{
 		"dashboard_name": "Targeting Board",
+		"module": "Targeting",
 		"charts": ["Targets by Priority", "Target Status Funnel", "Threat Level Trend"],
 		"cards": ["Active Targets", "Time Sensitive", "Critical Threats"],
 	},
 	{
 		"dashboard_name": "Evaluation Overview",
+		"module": "Evaluation",
 		"charts": ["Evaluation Score Trend", "Score Cards by Unit"],
 		"cards": ["Evaluation Units", "Score Cards", "Average Score"],
 	},
 	{
+		"dashboard_name": "Pending Reviews",
+		"module": "Data Review Center",
+		"charts": ["Pending Reviews Count"],
+		"cards": ["Total Pending Reviews"],
+		# Data Review Center has no workspace, so this dashboard declares its own
+		# telemetry; the builders pick these up like workspace blocks.
+		"chart_defs": [
+			{
+				# the shipped fixture was a "Group By" chart with no group field at all,
+				# so it could only ever render an empty frame
+				"chart_name": "Pending Reviews Count",
+				"chart_type": "Group By",
+				"document_type": "Data Review Queue",
+				"group_by_based_on": "item_type",
+				"group_by_type": "Count",
+				"type": "Donut",
+				"number_of_groups": 0,
+			}
+		],
+		"card_defs": [
+			{
+				"label": "Total Pending Reviews",
+				"document_type": "Data Review Queue",
+				"function": "Count",
+				"filters_json": '[["Data Review Queue", "status", "=", "Pending Review"]]',
+				"show_percentage_stats": 1,
+			}
+		],
+	},
+	{
 		"dashboard_name": "Operations Overview",
+		"module": "Operations",
 		"charts": ["Intel by Source", "Threat Level Trend", "Observation Trend"],
 		"cards": ["Open Intel", "Operations Running", "Situation Reports", "Critical Threats"],
 	},
@@ -836,7 +872,7 @@ DASHBOARD_SPECS = [
 
 def build_dashboards():
 	"""Create the standard dashboards used on the workspaces."""
-	build_charts_and_cards()
+	_ensure_charts_and_cards()
 
 	for spec in DASHBOARD_SPECS:
 		name = spec["dashboard_name"]
@@ -844,8 +880,8 @@ def build_dashboards():
 		cards = [{"card": c} for c in spec["cards"] if frappe.db.exists("Number Card", c)]
 		values = {
 			"dashboard_name": name,
-			"module": "Evaluation",
-			"is_standard": 1,
+			"module": spec["module"],
+			"is_standard": 0,
 			"charts": charts,
 			"cards": cards,
 		}
@@ -859,4 +895,4 @@ def build_dashboards():
 
 def build_number_cards():
 	"""Public helper kept for ``bench execute`` compatibility."""
-	build_charts_and_cards()
+	_ensure_charts_and_cards()

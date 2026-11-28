@@ -15,15 +15,15 @@ Last updated: 2026-11-28.
 | WS | Scope | Status | Evidence / blocker |
 |---|---|---|---|
 | WS-0 | Repository baseline audit | **Verified** | `docs/AUDIT.md`: 19 findings, each with file, consequence, fix and verification |
-| WS-1 | Install / migrate / test on a real bench | **In progress - four runs, three app-side blockers fixed, DocType sync passes, install not yet complete** | owner's bench (bench 5.31.0, site `frappe.com`, ERPNext + HRMS installed): `get-app` cloned, `bench build` failed and `install-app` said "App evaluation not in apps.txt" - root cause was `patches.txt` at the repo root, fixed in `evaluation/patches.txt` (AUDIT #21). Nothing has been installed yet; `migrate`, `run-tests` and `health_gate` are still unrun |
+| WS-1 | Install / migrate / test on a real bench | **Verified for `803ff94`; the deep clean that followed needs one more run** | install `--force`, migrate, build, `list-apps` and `run-tests --app evaluation` (**193 tests, OK**) all green on the owner's site; see the verification table below. The 5 defects that run exposed are fixed on this branch, so the labels above are one bench run behind |
 | WS-2 | Install tooling & documentation | **Implemented + Tested** | `docs/INSTALL.md` (7 scenarios), `setup.py` idempotent hooks, `health.run_checks`, `scripts/preflight.py`, CI workflow (never executed) |
 | WS-3 | Architecture | **Implemented** | `docs/ARCHITECTURE.md`; engine / controllers / permissions / builders separated; single source of truth for desk surfaces |
 | WS-4 | Database & DocType integrity | **Implemented + Tested (static)**; one data-model defect resolved (`Army Chief`) | preflight: controller names, `NestedSet`, links, child tables, roles, field references, seed data, folders, patches. Runtime schema sync **unverified** |
 | WS-5 | Security & access control | **Implemented, partially Tested** | 11 unit-scoped DocTypes wired, generation-based scope cache, schema guards, `frappe/tests/test_permissions.py` (bench, unrun). Classification gating on form data **not implemented** (debt #3) |
 | WS-6 | Functional completeness (engine, targeting, intel, OOB, force, personnel, scoring) | **Implemented, partially Tested** | scoring/matching/coordinates covered by 64 offline tests; engine end-to-end, workflows, jobs **unverified** |
-| WS-7 | UI / UX | **Implemented (baseline)** | form scripts, list views, 6 workspaces, 4 dashboards, 15 charts, 18 cards, 5 print formats; no browser verification done |
-| WS-8 | Testing & QA | **In progress** | static contracts + 64 offline tests running; bench suites written but never executed; security/integration/installation suites **not started** |
-| WS-9 | Documentation (English) | **In progress** | README, INSTALL, ARCHITECTURE, PERMISSIONS, ROADMAP, TESTING, AUDIT, PROJECT_STATUS, TECHNICAL_DEBT, CONTRIBUTING, CHANGELOG exist. DATABASE, API, MODULES, DEPLOYMENT, TROUBLESHOOTING, MAINTENANCE, SECURITY **missing** |
+| WS-7 | UI / UX | **Implemented (baseline)** | form scripts, list views, 6 workspaces, 5 dashboards, 12 charts, 19 cards, 19 reports, 5 print formats, all **non-standard** (nothing writes into the app tree); telemetry linted offline; no browser verification done |
+| WS-8 | Testing & QA | **In progress** | 194 offline tests + 193 bench tests green; controller/engine integration, security and installation suites **not started**; `health_gate` unrun |
+| WS-9 | Documentation (English) | **In progress** | README, INSTALL, ARCHITECTURE, PERMISSIONS, API (generated), ROADMAP, TESTING, AUDIT, PROJECT_STATUS, TECHNICAL_DEBT, WORKSPACE, PLATFORM-GUIDE, CONTRIBUTING, CHANGELOG exist. DATABASE, MODULES, DEPLOYMENT, TROUBLESHOOTING, MAINTENANCE, SECURITY **missing** |
 | WS-10 | Deployment & production readiness | **Not started** | needs a bench to measure anything honestly |
 
 ---
@@ -43,6 +43,33 @@ existing check could see:
 A third, structural change came out of the same reading: `after_install` built workspaces
 before the charts and reports they reference. The step order is now explicit and asserted.
 
+## Bench verification 2026-11-28 (second run, commit `803ff94`)
+
+The install finally completed end to end. Every line below is from the owner's log on
+`frappe.com` (frappe 15.127.1) - this is the first time the word *Verified* is justified
+for the installation workstream.
+
+| Gate | Evidence | Status |
+|---|---|---|
+| `install-app evaluation --force` | `Installing evaluation...` → DocTypes 100 % → `Evaluation app initialised successfully.` | **Verified** |
+| `after_install` | `Reports: 17 created`, charts + number cards + 4 dashboards, `Notifications: 4 created`, `Print formats: 5 created` | **Verified** |
+| `migrate` | full run, `after_migrate` executed, `Reports: 0 created, 17 updated` (idempotent) | **Verified** |
+| `bench build --app evaluation` | esbuild produced `evaluation.bundle.*.js` + css + css-rtl, `Application Assets Linked` | **Verified** |
+| `clear-cache` + `restart` | web, socketio, schedule and both workers restarted | **Verified** |
+| `list-apps` | `evaluation 0.1.0 arena/af55ed9d-evaluation` | **Verified** |
+| `run-tests --app evaluation` | **193 tests, OK, 0 failures, 0 errors** | **Verified** |
+
+What that run also exposed, and what this deep clean closed:
+
+* every standard document the builders create was being **written into the app source tree**
+  by developer mode (60+ files per migrate);
+* charts, cards, dashboards, notifications and print formats were all filed under the
+  `Evaluation` module regardless of their domain;
+* charts and cards were built **twice** per run (`after_migrate` asks twice);
+* two number cards could never return a non-zero value (`start_of_event = "Today"` on a
+  `Date`, `workflow_state = "Active"` on a workflow that never reaches it) and one card
+  was an exact duplicate of another on the same dashboard.
+
 ## Bench run 2026-11-28 (owner's site `frappe.com`, frappe 15.127.1)
 
 The first real install reached `after_install` and produced evidence for the whole
@@ -51,8 +78,8 @@ bench log*.
 
 | Observation | Reading | State |
 |---|---|---|
-| preflight 79 DocTypes, 0 errors, 1 warning | unchanged | **Verified** |
-| offline suite 131 → 142 tests, 0 failed | unchanged after the fixes below | **Verified** |
+| preflight 79 DocTypes, 0 errors, 0 warnings | the wildcard `doc_events` warning is gone (AUDIT #38) | **Verified** |
+| offline suite 131 → 194 tests, 0 failed | grew with every fix; still green | **Verified** |
 | `bench --site frappe.com migrate` reached `after_migrate`, then `create_custom_fields()` raised `ValidationError: A field with the name entity_extraction_done already exists in Daily Activities` | five Custom Fields duplicated fields their DocType already ships; the throw lands **after** the DocTypes are synced | **fixed, awaiting re-run** |
 | `install-app evaluation --force` got past `add_module_defs` and `sync_for` (79 DocTypes), then failed in the same `create_custom_fields()` | `--force` did its job: the module-def blocker is gone | **fix verified by log** |
 | `run-tests --app evaluation` → 190 tests, 3 errors + 2 failures | errors: `super().on_trash()` on `Document` (no such method in v15); failures: priority band fixture drift, scope epoch masked by the request cache | **all three fixed, awaiting re-run** |

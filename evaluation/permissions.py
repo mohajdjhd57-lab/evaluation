@@ -181,6 +181,10 @@ def _make_has_permission(doctype: str, slug: str):
 	return has_permission
 
 
+#: every unit-scoped DocType gets ``<slug>_query`` and ``has_<slug>_permission``;
+#: ``hooks.py`` builds its maps from the same ``UNIT_SCOPED`` table, so the two can
+#: never disagree.  Do not hand-write those names again - a def with the same name
+#: silently shadows the generated hook.
 for _doctype, _slug in UNIT_SCOPED.items():
 	globals()[f"{_slug}_query"] = _make_query_function(_doctype, _slug)
 	globals()[f"has_{_slug}_permission"] = _make_has_permission(_doctype, _slug)
@@ -205,21 +209,6 @@ def _has_unit_access(doctype: str, docname: str | None, user: str | None = None)
 	return unit in units
 
 
-def has_activity_permission(doc, ptype=None, user=None, debug=False):
-	return _has_unit_access("Daily Activities", getattr(doc, "name", None), user)
-
-
-def has_intel_permission(doc, ptype=None, user=None, debug=False):
-	return _has_unit_access("Intel Report", getattr(doc, "name", None), user)
-
-
-def has_target_permission(doc, ptype=None, user=None, debug=False):
-	return _has_unit_access("Target", getattr(doc, "name", None), user)
-
-
-# ---------------------------------------------------------------------------
-# Classification helpers used by controllers
-# ---------------------------------------------------------------------------
 def can_view_precise_coordinates(user: str | None = None) -> bool:
 	return bool(set(frappe.get_roles(user or frappe.session.user)) & INTEL_ROLES)
 

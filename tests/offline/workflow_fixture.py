@@ -38,7 +38,3 @@ def workflow_states(doctype: str) -> set[str]:
 
 def workflow_roles() -> set[str]:
 	return {row[0] for row in _DATA.DEFAULT_ROLES}
-
-
-def seed_documents() -> dict:
-	return _DATA.BOOTSTRAP_DOCS

@@ -517,24 +517,96 @@ REPORT_SPECS = [
 		"filters": [],
 		"columns": [],
 	},
+	# ------------------------------------------------- Activity Processing Engine
+	{
+		"report_name": "Activity Intelligence Report",
+		"module": "Activity Processing Engine",
+		"ref_doctype": "Daily Activities",
+		"report_type": "Script Report",
+		"description": "Extracted entities and their review status for every observation in scope.",
+		"query": "",
+		"filters": [
+			{"fieldname": "from_date", "label": "From Date", "fieldtype": "Date"},
+			{"fieldname": "to_date", "label": "To Date", "fieldtype": "Date"},
+			{
+				"fieldname": "unit",
+				"label": "Observed Unit",
+				"fieldtype": "Link",
+				"options": "Force Arrangement",
+			},
+			{"fieldname": "extracted", "label": "Extracted", "fieldtype": "Check"},
+		],
+		"columns": [],
+	},
+	# ------------------------------------------------------------ Data Review Center
+	{
+		"report_name": "Data Review Queue Report",
+		"module": "Data Review Center",
+		"ref_doctype": "Data Review Queue",
+		"report_type": "Script Report",
+		"description": "Every review item awaiting a human decision.",
+		"query": "",
+		"filters": [
+			{
+				"fieldname": "status",
+				"label": "Status",
+				"fieldtype": "Select",
+				"options": "\nPending Review\nApproved\nRejected\nMerged\nArchived",
+			},
+			{
+				"fieldname": "item_type",
+				"label": "Entity Type",
+				"fieldtype": "Select",
+				"options": "\nPersonality\nLocation\nForce Unit\nOrganization\nEvent\nOther",
+			},
+			{"fieldname": "from_date", "label": "Created After", "fieldtype": "Date"},
+		],
+		"columns": [],
+	},
 ]
 
 
 # ---------------------------------------------------------------------------
 # Builder
 # ---------------------------------------------------------------------------
+#: roles every report is visible to; the specs may override with ``roles``
+DEFAULT_ROLES = ("System Manager", "Evaluation Manager")
+
+
 def build_reports():
-	"""Create / refresh every Query Report shipped with the app."""
+	"""Create / refresh every report shipped with the app.
+
+	Both report types are written the same way; the only difference is that a Query
+	Report carries ``query`` and a Script Report carries the module path of its
+	``.py`` file (Frappe resolves ``<module>/report/<snake>/<snake>.py`` from ``module``).
+	The declared ``filters`` and ``roles`` are written too - a report without them
+	shows a bare table with no way to filter it.
+	"""
 	created, updated = 0, 0
 	for spec in REPORT_SPECS:
 		values = {
 			"report_name": spec["report_name"],
 			"ref_doctype": spec["ref_doctype"],
-			"report_type": "Query Report",
+			"report_type": spec.get("report_type", "Query Report"),
 			"module": spec["module"],
-			"is_standard": "Yes",
-			"query": spec["query"].strip(),
+			# not standard: standard records are exported into the app tree in developer mode
+			"is_standard": "No",
+			"query": (spec.get("query") or "").strip(),
+			"description": spec.get("description") or "",
 			"disabled": 0,
+			"filters": [
+				{
+					"doctype": "Report Filter",
+					"fieldname": flt["fieldname"],
+					"label": flt.get("label") or flt["fieldname"],
+					"fieldtype": flt.get("fieldtype", "Data"),
+					"options": flt.get("options") or "",
+					"mandatory": 1 if flt.get("mandatory") else 0,
+					"default": flt.get("default") or "",
+				}
+				for flt in spec.get("filters") or []
+			],
+			"roles": [{"doctype": "Has Role", "role": role} for role in spec.get("roles", DEFAULT_ROLES)],
 		}
 		result = save_standard_doc("Report", spec["report_name"], values)
 		if result == "created":
@@ -560,6 +632,22 @@ def run_report(report_name: str, filters: dict | None = None):
 		raw = (filters or {}).get(flt["fieldname"])
 		values[flt["fieldname"]] = raw or None
 
+	if spec.get("report_type") == "Script Report":
+		# a script report has no ``query``: its own execute() builds the rows
+		columns, rows = _script_report_execute(spec)(values)
+		return {"columns": columns, "result": rows}
+
 	rows = frappe.db.sql(spec["query"], values, as_dict=True)
 	columns = list(rows[0].keys()) if rows else []
 	return {"columns": columns, "result": rows}
+
+
+def _script_report_execute(spec: dict):
+	"""Resolve ``<module>/report/<snake>/<snake>.py::execute`` for a Script Report."""
+	module_folder = spec["module"].lower().replace(" ", "_")
+	snake = spec["report_name"].lower().replace(" ", "_")
+	path = f"evaluation.{module_folder}.report.{snake}.{snake}.execute"
+	execute = frappe.get_attr(path)
+	if not callable(execute):
+		frappe.throw(_("Report {0} has no execute() at {1}").format(spec["report_name"], path))
+	return execute

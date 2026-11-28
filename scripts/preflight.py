@@ -379,10 +379,12 @@ def check_hooks(result: Result) -> None:
 		if not list((APP / "public").rglob(asset)):
 			result.error(f"hooks.py: bundle asset {match.group(1)!r} not found under evaluation/public")
 
-	if '"*"' in source:
+	# a "*" key (not a comment about one) makes every handler run for every document of
+	# every installed app - ERPNext's and HRMS's included
+	if re.search(r'^\s*"\*"\s*:', source, re.MULTILINE):
 		result.warn(
-			'hooks.py: doc_events is registered on "*" - validate_common_rules() has to '
-			"guard itself and runs for every DocType of every installed app"
+			'hooks.py: doc_events registers a "*" handler - it runs for every DocType of '
+			"every installed app, not just this app's"
 		)
 
 
@@ -491,6 +493,10 @@ def check_report_queries(result: Result, doctypes: dict[str, dict]) -> None:
 		if ref_doctype and ref_doctype not in doctypes:
 			result.error(f"report {label!r}: ref_doctype {ref_doctype!r} does not exist")
 
+		if spec.get("report_type") == "Script Report":
+			_check_script_report(result, spec)
+			continue
+
 		alias = {
 			match.group(2): match.group(1)
 			for match in re.finditer(r"`tab([^`]+)`\s+(?:AS\s+)?([A-Za-z_][A-Za-z0-9_]*)", query)
@@ -511,6 +517,30 @@ def check_report_queries(result: Result, doctypes: dict[str, dict]) -> None:
 			result.error(f"report {label!r}: placeholder %({missing})s has no filter")
 		for unused in declared - placeholders:
 			result.warn(f"report {label!r}: filter {unused!r} is not used in the query")
+
+
+def _check_script_report(result: Result, spec: dict) -> None:
+	"""A Script Report consumes its filters in Python, not in SQL.
+
+	The check is therefore about the *module*: it must exist (Frappe resolves it from the
+	record's ``module``) and it must mention every declared filter, or the filter is a
+	control the user can move that changes nothing.
+	"""
+	label = spec.get("report_name", "?")
+	module_folder = (spec.get("module") or "").lower().replace(" ", "_")
+	snake = label.lower().replace(" ", "_")
+	script = APP / module_folder / "report" / snake / f"{snake}.py"
+	if not script.exists():
+		result.error(f"report {label!r}: no script at {rel(script)}")
+		return
+
+	source = script.read_text(encoding="utf-8")
+	if "def execute(" not in source:
+		result.error(f"report {label!r}: {rel(script)} defines no execute()")
+	for flt in spec.get("filters", []):
+		fieldname = flt.get("fieldname")
+		if fieldname and fieldname not in source:
+			result.warn(f"report {label!r}: filter {fieldname!r} is never read by {rel(script)}")
 
 
 #: fields Frappe adds to every DocType table (they never appear in the JSON)

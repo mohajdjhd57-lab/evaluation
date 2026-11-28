@@ -193,6 +193,133 @@ class TestCustomFieldContract(unittest.TestCase):
 				self.assertIn(key, spec, spec)
 
 
+class TestHookTargets(unittest.TestCase):
+	"""Every dotted path in ``hooks.py`` must resolve to a callable of this app.
+
+	Deleting a helper that a hook names is a runtime failure on the first document of
+	that DocType, not an import error - so it is checked here instead.
+	"""
+
+	@classmethod
+	def setUpClass(cls):
+		sys.path.insert(0, str(APP_ROOT / "tests" / "offline"))
+		sys.path.insert(0, str(APP_ROOT))
+		from frappe_stub import install
+
+		install()
+		from evaluation import hooks
+
+		cls.hooks = hooks
+
+	def local_paths(self):
+		"""Every dotted path in hooks that points into this app."""
+		found = []
+
+		def walk(value, origin):
+			if isinstance(value, str):
+				if value.startswith("evaluation."):
+					found.append((origin, value))
+			elif isinstance(value, dict):
+				for key, item in value.items():
+					walk(item, f"{origin}[{key!r}]")
+			elif isinstance(value, (list, tuple)):
+				for item in value:
+					walk(item, origin)
+
+		for name in (
+			"has_permission",
+			"permission_query_conditions",
+			"doc_events",
+			"scheduler_events",
+			"after_install",
+			"after_migrate",
+			"before_uninstall",
+			"boot_session",
+			"on_session_creation",
+		):
+			walk(getattr(self.hooks, name, None), name)
+		return found
+
+	def test_every_hook_path_resolves(self):
+		missing = []
+		for origin, path in self.local_paths():
+			module_path, _, attribute = path.rpartition(".")
+			try:
+				module = __import__(module_path, fromlist=["_"])
+				target = getattr(module, attribute)
+			except (ImportError, AttributeError) as exc:
+				missing.append(f"{origin}: {path} ({exc})")
+				continue
+			if not callable(target):
+				missing.append(f"{origin}: {path} is not callable")
+		self.assertEqual(missing, [], "\n".join(missing))
+
+	def test_there_are_hooks_to_check(self):
+		self.assertGreater(len(self.local_paths()), 20)
+
+
+class TestDocEvents(unittest.TestCase):
+	"""The app-wide validate rules run for *this app's* DocTypes, not for the whole site.
+
+	A ``doc_events["*"]`` entry is composed into every document of every installed app
+	(``Document.run_method``), so ERPNext's and HRMS's saves would pay for a rule that can
+	only ever apply here. The rules are therefore listed per DocType, and the DocType list
+	is read from the tree.
+	"""
+
+	@classmethod
+	def setUpClass(cls):
+		sys.path.insert(0, str(APP_ROOT / "tests" / "offline"))
+		sys.path.insert(0, str(APP_ROOT))
+		from frappe_stub import install
+
+		install()
+		from evaluation import hooks
+
+		cls.hooks = hooks
+
+	def shipped_doctypes(self):
+		import json
+
+		names = set()
+		for path in (APP_ROOT / "evaluation").rglob("doctype/*/*.json"):
+			meta = json.loads(path.read_text(encoding="utf-8"))
+			if isinstance(meta, dict) and meta.get("doctype") == "DocType":
+				names.add(meta["name"])
+		return names
+
+	def test_there_is_no_wildcard_registration(self):
+		self.assertNotIn(
+			"*",
+			self.hooks.doc_events,
+			"a wildcard doc_events entry runs for every document of every installed app",
+		)
+
+	def test_every_shipped_doctype_runs_the_common_rules(self):
+		missing = [
+			doctype
+			for doctype in self.shipped_doctypes()
+			if self.hooks.COMMON_RULES not in self.hooks.doc_events.get(doctype, {}).get("validate", [])
+		]
+		self.assertEqual(missing, [])
+
+	def test_the_common_rules_run_before_the_specific_ones(self):
+		events = self.hooks.doc_events["Evaluation Criteria"]["validate"]
+		self.assertEqual(events[0], self.hooks.COMMON_RULES)
+		self.assertTrue(events[1].endswith("validate_criteria"), events)
+
+	def test_every_handler_is_a_list_of_dotted_paths(self):
+		"""Frappe composes a list; a bare string is silently normalised, a dict is not."""
+		for doctype, events in self.hooks.doc_events.items():
+			for event, handlers in events.items():
+				self.assertIsInstance(handlers, list, f"{doctype}.{event}")
+				for handler in handlers:
+					self.assertIn(".", handler, f"{doctype}.{event}")
+
+	def test_hooks_outside_the_app_are_kept(self):
+		self.assertIn("on_update", self.hooks.doc_events["User"])
+
+
 class TestDeskWritersFailLoudly(unittest.TestCase):
 	"""A desk surface that cannot be written is a broken page, not a log line.
 

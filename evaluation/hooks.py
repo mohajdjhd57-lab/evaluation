@@ -12,6 +12,11 @@ Operations       Operations orders, intel, situation reports, threat, casualties
 Personnel        Persons under evaluation, ranks, affiliations, dependents
 """
 
+from __future__ import annotations
+
+import json
+import pathlib
+
 app_name = "evaluation"
 app_title = "Evaluation"
 app_publisher = "Aljahmi"
@@ -40,13 +45,37 @@ doctype_list_js = {
 	"Daily Activities": "public/js/list/daily_activities_list.js",
 }
 
+
 # ---------------------------------------------------------------------------
 # Document events
 # ---------------------------------------------------------------------------
-doc_events = {
-	"*": {
-		"validate": "evaluation.utils.validate_common_rules",
-	},
+def _shipped_doctypes() -> tuple[str, ...]:
+	"""DocType names that live in this app, read from the tree.
+
+	No database and no site context: ``hooks.py`` is imported before a site is known, so
+	this has to work from files. The list exists because a ``doc_events["*"]`` entry runs
+	``validate_common_rules`` for **every** document of **every** installed app - ERPNext's
+	and HRMS's included - which is a real cost on a busy site for a rule that only ever
+	applies to this app's DocTypes.
+	"""
+	root = pathlib.Path(__file__).resolve().parent
+	names = []
+	for path in sorted(root.rglob("doctype/*/*.json")):
+		try:
+			meta = json.loads(path.read_text(encoding="utf-8"))
+		except (OSError, ValueError):  # pragma: no cover - a broken JSON fails preflight
+			continue
+		# ``doctype/<name>/test_records.json`` is a list, not a DocType definition
+		if isinstance(meta, dict) and meta.get("doctype") == "DocType" and meta.get("name"):
+			names.append(meta["name"])
+	return tuple(names)
+
+
+#: app-wide rules; every DocType of this app runs them before its own ``validate``
+COMMON_RULES = "evaluation.utils.validate_common_rules"
+
+#: DocType specific hooks on top of the app-wide ones
+_DOC_EVENT_HOOKS: dict[str, dict[str, str]] = {
 	"Evaluation Criteria": {
 		"validate": "evaluation.evaluation.doctype.evaluation_criteria.evaluation_criteria.validate_criteria",
 	},
@@ -103,6 +132,27 @@ doc_events = {
 		"on_trash": "evaluation.permissions.clear_scope_cache",
 	},
 }
+
+
+def _build_doc_events() -> dict[str, dict[str, list[str]]]:
+	"""Merge the app-wide rules with the DocType specific hooks.
+
+	Frappe composes every handler listed for an event (``Document.run_method`` walks
+	``doc_events[doctype][event]`` and then ``doc_events["*"][event]``), so the common
+	rules are a *list entry*, not a separate wildcard key: a wildcard would run for every
+	document of every app installed on the site.
+	"""
+	events: dict[str, dict[str, list[str]]] = {
+		doctype: {"validate": [COMMON_RULES]} for doctype in _shipped_doctypes()
+	}
+	for doctype, hooks_for_doctype in _DOC_EVENT_HOOKS.items():
+		merged = events.setdefault(doctype, {})
+		for event, handler in hooks_for_doctype.items():
+			merged.setdefault(event, []).append(handler)
+	return events
+
+
+doc_events = _build_doc_events()
 
 # ---------------------------------------------------------------------------
 # Scheduled tasks
