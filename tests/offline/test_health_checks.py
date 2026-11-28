@@ -21,6 +21,7 @@ from frappe_stub import install  # noqa: E402
 install()
 
 from evaluation.health import (  # noqa: E402
+	field_drift,
 	seeded_doctypes,
 	tree_root_problem,
 	tree_roots,
@@ -104,3 +105,21 @@ class TestTreeRootCounting(unittest.TestCase):
 
 if __name__ == "__main__":  # pragma: no cover
 	unittest.main()
+
+
+class TestFieldDrift(unittest.TestCase):
+	"""A site can run current code against an older ``tabDocField``.
+
+	``migrate`` skips a DocType whose JSON timestamp is not newer than its record, so
+	``frappe.com`` ended up with a ``Governorate`` that had no ``governorate_name``: the
+	autoname could not be built and the loader stopped with ``No Label is required``.
+	"""
+
+	def test_matching_fields_are_quiet(self):
+		self.assertEqual(field_drift(["a", "b"], ["a", "b", "c"]), [])
+
+	def test_a_field_the_site_lacks_is_reported(self):
+		self.assertEqual(field_drift(["a", "b"], ["a"]), ["b"])
+
+	def test_it_is_sorted_and_unique(self):
+		self.assertEqual(field_drift(["b", "a", "b"], []), ["a", "b"])

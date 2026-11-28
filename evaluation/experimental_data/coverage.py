@@ -231,6 +231,7 @@ def check(records: dict[str, list[dict]]) -> Report:
 	_check_controller_rules(records, report)
 	_check_tree_declaration_order(records, report)
 	_check_master_uniqueness(records, report)
+	_check_copied_links(records, report)
 	_check_varchar_lengths(records, report)
 	_check_personality_dates(records, report)
 	return report
@@ -452,6 +453,19 @@ def _check_selects(meta: Meta, record: dict, report: Report, label: str) -> None
 #: purpose: the second half of a hand-rolled dynamic reference
 DYNAMIC_REFERENCE_FIELDS = {
 	("Data Change Log", "source_name"),  # paired with source_doctype
+	("Daily Activities", "linked_target"),  # copied into Intel Report.linked_target
+}
+
+#: ``(doctype, field) -> doctype`` for a ``Data`` field whose value the *controller*
+#: copies into a ``Link`` field of another document.  The value has to be a docname
+#: there, so a human readable label is a defect even though Frappe stores it happily.
+#:
+#: ``after_submit_activity`` writes ``Daily Activities.linked_target`` straight into
+#: ``Intel Report.linked_target`` (a Link to ``Target``).  "Ammunition Depot Alpha" is
+#: that target's *name* field; its docname is a series value.  The insert therefore
+#: failed on the bench with ``Could not find Linked Target: Ammunition Depot Alpha``.
+COPIED_INTO_LINKS: dict[tuple[str, str], str] = {
+	("Daily Activities", "linked_target"): "Target",
 }
 
 #: field types whose column holds serialised JSON, so a dict is accepted by Frappe
@@ -862,6 +876,39 @@ def _varchar_values(meta, record: dict):
 				value = row.get(definition.fieldname)
 				if value:
 					yield f"{table_field}.{definition.fieldname}", value, width(definition)
+
+
+def _check_copied_links(records: dict[str, list[dict]], report: Report) -> None:
+	"""A ``Data`` value that becomes a ``Link`` value has to be a docname."""
+	owner = {record["_key"]: doctype for doctype, rows in records.items() for record in rows}
+	for (doctype, field_name), target_doctype in COPIED_INTO_LINKS.items():
+		for record in records.get(doctype, []):
+			value = record.get(field_name)
+			if not value:
+				continue
+			if not str(value).startswith("@"):
+				report.findings.append(
+					Finding(
+						ERROR,
+						doctype,
+						record["_key"],
+						f"{field_name} is copied into a Link to {target_doctype}, so it must hold a "
+						f'docname - use "@key", not the label {value!r}',
+					)
+				)
+				continue
+			referenced = str(value)[1:]
+			actual = owner.get(referenced)
+			if actual != target_doctype:
+				report.findings.append(
+					Finding(
+						ERROR,
+						doctype,
+						record["_key"],
+						f"{field_name} points at {referenced!r}, which is "
+						f"{actual or 'no record'} - the link needs a {target_doctype}",
+					)
+				)
 
 
 def _check_master_uniqueness(records: dict[str, list[dict]], report: Report) -> None:

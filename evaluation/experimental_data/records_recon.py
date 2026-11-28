@@ -383,7 +383,10 @@ for _index, _activity in enumerate(_ACTIVITIES):
 		_record.setdefault("operation_order", "@opord_sword_north")
 	if _record["_key"] == "activity_patrol_01":
 		_record.setdefault("operation_task", "T1")
-		_record.setdefault("linked_target", "Ammunition Depot Alpha")
+		# a *docname*, not the label: ``after_submit_activity`` copies this value into
+		# ``Intel Report.linked_target``, which is a Link.  Targets are named by series,
+		# so "Ammunition Depot Alpha" is not a document - it is ``tgt_ammo_depot``'s label.
+		_record.setdefault("linked_target", "@tgt_ammo_depot")
 		_record.setdefault("situation_report", "@sitrep_north_01")
 	if _record["_key"] == "activity_aerial_05":
 		_record.setdefault("situation_report", "@sitrep_recon_03")

@@ -114,13 +114,16 @@ def delete_experimental_data(verbose: bool = True, commit: bool = True) -> dict:
 def verify_experimental_data() -> dict:
 	"""Compare the site against the declarations: how many of each exist?
 
-	Returns ``{doctype: {"expected": n, "found": m}}`` and the list of missing
-	business keys, which is what a post-load check actually wants to know.
+	Returns ``{doctype: {"expected": n, "found": m}}``, the list of missing business
+	keys, and ``orphans`` - rows in the experimental DocTypes that no declaration
+	matches (a failed load from an older revision, or somebody's own document; read
+	only, never deleted by this module).
 	"""
-	from evaluation.experimental_data.loader import survey  # noqa: PLC0415
+	from evaluation.experimental_data.loader import orphans, survey  # noqa: PLC0415
 
 	_index, missing, counts = survey()
-	return {"doctypes": counts, "missing": missing}
+	left = orphans()
+	return {"doctypes": counts, "missing": missing, "orphans": left}
 
 
 #: historical names - the layer used to be called "sample data"

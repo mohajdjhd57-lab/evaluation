@@ -65,6 +65,7 @@ DEFERRED_LINKS: frozenset[tuple[str, str]] = frozenset(
 		("Intel Report", "linked_target"),
 		("Target", "operation_order"),
 		("Target", "amended_from"),
+		("Daily Activities", "linked_target"),
 		("Daily Activities", "situation_report"),
 		("Daily Activities", "auto_intel_report"),
 		("Data Review Queue", "review_decision"),

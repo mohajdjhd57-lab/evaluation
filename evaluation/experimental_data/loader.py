@@ -167,26 +167,43 @@ def create_experimental_data(verbose: bool = False, commit: bool = True, ensure_
 	core data is absent is refused with the command that fixes it.
 	"""
 	_check_declarations()
+	_check_site_meta()
 	_core_state(ensure_core, verbose)
 
 	index: dict[str, str] = {}
 	created: dict[str, int] = {}
 	existing: dict[str, int] = {}
+	fresh: set[str] = set()
 
-	for doctype in order():
-		meta = meta_module.get_meta(doctype)
-		if meta.istable:
-			continue
-		try:
-			created[doctype], existing[doctype] = _create_doctype(doctype, meta, index)
-		except Exception as exc:  # noqa: BLE001 - re-raised with context below
-			raise SampleDataError(f"{doctype}: {exc}") from exc
-		if verbose and (created[doctype] or existing[doctype]):
-			print(f"  {doctype:32} {created[doctype]:>3} created, {existing[doctype]:>3} already there")
-		if commit:
-			frappe.db.commit()
+	# One transaction for the whole dataset: a failure must leave the site exactly as it
+	# was.  Committing per DocType (what this did until bench run 10) left twenty
+	# DocTypes behind after an error and made the next `create` lie about what it found.
+	try:
+		for doctype in order():
+			meta = meta_module.get_meta(doctype)
+			if meta.istable:
+				continue
+			try:
+				created[doctype], existing[doctype], keys = _create_doctype(doctype, meta, index)
+			except Exception as exc:  # noqa: BLE001 - re-raised with context below
+				raise SampleDataError(f"{doctype}: {exc}") from exc
+			fresh |= keys
+			if verbose and (created[doctype] or existing[doctype]):
+				print(f"  {doctype:32} {created[doctype]:>3} created, {existing[doctype]:>3} already there")
 
-	patched = apply_patches(index)
+		# deferred links and held-back child rows need every document to exist
+		patched = apply_patches(index)
+
+		# workflow actions, submits and cancels come last: their hooks write documents
+		# of their own (an intel report, a target, review-queue rows) and read fields
+		# only the patch pass can fill in
+		transitioned = _apply_declared_states(index, fresh)
+		if verbose and transitioned:
+			print(f"\nExperimental data: {transitioned} document(s) submitted, approved or cancelled")
+	except Exception:
+		frappe.db.rollback()
+		raise
+
 	if commit:
 		frappe.db.commit()
 
@@ -194,6 +211,7 @@ def create_experimental_data(verbose: bool = False, commit: bool = True, ensure_
 		"created": {key: value for key, value in created.items() if value},
 		"existing": {key: value for key, value in existing.items() if value},
 		"patched": patched,
+		"transitioned": transitioned,
 		"documents": sum(created.values()),
 		"doctypes": len([key for key, value in created.items() if value]),
 	}
@@ -203,6 +221,37 @@ def create_experimental_data(verbose: bool = False, commit: bool = True, ensure_
 			f"{sum(existing.values())} already present"
 		)
 	return summary
+
+
+def _check_site_meta() -> None:
+	"""Refuse to write a field this site's registry does not know.
+
+	Frappe's ``get_valid_dict`` only serialises fields that are in the site's meta, so an
+	unknown field is *dropped silently* and the failure surfaces later, somewhere else:
+	``Governorate`` had no ``governorate_name`` in the registry on ``frappe.com`` (a stale
+	registry or a skipped ``migrate``), the autoname therefore had nothing to build a name
+	from, and the loader stopped with ``No Label is required`` - which names no field, no
+	fix and no cause.
+	"""
+	from evaluation.health import field_drift  # noqa: PLC0415 - keeps this module app-free
+
+	missing: list[str] = []
+	for doctype in order():
+		spec = meta_module.get_meta(doctype)
+		if spec.istable:
+			continue
+		site = [field.fieldname for field in frappe.get_meta(doctype).fields]
+		declared = [field.fieldname for field in spec.fields]
+		missing.extend(f"{doctype}.{name}" for name in field_drift(declared, site))
+		if spec.nsm_parent_field and spec.nsm_parent_field not in site:
+			missing.append(f"{doctype}.{spec.nsm_parent_field}")
+	if missing:
+		raise SampleDataError(
+			"this site's DocType registry is older than the app\n"
+			f"  missing field(s): {', '.join(missing[:10])}"
+			f"{' ...' if len(missing) > 10 else ''}\n"
+			"  fix: bench --site <site> execute evaluation.health.resync_doctypes"
+		)
 
 
 def _check_declarations() -> None:
@@ -232,8 +281,9 @@ def _prune_missing_framework_links(doctype: str, values: dict, meta, verbose: bo
 	return values
 
 
-def _create_doctype(doctype: str, meta, index: dict[str, str]) -> tuple[int, int]:
+def _create_doctype(doctype: str, meta, index: dict[str, str]) -> tuple[int, int, set[str]]:
 	created = existing = 0
+	fresh: set[str] = set()
 	for record in RECORDS[doctype]:
 		key = record["_key"]
 		match = _match_for(meta, record, index, doctype)
@@ -250,12 +300,43 @@ def _create_doctype(doctype: str, meta, index: dict[str, str]) -> tuple[int, int
 			doc = frappe.get_doc({"doctype": doctype, **values})
 			doc.flags.ignore_permissions = True
 			doc.insert()
-			doc = _apply_states(doc, record)
 		except Exception as exc:  # noqa: BLE001 - the caller adds the doctype
 			raise SampleDataError(f"[{key}] {exc}") from exc
 		index[key] = doc.name
+		fresh.add(key)
 		created += 1
-	return created, existing
+	return created, existing, fresh
+
+
+def _apply_declared_states(index: dict[str, str], fresh: set[str]) -> int:
+	"""Run the declared workflow actions, submits and cancels, after every insert.
+
+	A record is only transitioned when *this run* created it, so a second ``create``
+	cannot replay a transition that has already happened (Frappe would answer "no
+	transition from state X with action Y").
+	"""
+	transitioned = 0
+	for doctype in order():
+		meta = meta_module.get_meta(doctype)
+		if meta.istable:
+			continue
+		for record in RECORDS[doctype]:
+			key = record["_key"]
+			if key not in fresh:
+				continue
+			if record.get("_docstatus") is None and not record.get("_actions"):
+				continue
+			name = index.get(key)
+			if not name or not frappe.db.exists(doctype, name):
+				continue
+			try:
+				doc = frappe.get_doc(doctype, name)
+				doc.flags.ignore_permissions = True
+				_apply_states(doc, record)
+				transitioned += 1
+			except Exception as exc:  # noqa: BLE001 - re-raised with the record key
+				raise SampleDataError(f"{doctype} [{key}]: {exc}") from exc
+	return transitioned
 
 
 def _apply_states(doc, record: dict):
@@ -343,9 +424,13 @@ def delete_experimental_data(verbose: bool = False, commit: bool = True) -> dict
 	deleted: dict[str, int] = {}
 	skipped: list[tuple[str, str, str]] = []
 
+	# identities are resolved in insertion order, because a child's business key may
+	# point at its parent's docname; deletion then runs the other way round
+	index, _missing, _counts = survey()
+
 	# documents the activity engine raised from the observations are the most
 	# derived rows on the site, so they go before anything that points at them
-	for doctype, names in _generated_names().items():
+	for doctype, names in _generated_names(index).items():
 		for name in names:
 			if _delete_one(doctype, name, skipped):
 				deleted[doctype] = deleted.get(doctype, 0) + 1
@@ -354,10 +439,6 @@ def delete_experimental_data(verbose: bool = False, commit: bool = True) -> dict
 	# while the activities still exist (``_activities`` reads docnames from the site)
 	for doctype, count in cleanup_review_rows(skipped).items():
 		deleted[doctype] = deleted.get(doctype, 0) + count
-
-	# identities are resolved in insertion order, because a child's business key may
-	# point at its parent's docname; deletion then runs the other way round
-	index, _missing, _counts = survey()
 
 	for doctype in reversed(order()):
 		meta = meta_module.get_meta(doctype)
@@ -377,6 +458,11 @@ def delete_experimental_data(verbose: bool = False, commit: bool = True) -> dict
 		print(f"Experimental data: {total} document(s) deleted")
 		for doctype, name, reason in skipped:
 			print(f"  skipped {doctype} {name}: {reason}")
+		left = orphans()
+		if left:
+			print("  rows left in the experimental DocTypes that no declaration matches:")
+			for doctype, names in left.items():
+				print(f"    {doctype}: {', '.join(names)}")
 	return deleted
 
 
@@ -420,11 +506,41 @@ def _activities() -> list[str]:
 	return names
 
 
-def _generated_names() -> dict[str, list[str]]:
+def orphans(limit: int = 20) -> dict[str, list[str]]:
+	"""Rows in the experimental DocTypes that no declared record matches.
+
+	They are what a *failed* load used to leave behind, before the loader became one
+	transaction - and, on an older site, what a test run or a human may have left. The
+	list is read-only: ``delete`` does not touch those rows and must not, because a
+	person's own document looks exactly the same from here.
+
+	Core DocTypes are skipped (their rows are the app's reference data, not orphans) and
+	so are the documents the submit hooks raise (they have no declared key by design).
+	"""
+	from evaluation.core_data import is_core_doctype  # noqa: PLC0415
+
+	index, _missing, _counts = survey()
+	generated = {name for names in _generated_names(index).values() for name in names}
+	found: dict[str, list[str]] = {}
+	for doctype in order():
+		meta = meta_module.get_meta(doctype)
+		if meta.istable or is_core_doctype(doctype):
+			continue
+		declared = {index[record["_key"]] for record in RECORDS[doctype] if record["_key"] in index}
+		names = frappe.get_all(doctype, pluck="name", limit_page_length=0)
+		extra = sorted(name for name in names if name not in declared and name not in generated)
+		if extra:
+			found[doctype] = extra[:limit]
+	return found
+
+
+def _generated_names(index: dict[str, str]) -> dict[str, list[str]]:
 	"""Intel reports and targets the activity submit hook raised.
 
-	They carry no sample key, so they are found through the link the hook writes
-	back onto the observation.
+	They carry no sample key, so they are found through the fields the hook writes
+	back onto the observation: ``auto_intel_report`` always, and ``linked_target``
+	when ``_make_target`` had to create one (a declared activity with
+	``generates_target`` and no target to point at).
 	"""
 	out: dict[str, list[str]] = {}
 	activities = _activities()
@@ -434,12 +550,23 @@ def _generated_names() -> dict[str, list[str]]:
 	rows = frappe.get_all(
 		"Daily Activities",
 		filters={"name": ("in", activities)},
-		fields=["auto_intel_report"],
+		fields=["auto_intel_report", "linked_target"],
 		limit_page_length=0,
 	)
 	intel = [row.auto_intel_report for row in rows if row.auto_intel_report]
 	if intel:
 		out["Intel Report"] = [name for name in intel if frappe.db.exists("Intel Report", name)]
+
+	declared_targets = {index[row["_key"]] for row in RECORDS["Target"] if row["_key"] in index}
+	raised = {
+		row.linked_target
+		for row in rows
+		if row.linked_target
+		and row.linked_target not in declared_targets
+		and frappe.db.exists("Target", row.linked_target)
+	}
+	if raised:
+		out["Target"] = sorted(raised)
 	return out
 
 

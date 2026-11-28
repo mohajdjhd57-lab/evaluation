@@ -28,6 +28,7 @@ from evaluation.experimental_data import RECORDS, coverage_report, meta, plan  #
 from evaluation.experimental_data import coverage  # noqa: E402
 from evaluation.experimental_data.dataset import (  # noqa: E402
 	AUDIT_DOCTYPES,
+	DEFERRED_LINKS,
 	child_row_count,
 	deletion_order,
 	dependency_graph,
@@ -292,8 +293,13 @@ class TestDataQuality(unittest.TestCase):
 		self.assertEqual(offenders, [])
 
 	def test_references_only_go_into_link_fields(self):
-		"""A "@key" in a Data or Geolocation field stores a docname where a value belongs."""
-		allowed = {("Data Change Log", "source_name")}
+		"""A "@key" in a Data or Geolocation field stores a docname where a value belongs.
+
+		The two exceptions are declared once, in ``coverage.DYNAMIC_REFERENCE_FIELDS``:
+		both hold a docname in a ``Data`` column on purpose, and both are written in the
+		patch pass (see ``test_docname_fields_are_written_late``).
+		"""
+		allowed = coverage.DYNAMIC_REFERENCE_FIELDS
 		offenders = []
 		for doctype, rows in RECORDS.items():
 			meta_object = meta.get_meta(doctype)
@@ -516,6 +522,41 @@ class TestDeletionOrder(unittest.TestCase):
 				[row["_key"] for row in RECORDS[doctype]],
 			)
 
+	def test_a_docname_field_is_deferred_when_its_target_comes_later(self):
+		"""A docname inside a ``Data`` field still has to obey the insertion order.
+
+		``Daily Activities`` is created before ``Target``, so ``linked_target`` cannot be
+		written during the insert - it is resolved in the patch pass.  A pair whose target
+		comes *earlier* needs no deferral, and the declarative rule must not force one.
+		"""
+		sequence = order()
+		owner = {record["_key"]: doctype for doctype, rows in RECORDS.items() for record in rows}
+		checked = 0
+		for (doctype, field_name), _target_doctype in coverage.COPIED_INTO_LINKS.items():
+			for record in RECORDS[doctype]:
+				value = record.get(field_name)
+				if not value or not str(value).startswith("@"):
+					continue
+				referenced = owner.get(str(value)[1:])
+				if referenced and sequence.index(referenced) > sequence.index(doctype):
+					self.assertIn(
+						(doctype, field_name),
+						DEFERRED_LINKS,
+						f"{doctype}.{field_name} points at {referenced}, which is inserted later",
+					)
+					checked += 1
+		self.assertGreater(checked, 0, "no reference is deferred any more - has the order changed?")
+
+	def test_a_value_copied_into_a_link_is_written_after_its_target(self):
+		"""``linked_target`` can only be filled once ``Target`` rows exist."""
+		self.assertIn(("Daily Activities", "linked_target"), DEFERRED_LINKS)
+
+	def test_the_activity_points_at_a_target_docname(self):
+		values = {row["linked_target"] for row in RECORDS["Daily Activities"] if row.get("linked_target")}
+		self.assertTrue(values)
+		for value in values:
+			self.assertTrue(str(value).startswith("@tgt_"), value)
+
 	def test_append_only_doctypes_are_the_ones_that_refuse_deletion(self):
 		"""``on_trash`` that always raises means ``force=1`` is not enough.
 
@@ -575,6 +616,20 @@ class TestCoverageCatchesBenchFailures(unittest.TestCase):
 		rows.remove(parent)
 		rows.insert(0, parent)
 		self.assertTrue(any("declared before its parent" in finding.message for finding in self.errors()))
+
+	def test_notices_a_label_where_a_docname_is_copied_into_a_link(self):
+		"""Bench run 10: ``Could not find Linked Target: Ammunition Depot Alpha``.
+
+		The activity's ``linked_target`` is a ``Data`` field, so Frappe stores any string;
+		the submit hook then copies it into ``Intel Report.linked_target``, which is a
+		Link.  A label that never becomes a docname has to fail here.
+		"""
+		self.records["Daily Activities"][0]["linked_target"] = "Ammunition Depot Alpha"
+		self.assertTrue(any("must hold a docname" in finding.message for finding in self.errors()))
+
+	def test_notices_a_copied_link_that_points_at_the_wrong_doctype(self):
+		self.records["Daily Activities"][0]["linked_target"] = "@intel_imagery_01"
+		self.assertTrue(any("the link needs a Target" in finding.message for finding in self.errors()))
 
 	def test_notices_a_child_whose_unit_differs_from_its_parent(self):
 		"""The run-9 failure: ``validate_force`` throws on the bench."""
@@ -769,3 +824,37 @@ def _seeded_doctypes() -> set[str]:
 
 if __name__ == "__main__":  # pragma: no cover
 	unittest.main()
+
+
+class TestCreateIsAtomic(unittest.TestCase):
+	"""A failed load must leave nothing behind, and transitions come after the links.
+
+	Bench run 10 failed inside ``Daily Activities`` having already committed twenty
+	DocTypes; the next ``create`` then reported them as "already there", which made the
+	report look like a dataset problem.  Source-level assertions only - the behaviour needs
+	a site - but each one encodes a defect that reached the site.
+	"""
+
+	def setUp(self):
+		self.source = (APP_ROOT / "evaluation/experimental_data/loader.py").read_text()
+
+	def test_the_doctype_loop_does_not_commit(self):
+		body = self.source.split("def create_experimental_data(", 1)[1].split("\ndef ", 1)[0]
+		loop = body.split("for doctype in order():", 1)[1].split("patched = apply_patches", 1)[0]
+		self.assertNotIn("frappe.db.commit()", loop)
+
+	def test_a_failure_rolls_the_whole_run_back(self):
+		body = self.source.split("def create_experimental_data(", 1)[1].split("\ndef ", 1)[0]
+		self.assertIn("frappe.db.rollback()", body)
+
+	def test_insert_does_not_run_the_workflow(self):
+		body = self.source.split("def _create_doctype(", 1)[1].split("\n\ndef ", 1)[0]
+		self.assertNotIn("_apply_states(", body)
+
+	def test_transitions_run_after_the_patch_pass(self):
+		body = self.source.split("def create_experimental_data(", 1)[1].split("\ndef ", 1)[0]
+		self.assertLess(body.index("apply_patches("), body.index("_apply_declared_states("))
+
+	def test_transitions_only_touch_what_this_run_created(self):
+		body = self.source.split("def _apply_declared_states(", 1)[1].split("\n\ndef ", 1)[0]
+		self.assertIn("if key not in fresh:", body)

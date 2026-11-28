@@ -12,6 +12,9 @@ the schema and the desk surfaces are all in place.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import frappe
 
 MODULES = (
@@ -54,6 +57,74 @@ def tree_root_problem(total: int, roots: int) -> str | None:
 	return None
 
 
+def field_drift(declared: list[str], actual: list[str]) -> list[str]:
+	"""Fields the DocType JSON declares that the site's meta does not know about.
+
+	``migrate`` compares the JSON's timestamp with the record in ``tabDocType`` and skips
+	a DocType that does not look newer, so a site can run the current code against an
+	older ``tabDocField``.  ``Governorate`` was in exactly that state on ``frappe.com``:
+	the registry had no ``governorate_name``, so the autoname could not be built and the
+	loader stopped with ``No Label is required`` - a message that names nothing useful.
+	"""
+	return sorted(set(declared) - set(actual))
+
+
+def _declared_doctypes() -> dict[str, dict]:
+	"""``{doctype: {"module": ..., "fields": [names]}}`` from the JSON files this app ships."""
+	import frappe as _frappe  # local alias keeps the pure helpers importable
+
+	found: dict[str, dict] = {}
+	for path in Path(_frappe.get_app_path("evaluation")).glob("*/doctype/*/*.json"):
+		try:
+			data = json.loads(path.read_text())
+		except (OSError, json.JSONDecodeError):
+			continue
+		if not isinstance(data, dict) or not data.get("name"):
+			continue
+		found[data["name"]] = {
+			"module": data.get("module") or "Evaluation",
+			"fields": [field["fieldname"] for field in data.get("fields") or [] if field.get("fieldname")],
+		}
+	return found
+
+
+def schema_drift(doctypes: list[str]) -> list[str]:
+	"""``DocType.field`` for every declared field the site does not have."""
+	declared = _declared_doctypes()
+	problems: list[str] = []
+	for doctype in doctypes:
+		spec = declared.get(doctype)
+		if not spec:
+			continue
+		site_fields = [field.fieldname for field in frappe.get_meta(doctype).fields]
+		for name in field_drift(spec["fields"], site_fields):
+			problems.append(f"{doctype}.{name}")
+	return problems
+
+
+def resync_doctypes(verbose: bool = True) -> dict:
+	"""Force Frappe to re-read every DocType JSON this app ships.
+
+	Use it when ``run_checks`` reports *doctype fields match the code* as failed.  A plain
+	``migrate`` can skip a DocType (see :func:`field_drift`); ``reload_doc(..., force=True)``
+	cannot.
+	"""
+	declared = _declared_doctypes()
+	failed: list[str] = []
+	for name, spec in sorted(declared.items()):
+		try:
+			frappe.reload_doc(spec["module"], "doctype", name, force=True)
+		except Exception:
+			failed.append(name)
+			if verbose:
+				print(f"  ! {name}: {frappe.get_traceback(with_context=False).strip().splitlines()[-1]}")
+	frappe.db.commit()
+	frappe.clear_cache()
+	if verbose:
+		print(f"Resynced {len(declared) - len(failed)}/{len(declared)} DocTypes from the app's JSON")
+	return {"doctypes": len(declared), "failed": failed}
+
+
 def _check(name: str, ok: bool, detail: str = "") -> dict:
 	return {"check": name, "ok": bool(ok), "detail": detail}
 
@@ -85,6 +156,20 @@ def run_checks(verbose: bool = True, full: bool = False) -> dict:
 	results.append(
 		_check(
 			"all tables exist", not missing_tables, ", ".join(missing_tables[:5]) if missing_tables else "ok"
+		)
+	)
+
+	drift = schema_drift(doctypes)
+	results.append(
+		_check(
+			"doctype fields match the code",
+			not drift,
+			(
+				f"{len(drift)} field(s) missing on this site: {', '.join(drift[:6])}"
+				f"{' ...' if len(drift) > 6 else ''} - run evaluation.health.resync_doctypes"
+				if drift
+				else "ok"
+			),
 		)
 	)
 

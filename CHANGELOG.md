@@ -4,6 +4,45 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## 2026-11-28 — bench run 10: the hooks run last, and a failed load leaves nothing
+
+Run 10 got through twenty-four DocTypes and stopped on `Daily Activities
+[activity_patrol_01]`: *"Could not find Linked Target: Ammunition Depot Alpha"*, raised
+from the app's own submit hook. Two things were wrong, and the way the loader handled the
+failure made the next run look worse than it was.
+
+### Fixed
+- **A label where a docname belongs.** `Daily Activities.linked_target` is a `Data` field,
+  so Frappe stores any string; `after_submit_activity` copies it into
+  `Intel Report.linked_target`, which is a **Link**. "Ammunition Depot Alpha" is that
+  target's `target_name` - its docname is a series value. The activity now points at
+  `@tgt_ammo_depot`, resolved in the patch pass. `coverage.py` knows the pair
+  (`COPIED_INTO_LINKS`) and refuses a non-docname value - that is what would have caught
+  it offline.
+- **Workflow actions ran before the links they need.** The load is now three phases:
+  insert (drafts), patch (deferred references, held-back child rows), transitions
+  (actions, submits, cancels). Hooks that *write* documents therefore run when everything
+  they reference exists. Only records created in this run are transitioned, so a second
+  `create` cannot replay a transition.
+- **A failed load left twenty DocTypes behind.** Commits are gone from the per-DocType
+  loop: the dataset is one transaction, rolled back whole on error. Run 10's second
+  attempt reported "0 created, 14 already there" for rows the first attempt had left
+  behind - an artefact of that commit pattern, not of the data.
+- **`No Label is required`** - the second run stopped on `Governorate [gov_nineveh]`
+  because the site's DocType registry had no `governorate_name`, so the autoname had
+  nothing to build a name from. Frappe drops fields it does not know *silently*, which is
+  why the message named nothing. `health.run_checks` now compares every JSON field with
+  the site's meta (*doctype fields match the code*), `evaluation.health.resync_doctypes()`
+  force-reloads them, and the loader refuses to run against a registry older than the app.
+
+### Added
+- `evaluation.health.field_drift()`, `schema_drift()`, `resync_doctypes()` - the drift is
+  reported by name and fixable with one command.
+- Teardown also removes a `Target` the submit hook had to nominate (found through the
+  activity's `linked_target`), not only the intel reports.
+- 13 new offline tests (295 total): the three phases and their order, atomicity, the
+  copied-link rule, the registry guard, and the drift helper.
+
 ## 2026-11-28 — bench run 9: the controller is the specification
 
 Run 9 was green except for one thing: `create_experimental_data` aborted on

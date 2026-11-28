@@ -113,6 +113,19 @@ Around that spine:
 
 ## 3. How the dataset is written
 
+The load is **one transaction in three phases** - this order is not cosmetic:
+
+| Phase | What happens | Why it cannot move |
+|---|---|---|
+| 1. insert | every DocType in dependency order, as a draft, no workflow | a `@key` can only be resolved when its target exists |
+| 2. patch | deferred references (`DEFERRED_LINKS`) and the child rows held back | `Daily Activities.linked_target` needs the `Target` docnames |
+| 3. transitions | the declared workflow actions, then `submit()` / `cancel()` | the submit hooks *write documents of their own* (an intel report, a target, review-queue rows) and read fields the patch pass fills in |
+
+Nothing is committed before phase 3 ends. If any phase raises, the run is rolled back
+whole: a failed load leaves the site exactly as it was, and the next `create` reports
+honest numbers. (Until bench run 10 the loader committed after every DocType, so a
+failure left twenty DocTypes behind and the following run called them "already there".)
+
 Plain dictionaries, one module per domain, in `evaluation/experimental_data/`:
 
 | Module | Holds |
@@ -240,14 +253,25 @@ above - `create_sample_data` and `delete_sample_data` print their summary by def
 Experimental data: 234 document(s) created, 0 already present
 ```
 
-The loader checks the declarations before it writes anything: if the dataset is
-incomplete it raises instead of leaving half a dataset behind, and points at
-`scripts/experimental_data_report.py` for the details.  Links to framework masters that a
+The loader checks two things before it writes anything:
+
+* **the declarations** - if the dataset is incomplete it raises instead of leaving half a
+  dataset behind, and points at `scripts/experimental_data_report.py` for the details;
+* **the site's registry** - every field the dataset writes must exist in `frappe.get_meta`.
+  Frappe drops unknown fields silently (it only serialises known ones), so writing a field
+  the site does not have fails later and elsewhere: `Governorate` was missing
+  `governorate_name` in the registry on `frappe.com`, the autoname had nothing to build a
+  name from, and the load stopped with `No Label is required`. The guard now names the
+  field and the command that fixes it (`evaluation.health.resync_doctypes`);
+  `health.run_checks` reports the same drift as *doctype fields match the code*.  Links to framework masters that a
 particular site may not have (a `Currency` that was never enabled, a `Country`) are left
 empty with a `!` note rather than failing the whole load.
 
-`verify_experimental_data` returns `{"doctypes": {...}, "missing": [...]}` - an empty
-`missing` list means the site matches the declarations.
+`verify_experimental_data` returns `{"doctypes": {...}, "missing": [...], "orphans": {...}}` -
+an empty `missing` list means the site matches the declarations, and `orphans` lists rows
+in the experimental DocTypes that no declaration matches (a failed load from an older
+revision, or somebody's own document). Orphans are reported, never deleted: from here a
+person's row and a leftover look identical.
 
 Both `verify` and `delete` find a record by the same business key the loader uses, so
 they work on an empty site too: a record whose parent is missing is reported *missing*
@@ -276,8 +300,8 @@ declarations - so `dataset.deletion_order()` and the loader take care of all thr
 
 Master records are reached last, so `MasterRecord.on_trash` (which refuses a record that
 is still linked) never fires on the way down. Documents are deleted in reverse dependency
-order, and the by-products of the activity engine (auto intel reports, review-queue rows,
-entity-match candidates) go with them. A document that still cannot be removed - typically
+order, and the by-products of the activity engine (auto intel reports, the targets it had
+to nominate, review-queue rows, entity-match candidates) go with them. A document that still cannot be removed - typically
 a row a human linked to after loading - is reported as `skipped` and the run continues, so
 a half-deleted dataset can be cleaned up rather than stranding the site. Use it on a
 scratch site: it deletes by business key, so it will also remove records you edited - not
