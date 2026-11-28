@@ -30,7 +30,7 @@ No bench, no database, ~0.3 s. It verifies what breaks at *install* time:
 | field references | every field touched by Python (`self.x`, `doc.get("x")`, `self.append("x"`) or JS (`frm.doc.x`, `set_value`) exists in the DocType JSON |
 | seed data | every key in `setup_data.BOOTSTRAP_DOCS` exists; every workflow state role exists |
 | record folders | standard records sit in `<module>/<type>/<scrubbed name>/` |
-| patches | every `patches.txt` entry resolves and defines `execute()` |
+| patches | `evaluation/patches.txt` sits inside the package - bench only counts an app whose `*/patches.txt` is one level deep, so a root-level file silently drops the app from `sites/apps.txt` - and every entry resolves and defines `execute()` |
 | tree metadata | `is_tree` ⇔ `lft`/`rgt` present; child tables must not carry tree columns |
 | link/table targets | a `Link` must target a document DocType, a `Table` must target a child table |
 | modules | `modules.txt` matches the module folders |
@@ -42,7 +42,7 @@ Exit code is non-zero when a check fails, so CI blocks the merge.
 ## 2. Offline unit tests — `scripts/run_offline_tests.py`
 
 ```bash
-python scripts/run_offline_tests.py        # 93 tests
+python scripts/run_offline_tests.py        # 96 tests
 python scripts/run_offline_tests.py -v
 python scripts/run_offline_tests.py --pattern test_coordinates.py
 ```

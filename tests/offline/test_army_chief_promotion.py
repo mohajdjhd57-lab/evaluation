@@ -24,7 +24,7 @@ CORE_DOCTYPES = {
     "Number Card", "Report", "Print Format", "Email Template", "DocType",
 }
 PATCH = APP_ROOT / "evaluation/patches/v0_2/promote_army_chief.py"
-PATCHES_TXT = APP_ROOT / "patches.txt"
+PATCHES_TXT = APP_ROOT / "evaluation" / "patches.txt"
 
 
 class TestArmyChiefIsADocument(unittest.TestCase):

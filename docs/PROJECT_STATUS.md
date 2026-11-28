@@ -15,7 +15,7 @@ Last updated: 2026-11-28.
 | WS | Scope | Status | Evidence / blocker |
 |---|---|---|---|
 | WS-0 | Repository baseline audit | **Verified** | `docs/AUDIT.md`: 19 findings, each with file, consequence, fix and verification |
-| WS-1 | Install / migrate / test on a real bench | **Blocked** | no bench, MariaDB or Redis in the review environment. Needs: bench path, site name, permission to run `install-app` / `migrate` / `run-tests` |
+| WS-1 | Install / migrate / test on a real bench | **In progress - first run failed, cause found and fixed, re-run pending** | owner's bench (bench 5.31.0, site `frappe.com`, ERPNext + HRMS installed): `get-app` cloned, `bench build` failed and `install-app` said "App evaluation not in apps.txt" - root cause was `patches.txt` at the repo root, fixed in `evaluation/patches.txt` (AUDIT #21). Nothing has been installed yet; `migrate`, `run-tests` and `health_gate` are still unrun |
 | WS-2 | Install tooling & documentation | **Implemented + Tested** | `docs/INSTALL.md` (7 scenarios), `setup.py` idempotent hooks, `health.run_checks`, `scripts/preflight.py`, CI workflow (never executed) |
 | WS-3 | Architecture | **Implemented** | `docs/ARCHITECTURE.md`; engine / controllers / permissions / builders separated; single source of truth for desk surfaces |
 | WS-4 | Database & DocType integrity | **Implemented + Tested (static)**; one data-model defect resolved (`Army Chief`) | preflight: controller names, `NestedSet`, links, child tables, roles, field references, seed data, folders, patches. Runtime schema sync **unverified** |
@@ -75,6 +75,41 @@ corresponding assertion is added to `scripts/preflight.py` or `tests/offline/` w
 statically detectable.
 
 ---
+
+## First bench run (2026-11-28) - what it proved
+
+Owner's environment: `bench` 5.31.0, python venv `frappe@green`, site `frappe.com`
+with `frappe, business_theme, erpnext, hrms` already installed.
+
+| Step | Result |
+|---|---|
+| `bench get-app ... --branch arena/af55ed9d-evaluation` | clone OK (501 objects), `uv pip install -e` OK, `yarn install` OK |
+| automatic `bench build --app evaluation` | **failed**: `TypeError [ERR_INVALID_ARG_TYPE]: paths[0] must be of type string` at `esbuild.js:192` |
+| `bench --site frappe.com install-app evaluation` | **failed**: `Exception: App evaluation not in apps.txt` |
+| `bench --site frappe.com migrate` | ran for the other four apps; evaluation was not installed, so no app patches ran |
+
+**Root cause (fixed in `evaluation/patches.txt`).** `bench.utils.is_frappe_app()` decides
+whether a directory is an app by globbing `<app>/*/hooks.py`, `<app>/*/modules.txt` and
+`<app>/*/patches.txt` - one level deep. This repository kept `patches.txt` at the root
+(where Frappe itself never looks), so bench classified the clone as not-an-app and dropped
+it from `sites/apps.txt`. `esbuild` then found no public path for `"evaluation"`
+(`TypeError`), and `frappe.installer` refused the missing entry. Every real app keeps the
+file inside its package (`frappe/patches.txt`, `erpnext/patches.txt`); this app now does too.
+
+**Secondary notes from the same run**
+
+* `bench get-app` names the git remote `upstream`, not `origin` - pull with `git pull`
+  (the branch tracks `upstream`), not `git fetch origin`.
+* `bench setup requirements` re-installs every app in the bench (8 here); it is not needed
+  for this app, which has no Python dependencies.
+* The site carries ERPNext and HRMS. `validate_common_rules` is registered on `"*"` but
+  returns immediately unless `doc.meta.module` belongs to this app, so foreign documents
+  are unaffected (only the preflight warning about the hook's cost remains).
+* Assets, translations and `supervisorctl restart` all completed - the failures are limited
+  to the two steps above, not to the app's Python code.
+
+**Not yet proven:** `install-app`, `migrate` (incl. `v0_2/promote_army_chief`), `bench build`
+after the fix, `run-tests --app evaluation`, `health_gate`.
 
 ## Why the GitHub Actions route is not usable yet
 

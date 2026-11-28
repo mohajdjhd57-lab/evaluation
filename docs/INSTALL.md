@@ -42,8 +42,11 @@ cd frappe-bench
 
 # 2.2 get the app (local path, git URL, or a tarball)
 bench get-app /srv/code/evaluation
-# bench get-app https://github.com/<owner>/evaluation.git
+# bench get-app https://github.com/<owner>/evaluation.git --branch <branch>
 # bench get-app https://github.com/<owner>/evaluation/archive/refs/tags/v0.1.0.tar.gz
+
+# 2.2a verify bench registered it - if this prints nothing, stop and read the note below
+grep -qx evaluation sites/apps.txt || echo "NOT REGISTERED"
 
 # 2.3 database + site
 bench new-site eval.example.com \
@@ -59,6 +62,21 @@ bench build --app evaluation
 bench --site eval.example.com clear-cache
 bench restart
 ```
+
+> **If step 2.2a prints NOT REGISTERED.** Bench only treats a directory as an app when it
+> finds `<app>/*/hooks.py`, `<app>/*/modules.txt` and `<app>/*/patches.txt` one level deep
+> (`bench.utils.is_frappe_app`). A `patches.txt` at the repository root makes the clone an
+> ordinary directory: `bench build` then dies with `TypeError: paths[0] must be of type
+> string` and `install-app` says *"App evaluation not in apps.txt"*. Keep the file at
+> `evaluation/patches.txt`; `scripts/preflight.py` fails the build if it moves.
+>
+> To repair a bench that is already in that state:
+>
+> ```bash
+> grep -qx evaluation sites/apps.txt || echo evaluation >> sites/apps.txt
+> bench --site <site> install-app evaluation
+> bench build --app evaluation
+> ```
 
 `bench install-app` runs `evaluation.setup.after_install`, which creates roles, custom
 fields, workflows, reference data, workspaces, reports, dashboards, notifications and

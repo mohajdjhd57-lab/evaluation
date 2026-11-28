@@ -17,6 +17,8 @@ mistakes that otherwise only show up at install time:
 7. dotted paths in ``hooks.py`` / ``scheduler_events`` that do not resolve;
 8. ``doctype_js`` / ``doctype_list_js`` files that do not exist;
 9. hooks that are registered on ``"*"`` and therefore run for every app.
+10. ``patches.txt`` at the repository root, which makes bench treat the app as
+    not-an-app (``is_frappe_app`` globs ``<app>/*/patches.txt``).
 
 Usage::
 
@@ -40,7 +42,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP = ROOT / "evaluation"
+APP_NAME = "evaluation"
+APP = ROOT / APP_NAME
 
 TEXT_SUFFIXES = {".py", ".js", ".json", ".md", ".css", ".html", ".txt", ".csv"}
 
@@ -605,10 +608,28 @@ def check_record_folders(result: Result) -> None:
             )
 
 
-def check_patches(result: Result) -> None:
-    """Every entry of ``patches.txt`` must point at a callable in this app."""
-    path = ROOT / "patches.txt"
+def check_patches(result: Result, root: Path | None = None) -> None:
+    """``evaluation/patches.txt`` must exist and every entry must be callable.
+
+    The file has to live *inside* the package, not at the repository root:
+    ``bench.utils.is_frappe_app()`` globs ``<app>/*/patches.txt`` (one level
+    deep) to decide what counts as an app, so a root-level ``patches.txt``
+    makes ``bench get-app`` clone the app but drop it from ``sites/apps.txt``.
+    Frappe reads the patches from ``<app>/<app>/patches.txt`` anyway.
+    """
+    root = root or ROOT
+    path = root / APP_NAME / "patches.txt"
+
+    stray = root / "patches.txt"
+    if stray.exists():
+        result.error(
+            "patches.txt is at the repository root; it must live in "
+            f"{APP_NAME}/patches.txt, otherwise bench does not recognise the app"
+        )
     if not path.exists():
+        result.error(
+            f"{APP_NAME}/patches.txt is missing; bench will not recognise the app"
+        )
         return
     for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         line = line.split("#", 1)[0].strip()
@@ -619,15 +640,15 @@ def check_patches(result: Result) -> None:
             # not at an attribute
             module_file = ROOT.joinpath(*dotted.split(".")).with_suffix(".py")
             if not module_file.exists():
-                result.error(f"patches.txt:{lineno}: module {dotted} does not exist")
+                result.error(f"{APP_NAME}/patches.txt:{lineno}: module {dotted} does not exist")
                 continue
             try:
                 names = python_functions(module_file)
             except (UnicodeDecodeError, SyntaxError):
-                result.error(f"patches.txt:{lineno}: {dotted} cannot be parsed")
+                result.error(f"{APP_NAME}/patches.txt:{lineno}: {dotted} cannot be parsed")
                 continue
             if "execute" not in names:
-                result.error(f"patches.txt:{lineno}: {dotted} has no execute()")
+                result.error(f"{APP_NAME}/patches.txt:{lineno}: {dotted} has no execute()")
 
 
 def check_seed_data(result: Result, doctypes: dict[str, dict]) -> None:

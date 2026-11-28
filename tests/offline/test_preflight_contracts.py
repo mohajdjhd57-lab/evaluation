@@ -89,6 +89,11 @@ class TestRepositoryIsClean(unittest.TestCase):
     def test_expected_number_of_doctypes(self):
         self.assertGreaterEqual(len(self.doctypes), 79)
 
+    def test_patches_txt_lives_inside_the_package(self):
+        """bench only sees an app whose ``*/patches.txt`` is one level deep."""
+        self.assertFalse((APP_ROOT / "patches.txt").exists())
+        self.assertTrue((APP_ROOT / "evaluation" / "patches.txt").exists())
+
     def test_cli_exits_zero(self):
         completed = subprocess.run(
             [sys.executable, str(PREFLIGHT_PATH), "--quiet"],
@@ -197,6 +202,21 @@ class TestCheckersDetectDrift(unittest.TestCase):
         result = preflight.Result()
         preflight.check_roles(result, doctypes)
         self.assertTrue(any("Phantom Role" in error for error in result.errors), result.errors)
+
+    def test_root_level_patches_txt_is_reported(self):
+        (self.tmp / "patches.txt").write_text(
+            "evaluation.patches.v0_1.normalize_naming_series\n", encoding="utf-8"
+        )
+        result = preflight.Result()
+        preflight.check_patches(result, root=self.tmp)
+        self.assertTrue(
+            any("repository root" in error for error in result.errors), result.errors
+        )
+
+    def test_missing_package_patches_txt_is_reported(self):
+        result = preflight.Result()
+        preflight.check_patches(result, root=self.tmp)
+        self.assertTrue(any("is missing" in error for error in result.errors), result.errors)
 
     def test_js_field_reference_is_reported(self):
         js_path = self.tmp / "probe.js"

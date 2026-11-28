@@ -23,6 +23,12 @@ project uses [Semantic Versioning](https://semver.org/).
 - `docs/AUDIT.md`, `docs/PROJECT_STATUS.md`, `docs/TECHNICAL_DEBT.md`, `docs/TESTING.md`.
 
 ### Fixed
+- `patches.txt` moved from the repository root to `evaluation/patches.txt`. Bench's
+  `is_frappe_app()` globs `<app>/*/patches.txt` one level deep, so the root-level file made
+  `bench get-app` clone the app but drop it from `sites/apps.txt`; `bench build` then failed
+  with `TypeError: paths[0] must be of type string` and `install-app` refused with "App
+  evaluation not in apps.txt". Preflight now errors on both directions (root-level file,
+  missing package file). Found by the owner's first real bench run, not by any static check.
 - CI `server` job: the bench now points at the CI MariaDB/Redis services
   (`db_host`, `db_port`, `redis_cache`, `redis_queue`, `redis_socketio`) instead of
   assuming local sockets. Still unverified: the workflow has never been executed.
