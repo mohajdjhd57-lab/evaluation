@@ -15,14 +15,14 @@ Last updated: 2026-11-28.
 | WS | Scope | Status | Evidence / blocker |
 |---|---|---|---|
 | WS-0 | Repository baseline audit | **Verified** | `docs/AUDIT.md`: 19 findings, each with file, consequence, fix and verification |
-| WS-1 | Install / migrate / test on a real bench | **Verified for a fresh install at `803ff94`; the upgrade path failed at `876ae46` and is fixed but unverified** | install `--force`, migrate, build, `list-apps` and `run-tests --app evaluation` (**193 tests, OK**) all green on the owner's site; see the verification table below. The 5 defects that run exposed are fixed on this branch, so the labels above are one bench run behind |
+| WS-1 | Install / migrate / test on a real bench | **Verified** for a fresh install (`803ff94`) and for the upgrade from an exported-standard-records site (`f4c8935`); browser rendering still unverified | fresh install (`803ff94`) and upgrade of an exported-records site (`f4c8935`) both complete: install `--force`, migrate (silent), build, `list-apps`, `run-tests` (**193 tests, OK**); `health` surface counts match the specs exactly. Browser rendering of the workspaces/dashboards still unverified |
 | WS-2 | Install tooling & documentation | **Implemented + Tested** | `docs/INSTALL.md` (7 scenarios), `setup.py` idempotent hooks, `health.run_checks`, `scripts/preflight.py`, CI workflow (never executed) |
 | WS-3 | Architecture | **Implemented** | `docs/ARCHITECTURE.md`; engine / controllers / permissions / builders separated; single source of truth for desk surfaces |
 | WS-4 | Database & DocType integrity | **Implemented + Tested (static)**; one data-model defect resolved (`Army Chief`) | preflight: controller names, `NestedSet`, links, child tables, roles, field references, seed data, folders, patches. Runtime schema sync **unverified** |
 | WS-5 | Security & access control | **Implemented, partially Tested** | 11 unit-scoped DocTypes wired, generation-based scope cache, schema guards, `frappe/tests/test_permissions.py` (bench, unrun). Classification gating on form data **not implemented** (debt #3) |
 | WS-6 | Functional completeness (engine, targeting, intel, OOB, force, personnel, scoring) | **Implemented, partially Tested** | scoring/matching/coordinates covered by 64 offline tests; engine end-to-end, workflows, jobs **unverified** |
 | WS-7 | UI / UX | **Implemented (baseline)** | form scripts, list views, 6 workspaces, 5 dashboards, 12 charts, 19 cards, 19 reports, 5 print formats, all **non-standard** (nothing writes into the app tree); telemetry linted offline; no browser verification done |
-| WS-8 | Testing & QA | **In progress** | 219 offline tests + 193 bench tests green; controller/engine integration, security and installation suites **not started**; `health_gate` unrun |
+| WS-8 | Testing & QA | **In progress** | 224 offline tests + 193 bench tests green; controller/engine integration, security and installation suites **not started**; `health_gate` unrun |
 | WS-9 | Documentation (English) | **In progress** | README, INSTALL, ARCHITECTURE, PERMISSIONS, API (generated), ROADMAP, TESTING, AUDIT, PROJECT_STATUS, TECHNICAL_DEBT, WORKSPACE, PLATFORM-GUIDE, CONTRIBUTING, CHANGELOG exist. DATABASE, MODULES, DEPLOYMENT, TROUBLESHOOTING, MAINTENANCE, SECURITY **missing** |
 | WS-10 | Deployment & production readiness | **Not started** | needs a bench to measure anything honestly |
 
@@ -57,6 +57,20 @@ The chart that the old fixture created has **no `chart_type` stored**, and `char
 `set_only_once`, so Frappe refuses the save that would set it (AUDIT #43). Fixed by
 `desk_writer.settle_immutable_fields()`; re-run `migrate` - no cleanup step needed this
 time.
+
+## Bench run 6 (2026-11-28, `f4c8935`) - the upgrade is clean
+
+| Step | Evidence | Status |
+|---|---|---|
+| `migrate` after `git pull` | `Updating DocTypes for evaluation: 100%` → `after_migrate` → **`Reports: 0 created, 19 updated`, `Notifications: 0 created, 4 updated`, `Print formats: 0 created, 5 updated`**, no traceback | **Verified** (upgrade path) |
+| `bench build --app evaluation`, `clear-cache`, `restart` | assets linked, web + socketio + schedule + workers restarted | **Verified** |
+| `evaluation.health.run_checks` | 22 passed, 2 failed | the two failures were **the check's bugs**, not the site's - see AUDIT #44; fixed, expect 0 after re-running |
+| surface counts from health | Workspaces 6, Reports 19, Dashboard Charts 12, Number Cards 19, Dashboards 5, Print Formats 5, Notifications 4, Workflows 6, Roles 7 | **Verified** - matches the specs exactly |
+| `run-tests --app evaluation` | **193 tests, OK** | **Verified** |
+
+That closes WS-1 for both a fresh install (`803ff94`) and an upgrade (`f4c8935`). What is
+still unverified on a bench: browser rendering of the five dashboards and the six
+workspaces, and `health_gate` in CI.
 
 ## Bench run 4 (2026-11-28, `876ae46`) — the upgrade path was broken, and is now fixed
 
@@ -114,7 +128,7 @@ bench log*.
 | Observation | Reading | State |
 |---|---|---|
 | preflight 79 DocTypes, 0 errors, 0 warnings | the wildcard `doc_events` warning is gone (AUDIT #38) | **Verified** |
-| offline suite 131 → 194 → 219 tests, 0 failed | grew with every fix; still green | **Verified** |
+| offline suite 131 → 194 → 219 → 224 tests, 0 failed | grew with every fix; still green | **Verified** |
 | `bench --site frappe.com migrate` reached `after_migrate`, then `create_custom_fields()` raised `ValidationError: A field with the name entity_extraction_done already exists in Daily Activities` | five Custom Fields duplicated fields their DocType already ships; the throw lands **after** the DocTypes are synced | **fixed, awaiting re-run** |
 | `install-app evaluation --force` got past `add_module_defs` and `sync_for` (79 DocTypes), then failed in the same `create_custom_fields()` | `--force` did its job: the module-def blocker is gone | **fix verified by log** |
 | `run-tests --app evaluation` → 190 tests, 3 errors + 2 failures | errors: `super().on_trash()` on `Document` (no such method in v15); failures: priority band fixture drift, scope epoch masked by the request cache | **all three fixed, awaiting re-run** |

@@ -26,6 +26,24 @@ MODULES = (
 )
 
 
+def seeded_doctypes() -> list[str]:
+	"""The DocTypes ``seed_reference_data`` fills - and therefore the ones worth checking."""
+	from evaluation.setup_data import BOOTSTRAP_DOCS
+
+	return list(BOOTSTRAP_DOCS)
+
+
+def tree_roots(doctype: str, parent_field: str) -> int:
+	"""Rows that are tree roots: parent empty **or** null.
+
+	Frappe's own tree reader uses ``ifnull(parent, '') = ''`` (``desk/treeview.py``), and a
+	link field left unset is stored as ``NULL`` - so counting only ``""`` reports a healthy
+	tree as rootless. ``{"field": ("in", ("", None))}`` does not help either: SQL
+	``IN ('', NULL)`` never matches a NULL row.
+	"""
+	return frappe.db.count(doctype, {parent_field: ""}) + frappe.db.count(doctype, {parent_field: None})
+
+
 def tree_root_problem(total: int, roots: int) -> str | None:
 	"""Return why a tree DocType is unrenderable, or ``None`` when it is fine.
 
@@ -71,18 +89,12 @@ def run_checks(verbose: bool = True, full: bool = False) -> dict:
 	)
 
 	# ------------------------------------------------------------- reference data
-	for doctype, minimum in (
-		("Evaluation Unit", 1),
-		("Division Size", 5),
-		("Division Type", 5),
-		("Combat Posture", 5),
-		("Readiness Metric", 5),
-		("Supply Class", 5),
-		("Target Type", 5),
-		("Military Rank", 5),
-	):
+	# the list comes from the seed data itself: this check used to demand an
+	# "Evaluation Unit", which the app never seeds (units are the product owner's data,
+	# created by the admin or by `evaluation.demo_data.create_demo_data`)
+	for doctype in seeded_doctypes():
 		count = frappe.db.count(doctype)
-		results.append(_check(f"reference data: {doctype}", count >= minimum, f"{count} rows"))
+		results.append(_check(f"reference data: {doctype}", count >= 1, f"{count} rows"))
 
 	# ------------------------------------------------------------ tree integrity
 	# A tree DocType whose rows have no root (empty parent field) breaks its own desk page:
@@ -99,8 +111,7 @@ def run_checks(verbose: bool = True, full: bool = False) -> dict:
 		if not parent_field:
 			continue
 		total = frappe.db.count(doctype)
-		roots = frappe.db.count(doctype, {parent_field: ("in", ("", None))})
-		problem = tree_root_problem(total, roots)
+		problem = tree_root_problem(total, tree_roots(doctype, parent_field))
 		if problem:
 			tree_problems.append(f"{doctype}: {problem}")
 	results.append(

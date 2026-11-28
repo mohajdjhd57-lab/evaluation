@@ -32,11 +32,18 @@ console showed three more defects. All five are fixed here.
   fills an empty immutable field with a direct write, drops it when it already matches, and
   raises with both values when the spec really conflicts with the stored record.
 
+- **`health.run_checks` reported two failures on a healthy site.** It demanded an
+  `Evaluation Unit`, which the app never seeds (units are your data), and it counted tree
+  roots with `IN ('', NULL)`, which never matches a NULL row - so `Target Category`, whose
+  roots store NULL, looked rootless. The reference list now comes from `BOOTSTRAP_DOCS`, and
+  roots are counted as `""` plus `NULL`, exactly like Frappe's own
+  `ifnull(parent, '') = ''`.
+
 ### Added
 - `scripts/clean_exported_desk_records.py` - deletes the desk-record JSON that an older
   version exported into the checkout, **before** the migrate that adopts the records.
   `docs/INSTALL.md` §6.1 explains the two-step upgrade.
-- Offline suite: 194 → 219 tests.
+- Offline suite: 194 → 224 tests.
 
 ## 2026-11-28 — deep clean
 

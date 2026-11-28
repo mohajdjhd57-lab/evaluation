@@ -20,7 +20,11 @@ from frappe_stub import install  # noqa: E402
 
 install()
 
-from evaluation.health import tree_root_problem  # noqa: E402
+from evaluation.health import (  # noqa: E402
+	seeded_doctypes,
+	tree_root_problem,
+	tree_roots,
+)
 
 
 class TestTreeRoots(unittest.TestCase):
@@ -38,6 +42,64 @@ class TestTreeRoots(unittest.TestCase):
 		self.assertIsNotNone(problem)
 		self.assertIn("5", problem)
 		self.assertIn("blank", problem)
+
+
+class TestSeededReferenceData(unittest.TestCase):
+	"""The expectation must come from the seed data, not from what sounded right.
+
+	Bench run 6 failed ``reference data: Evaluation Unit - 0 rows``: the app never seeds an
+	Evaluation Unit (units are the product owner's data), so the check could only ever fail
+	on a real site.
+	"""
+
+	def test_every_seeded_doctype_is_checked(self):
+		from evaluation.setup_data import BOOTSTRAP_DOCS
+
+		self.assertEqual(sorted(seeded_doctypes()), sorted(BOOTSTRAP_DOCS))
+
+	def test_evaluation_unit_is_not_demanded(self):
+		self.assertNotIn("Evaluation Unit", seeded_doctypes())
+
+	def test_the_list_is_not_empty(self):
+		self.assertGreater(len(seeded_doctypes()), 5)
+
+
+class TestTreeRootCounting(unittest.TestCase):
+	"""A root is ``""`` **or** ``NULL``; SQL ``IN ('', NULL)`` matches neither NULL."""
+
+	def setUp(self):
+		sys.path.insert(0, str(APP_ROOT / "tests" / "offline"))
+		sys.path.insert(0, str(APP_ROOT))
+		from frappe_stub import install
+
+		install()
+		import frappe
+
+		self.frappe = frappe
+		self.filters = []
+		self._count = frappe.db.count
+
+	def tearDown(self):
+		self.frappe.db.count = self._count
+
+	def test_both_filter_shapes_are_counted(self):
+		answers = {"": 0, None: 10}
+
+		def fake_count(doctype, filters=None, **kwargs):
+			self.filters.append(filters)
+			return answers[filters["parent_target_category"]]
+
+		self.frappe.db.count = fake_count
+		self.assertEqual(tree_roots("Target Category", "parent_target_category"), 10)
+		self.assertEqual(
+			[f["parent_target_category"] for f in self.filters],
+			["", None],
+			"an empty-parent count alone reports a NULL-parent tree as rootless",
+		)
+
+	def test_an_empty_tree_is_zero(self):
+		self.frappe.db.count = lambda doctype, filters=None, **kwargs: 0
+		self.assertEqual(tree_roots("Target Category", "parent_target_category"), 0)
 
 
 if __name__ == "__main__":  # pragma: no cover

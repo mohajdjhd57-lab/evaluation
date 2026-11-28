@@ -58,7 +58,7 @@ were found with it (empty shortcut rows on all six pages; a dead `doc_type` key)
 ## 2. Offline unit tests — `scripts/run_offline_tests.py`
 
 ```bash
-python scripts/run_offline_tests.py        # 219 tests
+python scripts/run_offline_tests.py        # 224 tests
 python scripts/run_offline_tests.py -v
 python scripts/run_offline_tests.py --pattern test_coordinates.py
 ```
@@ -81,7 +81,7 @@ imported in a plain interpreter.
 | `test_framework_contracts.py` | 26 tests: no Custom Field duplicates a shipped DocType field, every `super().<hook>()` resolves in the MRO (AST scan), builders and seed writers raise instead of logging, `DuplicateEntryError` stays tolerated |
 | `test_workspace_surfaces.py` | 19 tests: the six shipped workspaces lint clean, every `content` reference resolves, the shortcut table is populated, sidebar links are grouped, the linter catches each class of breakage, and the installer builds charts/reports before workspaces |
 | `test_register_app.py` | `scripts/register_app_in_bench.py` splits an app name merged into the previous line by a missing trailing newline, drops blanks and duplicates, keeps `frappe` first, is idempotent, refuses to write when an entry names no app directory, and only writes with `--write` (leaving a `.bak`) |
-| `test_health_checks.py` | 3 tests: the tree-root predicate behind `health.run_checks` (an empty tree is fine, rows without a root are not) |
+| `test_health_checks.py` | 8 tests: the tree-root predicate behind `health.run_checks` (an empty tree is fine, rows without a root are not) |
 | `test_health_gate.py` | `scripts/health_gate.py` maps a health report to an exit code (0 green, 1 red), fails closed (2) on a malformed report, and resolves the site from `--site` or `sites/currentsite.txt` |
 | `test_schema_contract.py` | `docs/schema_contract.json` is current, every link resolves, child tables have parent columns, tree DocTypes have `lft`/`rgt`, every field maps to a column, document DocTypes declare permissions, and every permission role is a role the app creates |
 

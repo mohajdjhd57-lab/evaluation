@@ -657,9 +657,8 @@ Write it directly before loading the document, and keep it out of the values you
 
 ```python
 for df in frappe.get_meta(doctype).get_set_only_once_fields():
-    if df.fieldname in values and not frappe.db.get_value(doctype, name, df.fieldname):
-        frappe.db.set_value(doctype, name, df.fieldname, values.pop(df.fieldname),
-                            update_modified=False)
+	if df.fieldname in values and not frappe.db.get_value(doctype, name, df.fieldname):
+		frappe.db.set_value(doctype, name, df.fieldname, values.pop(df.fieldname), update_modified=False)
 ```
 
 **A tree DocType with rows but no root renders a blank page.** `treeview.js::get_root` reads
