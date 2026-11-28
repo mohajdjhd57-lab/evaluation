@@ -7,6 +7,15 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `docs/PLATFORM-GUIDE.md`: a source-grounded Frappe v15 development and operations guide
+  (bench/site/app anatomy, DocType + lifecycle hooks, data access, transactions, permissions,
+  HTTP API, background jobs, caching, assets, desk surfaces, translations, testing, fixtures,
+  patches, deployment, performance, security, review checklist) plus how this app maps onto it.
+- `docs/WORKSPACE.md`: the Workspace feature in depth — document schema, `content` block
+  types and the 12-column width mapping, sidebar grouping algorithm, shortcuts, visibility
+  and ordering rules, three build methods, design patterns, debugging table.
+- `scripts/workspace_lint.py` + `tests/offline/test_workspace_surfaces.py` (19 tests): offline
+  validation of desk workspaces against the v15 rules.
 - `scripts/register_app_in_bench.py`: repairs `sites/apps.txt` (splits an app name that a
   missing trailing newline merged into the previous line, removes duplicates, keeps
   `frappe` first, writes a `.bak`). Thirteen tests; dry run by default, and it refuses to
@@ -28,6 +37,13 @@ project uses [Semantic Versioning](https://semver.org/).
 - `docs/AUDIT.md`, `docs/PROJECT_STATUS.md`, `docs/TECHNICAL_DEBT.md`, `docs/TESTING.md`.
 
 ### Fixed
+- `workspace_values()` never populated the `shortcuts` child table, so every shortcut card
+  rendered empty on all six workspaces (a silent, user-visible defect found by the new
+  linter). Removed the dead `doc_type` key from link/shortcut rows, which is not a field of
+  `Workspace Link` or `Workspace Shortcut`.
+- `after_install`/`after_migrate` now build reports, dashboard charts and number cards
+  **before** workspaces (explicit `AFTER_INSTALL_STEPS`/`AFTER_MIGRATE_STEPS`), so a workspace
+  never references a chart that does not exist yet.
 - `docs/INSTALL.md` §9 documents how to resume a half-finished `install-app`: a failed run
   leaves its Module Defs behind, so the retry must use `--force`
   (`add_module_defs(ignore_if_duplicate=True)`), with a table of exactly what the flag changes.

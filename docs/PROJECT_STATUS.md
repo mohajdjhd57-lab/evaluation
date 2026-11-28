@@ -28,6 +28,21 @@ Last updated: 2026-11-28.
 
 ---
 
+## Platform study (2026-11-28)
+
+`docs/PLATFORM-GUIDE.md` and `docs/WORKSPACE.md` were written from the `version-15` sources
+(`workspace.py`, `workspace.json`, the block renderers, `installer.py`, `esbuild`, `bench`).
+Writing the workspace linter against those sources surfaced two defects in this app that no
+existing check could see:
+
+| Defect | Effect | Closed by |
+|---|---|---|
+| `shortcuts` child table never populated | every shortcut card empty on all six workspaces | `workspace_values()` + `test_shortcut_row_is_populated` |
+| `doc_type` key written into link and shortcut rows | dead data that looked like configuration | lint rule over the real child-table field sets |
+
+A third, structural change came out of the same reading: `after_install` built workspaces
+before the charts and reports they reference. The step order is now explicit and asserted.
+
 ## This session (2026-11-28)
 
 | Task | Status | Files | Tests |

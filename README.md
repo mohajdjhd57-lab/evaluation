@@ -201,7 +201,8 @@ evaluation/
 ├── tasks.py                      # scheduled jobs
 └── utils.py, mixins.py, boot.py
 scripts/preflight.py              # static checks (no bench required)
-docs/                             # INSTALL, ARCHITECTURE, PERMISSIONS, ROADMAP
+docs/                             # INSTALL, ARCHITECTURE, PERMISSIONS, PLATFORM-GUIDE,
+                                  # WORKSPACE, TESTING, AUDIT, PROJECT_STATUS, ROADMAP
 ```
 
 Rules that the code base follows:
@@ -457,6 +458,8 @@ More in [`docs/INSTALL.md#troubleshooting`](docs/INSTALL.md#troubleshooting).
 | [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) | workstream board, gate definition for installation, open questions |
 | [`docs/TECHNICAL_DEBT.md`](docs/TECHNICAL_DEBT.md) | known debt, ordered by risk |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | what is done, what is next, what is out of scope |
+| [`docs/PLATFORM-GUIDE.md`](docs/PLATFORM-GUIDE.md) | Frappe v15 in depth: bench/site/app anatomy, DocType + controller lifecycle, data access, permissions, API, jobs, caching, assets, desk surfaces, fixtures, patches, testing, deployment |
+| [`docs/WORKSPACE.md`](docs/WORKSPACE.md) | the Workspace feature end to end: schema, content blocks, sidebar grouping, shortcuts, ordering, patterns, linting |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`CHANGELOG.md`](CHANGELOG.md) | conventions · history |
 
 ## 16. License

@@ -18,36 +18,53 @@ from evaluation.setup_data import BOOTSTRAP_DOCS, DEFAULT_ROLES, WORKFLOWS
 # ---------------------------------------------------------------------------
 # Lifecycle hooks
 # ---------------------------------------------------------------------------
+#: Order matters.  A workspace points at charts, number cards and reports by name,
+#: so those records have to exist before it is written; otherwise the desk renders
+#: empty blocks and Workspace Link rows lose their ``report_ref_doctype``.
+AFTER_INSTALL_STEPS = (
+	"create_roles",
+	"create_custom_fields",
+	"create_workflows",
+	"seed_reference_data",
+	"create_reports",
+	"create_dashboards",   # builds the Dashboard Charts and Number Cards as well
+	"create_workspaces",   # references both of the above
+	"create_notifications",
+	"create_print_formats",
+	"create_email_templates",
+)
+
+AFTER_MIGRATE_STEPS = (
+	"create_roles",
+	"create_custom_fields",
+	"create_workflow_states",
+	"create_workflow_actions",
+	"sync_workflows",
+	# refresh the derived desk surfaces so code changes reach existing sites
+	"create_reports",
+	"create_dashboards",
+	"create_workspaces",
+	"create_notifications",
+	"create_print_formats",
+	"create_email_templates",
+)
+
+
+def _run_steps(steps) -> None:
+	for step in steps:
+		globals()[step]()
+
+
 def after_install():
 	frappe.flags.in_install_app = "evaluation"
-	create_roles()
-	create_custom_fields()
-	create_workflows()
-	seed_reference_data()
-	create_workspaces()
-	create_reports()
-	create_dashboards()
-	create_notifications()
-	create_print_formats()
-	create_email_templates()
+	_run_steps(AFTER_INSTALL_STEPS)
 	frappe.flags.in_install_app = None
 	frappe.db.commit()
 	print(_("Evaluation app initialised successfully."))
 
 
 def after_migrate():
-	create_roles()
-	create_custom_fields()
-	create_workflow_states()
-	create_workflow_actions()
-	sync_workflows()
-	# refresh the derived desk surfaces so code changes reach existing sites
-	create_workspaces()
-	create_reports()
-	create_dashboards()
-	create_notifications()
-	create_print_formats()
-	create_email_templates()
+	_run_steps(AFTER_MIGRATE_STEPS)
 
 
 def before_uninstall():

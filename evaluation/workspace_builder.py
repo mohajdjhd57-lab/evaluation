@@ -60,13 +60,12 @@ def _card(label):
 			"is_query_report": 0, "link_count": 0, "dependencies": ""}
 
 
-def _shortcut(label, link_to, link_type="DocType", doc_type="", color="Blue", stats_filter=None):
+def _shortcut(label, link_to, link_type="DocType", color="Blue", stats_filter=None):
 	return {
 		"label": label,
 		"link_to": link_to,
 		"link_type": link_type,
 		"type": "URL" if link_type == "URL" else link_type,
-		"doc_type": doc_type,
 		"color": color,
 		"stats_filter": json.dumps(stats_filter) if stats_filter else "",
 	}
@@ -567,12 +566,12 @@ def build_workspaces():
 	frappe.db.commit()
 
 
-def _build_workspace(spec: dict):
-	name = spec["label"]
-	if _exists("Workspace", name):
-		frappe.delete_doc("Workspace", name, force=1, ignore_permissions=True)
-		frappe.db.commit()
+def workspace_values(spec: dict) -> dict:
+	"""Return the Workspace document for ``spec`` without touching the database.
 
+	Kept pure so the desk surfaces can be inspected and linted offline
+	(``scripts/workspace_lint.py``) instead of only inside ``after_install``.
+	"""
 	links = []
 	content_blocks = []
 
@@ -585,7 +584,6 @@ def _build_workspace(spec: dict):
 				"label": label,
 				"link_type": sc["link_type"] if sc["link_type"] in ("DocType", "Page", "Report") else "DocType",
 				"link_to": sc["link_to"],
-				"doc_type": sc.get("doc_type") or "",
 				"hidden": 0,
 				"onboard": 0,
 				"is_query_report": 1 if sc["link_type"] == "Report" else 0,
@@ -618,7 +616,6 @@ def _build_workspace(spec: dict):
 					"label": link_label,
 					"link_type": link_type if link_type in ("DocType", "Page", "Report") else "DocType",
 					"link_to": link_label,
-					"doc_type": "",
 					"hidden": 0,
 					"onboard": 0,
 					"is_query_report": 1 if link_type == "Report" else 0,
@@ -637,27 +634,44 @@ def _build_workspace(spec: dict):
 		for nc in spec["number_cards"]:
 			content_blocks.append(("number_card", nc["label"], 3))
 
-	doc = frappe.get_doc(
-		{
-			"doctype": "Workspace",
-			"label": spec["label"],
-			"title": spec["title"],
-			"module": spec["module"],
-			"icon": spec["icon"],
-			"indicator_color": spec["indicator_color"],
-			"sequence_id": spec["sequence_id"],
-			"public": 1,
-			"is_hidden": 0,
-			"content": _content(content_blocks),
-			"links": links,
-			"charts": [{"chart_name": c["chart_name"], "label": c["chart_name"]} for c in spec.get("charts", [])],
-			"number_cards": [
-				{"number_card_name": nc["label"], "label": nc["label"]}
-				for nc in spec.get("number_cards", [])
-			],
-			"roles": [],
-		}
-	)
+	return {
+		"doctype": "Workspace",
+		"label": spec["label"],
+		"title": spec["title"],
+		"module": spec["module"],
+		"icon": spec["icon"],
+		"indicator_color": spec["indicator_color"],
+		"sequence_id": spec["sequence_id"],
+		"public": 1,
+		"is_hidden": 0,
+		"content": _content(content_blocks),
+		"links": links,
+		"shortcuts": [
+			{
+				"type": sc["type"],
+				"link_to": sc["link_to"],
+				"label": sc["label"],
+				"color": sc.get("color") or "Blue",
+				"stats_filter": sc.get("stats_filter") or "",
+			}
+			for sc in spec["shortcuts"]
+		],
+		"charts": [{"chart_name": c["chart_name"], "label": c["chart_name"]} for c in spec.get("charts", [])],
+		"number_cards": [
+			{"number_card_name": nc["label"], "label": nc["label"]}
+			for nc in spec.get("number_cards", [])
+		],
+		"roles": [],
+	}
+
+
+def _build_workspace(spec: dict):
+	name = spec["label"]
+	if _exists("Workspace", name):
+		frappe.delete_doc("Workspace", name, force=1, ignore_permissions=True)
+		frappe.db.commit()
+
+	doc = frappe.get_doc(workspace_values(spec))
 	doc.flags.ignore_permissions = True
 	doc.flags.ignore_links = True
 	doc.insert(ignore_permissions=True, ignore_if_duplicate=True, set_name=name)
