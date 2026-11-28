@@ -141,6 +141,8 @@ unchanged — mount this directory as an app in `apps.json` and add
 
 Full walkthrough, including a fully offline install and upgrade notes:
 [`docs/INSTALL.md`](docs/INSTALL.md).
+Sample data - what it covers and how to extend it:
+[`docs/SAMPLE-DATA.md`](docs/SAMPLE-DATA.md).
 
 ---
 
@@ -150,9 +152,10 @@ Full walkthrough, including a fully offline install and upgrade notes:
 # 1. is the environment sane? (framework, python, db, tables, reference data, surfaces)
 bench --site eval.localhost execute evaluation.health.run_checks --kwargs '{"full": true}'
 
-# 2. optional: realistic demo data in a scratch site
-bench --site eval.localhost execute evaluation.demo_data.create_demo_data
-bench --site eval.localhost execute evaluation.demo_data.delete_demo_data
+# 2. optional: the full sample dataset (all 79 DocTypes, every option and state)
+bench --site eval.localhost execute evaluation.sample_data.create_sample_data
+bench --site eval.localhost execute evaluation.sample_data.verify_sample_data
+bench --site eval.localhost execute evaluation.sample_data.delete_sample_data
 ```
 
 Expected: `0 failed`. Every check prints a readable line, for example
@@ -212,7 +215,7 @@ Rules that the code base follows:
   `docs/ARCHITECTURE.md#controller-names`).
 * **Business rules live in the DocType controller**; `hooks.py` only wires
   `validate` / `on_submit` to a module level function of that controller.
-* **No `frappe.db.commit()`** outside `setup.py`, `demo_data.py` and the CLI-only
+* **No `frappe.db.commit()`** outside `setup.py`, `sample_data/loader.py`, `demo_data.py` and the CLI-only
   helpers. Web requests and background jobs stay inside the request transaction.
 * **Cross-doc writes go through `frappe.db.set_value(..., update_modified=False)`**
   for submitted documents; a submitted document is never re-saved to add a link.

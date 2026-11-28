@@ -40,10 +40,23 @@ console showed three more defects. All five are fixed here.
   `ifnull(parent, '') = ''`.
 
 ### Added
+- **Sample data for all 79 DocTypes** (`evaluation/sample_data/`): 234 documents and
+  767 child rows describing one northern sector - an evaluation directorate, a task
+  force four levels deep, an opposing corps, 10 daily observations, 8 intel reports,
+  13 targets, 6 operation orders, 5 situation reports, 5 threat assessments, 6 casualty
+  reports, 10 criteria, 5 score cards and a full data-review queue. Every required
+  field, every Select option, every child table, every tree level, every workflow state
+  and every document status is exercised at least once.
+  `scripts/sample_data_report.py` proves that offline (and gates CI);
+  `tests/offline/test_sample_data.py` covers it with 37 cases.
+  The old `demo_data.py` dataset (a dozen records, several of them using field names that
+  did not exist) is replaced by a compatibility shim over the new loader.
 - `scripts/clean_exported_desk_records.py` - deletes the desk-record JSON that an older
   version exported into the checkout, **before** the migrate that adopts the records.
   `docs/INSTALL.md` §6.1 explains the two-step upgrade.
-- Offline suite: 194 → 224 tests.
+- The loader refuses to write an incomplete dataset (`_check_declarations`) and leaves a
+  link to a framework master this site lacks empty instead of aborting the load.
+- Offline suite: 194 → 261 tests.
 
 ## 2026-11-28 — deep clean
 

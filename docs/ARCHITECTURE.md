@@ -227,3 +227,13 @@ executes every report and fails if one raises.
 | Different matching thresholds | override `AUTO_LINK_THRESHOLD` in a patch or wrap `process_activity()` |
 | Custom KPI on the desk | `utils.get_dashboard_stats()` payload, extended by a `boot_session` consumer |
 | Report scoping | follow the pattern in `activity_processing_engine/report/activity_intelligence.py` (`_build_conditions` + `permissions.get_user_units()`) |
+
+---
+
+## Sample data
+
+`evaluation/sample_data/` holds a declarative dataset for all 79 DocTypes plus the
+machines that check and load it. The dataset is importable without `frappe` (the
+coverage checks run in CI), and the loader inserts documents in an order derived from
+the links themselves, so it cannot drift from the schema. See
+[`SAMPLE-DATA.md`](SAMPLE-DATA.md).

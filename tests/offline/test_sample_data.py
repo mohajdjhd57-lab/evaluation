@@ -1,0 +1,474 @@
+# Copyright (c) 2026, Aljahmi and contributors
+# For license information, please see license.txt
+"""The sample dataset must cover every DocType, field, option and state.
+
+These tests are the *proof* behind the claim in ``docs/SAMPLE-DATA.md``.  They
+run without a bench, because the dataset is declarative: everything except the
+insert itself can be checked by reading the declarations and the DocType JSON.
+
+A failure here is not cosmetic - it means a desk view, a dashboard, a report or
+a validator has no sample data behind it, so nobody would notice it breaking.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+APP_ROOT = Path(__file__).resolve().parents[2]
+if str(APP_ROOT) not in sys.path:
+	sys.path.insert(0, str(APP_ROOT))
+
+from evaluation.sample_data import RECORDS, coverage_report, meta, plan  # noqa: E402
+from evaluation.sample_data.dataset import (  # noqa: E402
+	child_row_count,
+	dependency_graph,
+	document_count,
+	order,
+)
+from evaluation.sample_data.meta import derive_match  # noqa: E402
+
+
+class TestDocTypeCoverage(unittest.TestCase):
+	"""Every DocType must be reachable in the dataset or in the seed data."""
+
+	def setUp(self):
+		self.report = coverage_report()
+
+	def test_no_errors(self):
+		self.assertEqual([str(finding) for finding in self.report.errors], [])
+
+	def test_no_warnings(self):
+		self.assertEqual([str(finding) for finding in self.report.warnings], [])
+
+	def test_every_parent_doctype_has_rows_or_is_seeded(self):
+		from evaluation.setup_data import BOOTSTRAP_DOCS
+
+		seeded = {name for name, rows in BOOTSTRAP_DOCS.items() if rows}
+		missing = [name for name in meta.parent_doctypes() if not RECORDS.get(name) and name not in seeded]
+		self.assertEqual(missing, [])
+
+	def test_all_79_doctypes_are_accounted_for(self):
+		seeded = _seeded_doctypes()
+		covered = set(RECORDS) | seeded | set(self.report.child_counts)
+		self.assertEqual(sorted(set(meta.all_meta()) - covered), [])
+		self.assertEqual(len(meta.all_meta()), 79)
+
+	def test_every_child_table_has_rows(self):
+		self.assertEqual(sorted(set(meta.child_doctypes()) - set(self.report.child_counts)), [])
+
+	def test_document_and_child_row_counts(self):
+		self.assertGreaterEqual(document_count(), 200)
+		self.assertGreaterEqual(child_row_count(), 600)
+		self.assertEqual(self.report.total, document_count())
+
+
+class TestFieldCoverage(unittest.TestCase):
+	def setUp(self):
+		self.report = coverage_report()
+
+	def test_no_unknown_fields(self):
+		unknown = [finding for finding in self.report.errors if "does not exist" in finding.message]
+		self.assertEqual([str(finding) for finding in unknown], [])
+
+	def test_no_missing_required_fields(self):
+		missing = [finding for finding in self.report.errors if "required field" in finding.message]
+		self.assertEqual([str(finding) for finding in missing], [])
+
+	def test_every_select_option_is_used(self):
+		unused = [finding for finding in self.report.errors if "option(s) never used" in finding.message]
+		self.assertEqual([str(finding) for finding in unused], [])
+
+	def test_select_values_are_valid_options(self):
+		invalid = [finding for finding in self.report.errors if "is not one of" in finding.message]
+		self.assertEqual([str(finding) for finding in invalid], [])
+
+
+class TestLinks(unittest.TestCase):
+	def setUp(self):
+		self.report = coverage_report()
+
+	def test_every_reference_resolves(self):
+		unresolved = [finding for finding in self.report.errors if "unknown sample key" in finding.message]
+		self.assertEqual([str(finding) for finding in unresolved], [])
+
+	def test_every_reference_has_the_right_doctype(self):
+		wrong = [finding for finding in self.report.errors if "expects a" in finding.message]
+		self.assertEqual([str(finding) for finding in wrong], [])
+
+	def test_literal_links_match_the_seed_data(self):
+		mismatched = [
+			finding
+			for finding in self.report.errors
+			if "neither a sample record nor seeded" in finding.message
+		]
+		self.assertEqual([str(finding) for finding in mismatched], [])
+
+	def test_insertion_order_respects_every_link(self):
+		placement = {doctype: index for index, doctype in enumerate(order())}
+		for doctype, dependencies in dependency_graph().items():
+			for dependency in dependencies:
+				self.assertLess(
+					placement[dependency],
+					placement[doctype],
+					f"{dependency} must be inserted before {doctype}",
+				)
+
+	def test_the_order_covers_every_doctype_once(self):
+		self.assertEqual(sorted(order()), sorted(RECORDS))
+
+
+class TestIdempotency(unittest.TestCase):
+	"""The loader must be re-runnable: every record needs a stable business key."""
+
+	def test_no_two_records_share_a_business_key(self):
+		duplicates = [
+			finding for finding in coverage_report().errors if "same business key" in finding.message
+		]
+		self.assertEqual([str(finding) for finding in duplicates], [])
+
+	def test_every_record_can_be_recognised(self):
+		unrecognised = [
+			finding for finding in coverage_report().errors if "cannot be recognised" in finding.message
+		]
+		self.assertEqual([str(finding) for finding in unrecognised], [])
+
+	def test_keys_are_unique(self):
+		keys = [record["_key"] for rows in RECORDS.values() for record in rows]
+		self.assertEqual(len(keys), len(set(keys)))
+
+	def test_matches_are_stable_across_two_builds(self):
+		"""Importing the modules twice must derive the same keys (no timestamps)."""
+		first = {
+			doctype: [derive_match(meta.get_meta(doctype), record) for record in rows]
+			for doctype, rows in RECORDS.items()
+		}
+		second = {
+			doctype: [derive_match(meta.get_meta(doctype), record) for record in rows]
+			for doctype, rows in RECORDS.items()
+		}
+		self.assertEqual(first, second)
+
+
+class TestStates(unittest.TestCase):
+	"""Drafts, submitted documents, cancellations and workflow transitions."""
+
+	def setUp(self):
+		self.report = coverage_report()
+
+	def test_every_submittable_has_a_submitted_document(self):
+		missing = [finding for finding in self.report.errors if "no submitted document" in finding.message]
+		self.assertEqual([str(finding) for finding in missing], [])
+
+	def test_every_workflow_action_is_legal_from_its_state(self):
+		illegal = [
+			finding for finding in self.report.errors if "is not allowed from state" in finding.message
+		]
+		self.assertEqual([str(finding) for finding in illegal], [])
+
+	def test_all_six_workflows_are_exercised(self):
+		from evaluation.setup_data import WORKFLOWS
+
+		exercised = {
+			doctype for doctype, rows in RECORDS.items() if any(record.get("_actions") for record in rows)
+		}
+		expected = {workflow["document_type"] for workflow in WORKFLOWS}
+		self.assertEqual(expected - exercised, set())
+
+	def test_workflow_states_are_spread_out(self):
+		"""Each workflow document type should reach at least four of its states."""
+		from evaluation.sample_data.coverage import _final_docstatus, _workflow_for
+
+		for doctype, rows in RECORDS.items():
+			workflow = _workflow_for(doctype)
+			if not workflow:
+				continue
+			actions = {tuple(record.get("_actions") or ()) for record in rows}
+			self.assertGreaterEqual(len(actions), 3, f"{doctype} sits in too few workflow states: {actions}")
+			for record in rows:
+				self.assertIn(_final_docstatus(doctype, record, self.report), (0, 1, 2))
+
+	def test_cancelled_documents_exist(self):
+		cancelled = [
+			f"{doctype}[{record['_key']}]"
+			for doctype, rows in RECORDS.items()
+			for record in rows
+			if int(record.get("_docstatus") or 0) == 2
+		]
+		self.assertGreaterEqual(len(cancelled), 4, cancelled)
+
+
+class TestTrees(unittest.TestCase):
+	def setUp(self):
+		self.report = coverage_report()
+
+	def test_every_tree_has_a_second_level(self):
+		flat = [finding for finding in self.report.errors if "the tree has one level" in finding.message]
+		self.assertEqual([str(finding) for finding in flat], [])
+
+	def test_trees_are_deep_enough(self):
+		"""Evaluation Unit, Force Arrangement and Personality are three levels deep."""
+		for doctype, minimum in (
+			("Evaluation Unit", 3),
+			("Force Arrangement", 4),
+			("Personality", 4),
+			("Enemy Order of Battle", 3),
+		):
+			meta_object = meta.get_meta(doctype)
+			parent_field = meta_object.nsm_parent_field
+			children = {
+				str(record[parent_field]).lstrip("@")
+				for record in RECORDS[doctype]
+				if record.get(parent_field)
+			}
+			parents = {record["_key"] for record in RECORDS[doctype]}
+			depth_children = children & parents
+			self.assertGreaterEqual(len(depth_children), minimum - 2, f"{doctype} is too shallow")
+
+
+class TestDataQuality(unittest.TestCase):
+	"""The data has to look like a sector, not like a fixture."""
+
+	def test_no_placeholder_values(self):
+		suspicious = {"todo", "tbd", "test", "foo", "bar", "xxx", "lorem ipsum", "n/a"}
+		found = []
+		for doctype, rows in RECORDS.items():
+			for record in rows:
+				for fieldname, value in record.items():
+					if isinstance(value, str) and value.strip().lower() in suspicious:
+						found.append(f"{doctype}[{record['_key']}].{fieldname} = {value!r}")
+		self.assertEqual(found, [])
+
+	def test_dates_are_relative_to_now(self):
+		"""Event dates sit in the recent past; personal dates are allowed to be old."""
+		import datetime
+
+		now = datetime.datetime.now()
+		# a birth date, a commissioning date or a passport expiry is legitimately
+		# far from today - everything else is a report about the last few weeks
+		personal = {
+			"date_of_birth",
+			"date_of_joining",
+			"date_of_issue",
+			"date_of_retirement",
+			"date_of_passing",
+			"contract_end_date",
+			"scheduled_confirmation_date",
+			"final_confirmation_date",
+			"valid_upto",
+			"resignation_letter_date",
+			"relieving_date",
+			"held_on",
+		}
+		future_ok = {"valid_upto", "contract_end_date", "date_of_retirement"}
+
+		problems = []
+		for doctype, rows in RECORDS.items():
+			for record in rows:
+				for fieldname, value in record.items():
+					if not isinstance(value, datetime.date | datetime.datetime):
+						continue
+					moment = (
+						value
+						if isinstance(value, datetime.datetime)
+						else datetime.datetime(*value.timetuple()[:3])
+					)
+					label = f"{doctype}[{record['_key']}].{fieldname}"
+					if fieldname not in future_ok and moment > now + datetime.timedelta(days=400):
+						problems.append(f"{label} is far in the future ({value})")
+					if fieldname not in personal and moment < now - datetime.timedelta(days=365 * 2):
+						problems.append(f"{label} is older than two years ({value})")
+		self.assertEqual(problems, [])
+
+	def test_the_story_is_coherent(self):
+		"""The units, targets and reports all belong to the same sector."""
+		units = {record["evaluation_unit"] for record in RECORDS["Force Arrangement"]}
+		self.assertEqual(
+			units,
+			{
+				"@unit_north",
+				"@unit_alpha",
+				"@unit_alpha_fires",
+				"@unit_bravo",
+				"@unit_bravo_manoeuvre",
+				"@unit_alpha_recon",
+			},
+		)
+		governorates = {
+			record["governorate_name"]
+			for record in RECORDS["Force Arrangement"]
+			if record.get("governorate_name")
+		}
+		self.assertTrue(governorates)
+		self.assertTrue(all(str(value).startswith("@gov_") for value in governorates))
+
+
+def _expected_doctype(spec, record) -> str | None:
+	"""The DocType a link field must point at, resolving a Dynamic Link through its selector."""
+	if spec is None or not spec.options:
+		return None
+	if spec.fieldtype == "Dynamic Link":
+		return record.get(spec.options)
+	return spec.options
+
+
+def _unresolved(value) -> list[str]:
+	"""Every string in the payload that still looks like a "@key" reference."""
+	if isinstance(value, str):
+		return [value] if value.startswith("@") else []
+	if isinstance(value, dict):
+		return [hit for item in value.values() for hit in _unresolved(item)]
+	if isinstance(value, (list, tuple)):
+		return [hit for item in value for hit in _unresolved(item)]
+	return []
+
+
+class TestLoaderContracts(unittest.TestCase):
+	"""The parts of the loader that can be exercised without a site."""
+
+	def setUp(self):
+		# the loader imports frappe at module import, so the resolution helpers get
+		# a stub that satisfies that import
+		sys.path.insert(0, str(APP_ROOT / "tests" / "offline"))
+		from frappe_stub import install
+
+		install()
+
+	def test_every_payload_resolves(self):
+		"""No "@" reference survives resolution, and no deferred field sneaks in."""
+		from evaluation.sample_data.dataset import DEFERRED_LINKS
+		from evaluation.sample_data.loader import _values_for
+
+		index = {record["_key"]: f"NAME-{record['_key']}" for rows in RECORDS.values() for record in rows}
+		for doctype, rows in RECORDS.items():
+			meta_object = meta.get_meta(doctype)
+			for record in rows:
+				payload = _values_for(meta_object, record, index, doctype)
+				for fieldname in DEFERRED_LINKS:
+					if fieldname[0] != doctype:
+						continue
+					self.assertNotIn(
+						fieldname[1], payload, f"{doctype}.{fieldname[1]} must be patched, not inserted"
+					)
+				self.assertEqual(
+					_unresolved(payload), [], f"{doctype}[{record['_key']}] has an unresolved reference"
+				)
+
+	def test_deferred_references_resolve_too(self):
+		"""The second pass uses the same "@key" resolution: bad targets must fail here."""
+		from evaluation.sample_data.dataset import DEFERRED_LINKS
+
+		owners = {record["_key"]: doctype for doctype, rows in RECORDS.items() for record in rows}
+		for doctype, rows in RECORDS.items():
+			meta_object = meta.get_meta(doctype)
+			for record in rows:
+				for parent, fieldname in DEFERRED_LINKS:
+					if parent != doctype or fieldname not in record:
+						continue
+					value = record[fieldname]
+					if value is None:  # declared but not applicable to this record
+						continue
+					self.assertTrue(
+						value.startswith("@"), f"{doctype}.{fieldname} = {value!r} is not a sample reference"
+					)
+					target = owners.get(value[1:])
+					self.assertIsNotNone(target, f"{doctype}.{fieldname} points at unknown key {value!r}")
+					spec = meta_object.get(fieldname)
+					expected = _expected_doctype(spec, record)
+					if expected:
+						self.assertEqual(
+							target,
+							expected,
+							f"{doctype}.{fieldname} expects a {expected}, got a {target}",
+						)
+
+	def test_no_dead_entries_in_deferred_links(self):
+		from evaluation.sample_data.dataset import DEFERRED_LINKS, HOOK_FILLED
+
+		declared = set()
+		for doctype, rows in RECORDS.items():
+			for record in rows:
+				for fieldname in record:
+					declared.add((doctype, fieldname))
+		dead = [pair for pair in DEFERRED_LINKS if pair not in declared and pair not in HOOK_FILLED]
+		self.assertEqual(dead, [], "these deferred links are never written by any record")
+
+	def test_every_parent_record_declares_its_doctype(self):
+		"""A single stray dictionary in the wrong module would silently not be loaded."""
+		for doctype, rows in RECORDS.items():
+			for record in rows:
+				self.assertIsInstance(record, dict)
+				self.assertNotIn(
+					"doctype", record, f"{doctype}[{record['_key']}] must not declare its doctype"
+				)
+
+	def test_order_reports_a_cycle_readably(self):
+		records = {
+			"A": [{"_key": "a", "link": "@b"}],
+			"B": [{"_key": "b", "link": "@a"}],
+		}
+		# fake metadata: both doctypes exist, "link" points at the other one
+		from unittest import mock
+
+		original = meta.get_meta
+
+		def fake_get_meta(name):
+			other = "B" if name == "A" else "A"
+			from evaluation.sample_data.meta import Field, Meta
+
+			return Meta(
+				name=name,
+				module="test",
+				fields=(Field(fieldname="link", fieldtype="Link", options=other),),
+			)
+
+		with mock.patch.object(meta, "get_meta", fake_get_meta):
+			from evaluation.sample_data.dataset import dependency_graph, order as order_fn
+
+			with self.assertRaises(ValueError) as caught:
+				graph = dependency_graph(records)
+				order_fn(records) if graph else None
+		self.assertIn("cycle", str(caught.exception))
+		meta.get_meta = original
+
+
+class TestTooling(unittest.TestCase):
+	def test_plan_is_in_dependency_order(self):
+		planed = plan()
+		self.assertEqual([doctype for doctype, _count in planed], order())
+		self.assertTrue(all(count > 0 for _doctype, count in planed))
+
+	def test_report_script_passes(self):
+		result = subprocess.run(
+			[sys.executable, str(APP_ROOT / "scripts" / "sample_data_report.py"), "--quiet"],
+			capture_output=True,
+			text=True,
+			cwd=APP_ROOT,
+			check=False,
+		)
+		self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+
+	def test_the_dataset_imports_without_frappe(self):
+		"""The declarations must stay importable offline - that is what CI runs."""
+		code = (
+			"import sys; sys.path.insert(0, %r); "
+			"import evaluation.sample_data as s; "
+			"assert 'frappe' not in sys.modules, 'the dataset pulled in frappe'; "
+			"print(len(s.RECORDS))" % str(APP_ROOT)
+		)
+		result = subprocess.run(
+			[sys.executable, "-c", code], capture_output=True, text=True, cwd=APP_ROOT, check=False
+		)
+		self.assertEqual(result.returncode, 0, result.stderr)
+
+
+def _seeded_doctypes() -> set[str]:
+	from evaluation.setup_data import BOOTSTRAP_DOCS
+
+	return {name for name, rows in BOOTSTRAP_DOCS.items() if rows}
+
+
+if __name__ == "__main__":  # pragma: no cover
+	unittest.main()

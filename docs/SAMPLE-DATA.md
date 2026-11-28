@@ -1,0 +1,242 @@
+# Sample data
+
+A complete, coherent dataset for **all 79 DocTypes** of the app, with every field,
+every dropdown option, every child table, every tree level, every workflow state and
+every document status exercised at least once.
+
+It exists for three reasons:
+
+* the desks, dashboards and reports have something to show on a fresh site
+* the validators, workflows and scheduled jobs run against realistic input instead of
+  one hand-made record
+* the data doubles as an acceptance test - if a controller rejects it, the controller
+  or the data is wrong, and either way somebody finds out before the customer does
+
+```bash
+# offline: what does the dataset cover? (no bench needed)
+python3 scripts/sample_data_report.py
+
+# on a site
+bench --site <site> execute evaluation.sample_data.create_sample_data
+bench --site <site> execute evaluation.sample_data.verify_sample_data
+bench --site <site> execute evaluation.sample_data.delete_sample_data
+```
+
+The old `evaluation.demo_data.create_demo_data` / `delete_demo_data` names still work
+and now call the loader below.
+
+---
+
+## 1. What the numbers are
+
+| Measure | Value |
+|---|---|
+| DocTypes covered | **79 / 79** (46 parent DocTypes + 33 child tables) |
+| Documents created | **234** |
+| Child rows created | **767** |
+| Records that rely on seeded reference data | 13 DocTypes (`Division Size`, `Military Rank`, `Combat Posture`, ...) |
+| Workflows exercised | **6 / 6** - `Daily Activity Review`, `Intel Report Review`, `Target Approval`, `Operation Order Approval`, `Situation Report Review`, `Threat Assessment Review` |
+| Trees with depth | **7 / 7** - Evaluation Unit (3 levels), Force Arrangement (4), Personality (4), Enemy Order of Battle (3), Military Divisions (2), Activity Side (2), Target Category (sub-categories under the seeded groups) |
+| Submittable DocTypes | **6 / 6** with drafts, submitted and cancelled documents |
+| Select fields with an unused option | **0** |
+| Required fields left empty | **0** |
+
+`python3 scripts/sample_data_report.py --fields` shows, per DocType, how many fields the
+dataset uses and which ones it never touches - the honest measure of "fully populated".
+
+---
+
+## 2. The story the data tells
+
+One northern sector, one month, one task force against one opposing corps. Everything
+cross-references, so the dashboards reconcile.
+
+```
+Northern Evaluation Directorate          (Evaluation Unit, default)
+├── Alpha Sector Analysis
+│   ├── Alpha Reconnaissance Cell
+│   └── Alpha Fires Assessment Cell
+└── Bravo Sector Analysis
+    └── Bravo Manoeuvre Cell
+
+Northern Task Force                      (Force Arrangement, Division)
+├── 3rd Armoured Brigade
+│   ├── 12th Mechanized Battalion
+│   │   ├── 1st Mechanized Company
+│   │   └── 2nd Mechanized Company
+│   └── 5th Artillery Regiment
+│       └── Alpha Battery 155mm
+├── 9th Infantry Battalion
+│   ├── 3rd Infantry Company
+│   └── 4th Infantry Company
+├── 2nd Recon Company
+├── Engineer Support Company
+├── 4th Air Defence Battery
+└── Logistics Support Battalion
+
+OPFOR Northern Corps                     (Enemy Order of Battle)
+├── 11th Infantry Division  → 31st / 32nd Infantry Brigades
+├── 4th Armoured Division   → 8th Armoured / 9th Mechanized Brigades
+├── 12th Border Guard Battalion (destroyed)
+└── Northern Support Regiment
+```
+
+Around that spine:
+
+* **Reconnaissance** - 10 daily observations (ground patrol, UAV, SIGINT, HUMINT, OSINT,
+  border post), three of them submitted so the fan-out raises an intel report and a
+  target, one cancelled, one amended
+* **Intel** - 8 reports covering all five source types, the full Admiralty reliability
+  (A-F) and credibility (1-6) scales, and every review state
+* **Targets** - 13 including one amendment: CARVER 1-5 per criterion, BDA in every damage
+  state, TSTs, and the whole approval chain
+* **Operations** - 6 orders (one per operation type, one per status), 13 phases,
+  15 tasks, 11 force assignments, 5 linked targets
+* **Reports** - 5 situation reports snapshotting 13 units, 5 threat assessments (one per
+  threat level, plus a cancelled one), 6 casualty reports covering KIA/WIA/MIA/POW
+* **Scoring** - 10 criteria across all four criterion types and all five subject types,
+  5 groups, 5 score cards
+* **Data review centre** - 7 queued entities, 5 decisions, 8 change-log rows and
+  5 entity-match candidates, including one archive
+
+---
+
+## 3. How the dataset is written
+
+Plain dictionaries, one module per domain, in `evaluation/sample_data/`:
+
+| Module | Holds |
+|---|---|
+| `records_masters.py` | Evaluation Units, geography, geolocations, map layers, activity sides, small vocabularies |
+| `records_battlefield.py` | Personalities (reporting chain), Army Chiefs, Force Arrangement, Enemy Order of Battle |
+| `records_targeting.py` | Targets, CARVER, BDA, status log |
+| `records_recon.py` | Daily Activities and their readiness/spread/task rows |
+| `records_operations.py` | Intel, operation orders, situation reports, threat and casualty reports |
+| `records_scoring.py` | Criteria, groups, score cards, data review centre |
+| `dataset.py` | merges them, owns `RECORDS` and the computed insertion order |
+| `coverage.py` | the checks - runs offline, in CI |
+| `loader.py` | insert / patch / delete against a real site |
+| `meta.py` | reads the DocType JSON directly (so checks need no bench) |
+
+### Record anatomy
+
+```python
+{
+	"_key": "tgt_ammo_depot",  # symbolic id, unique in the dataset
+	"target_name": "Ammunition Depot Alpha",
+	"target_category": "Fire Support",  # literal name: seeded, or already on site
+	"intel_source": "@intel_imagery_01",  # "@" prefix: another sample record
+	"carver_lines": [  # child rows, inline
+		{"criterion": "Criticality", "score": 5},
+	],
+	"_actions": ["Validate", "Approve"],  # real workflow transitions, in order
+	"_docstatus": 1,  # or 0/2 (2 = insert, submit, cancel)
+	"_match": {"target_name": "..."},  # how to find it again on a re-run
+}
+```
+
+* **`@key` references** are resolved by the loader to the docname the key ended up with
+  (naming-series DocTypes get generated names, so this indirection is required).
+* **`_actions`** go through `frappe.model.workflow.apply_workflow`, so the transitions
+  are the same ones a user clicks - not a `workflow_state` field written directly.
+* **`_docstatus: 2`** is insert → submit → cancel, which is what exercises `on_cancel`.
+* **`_match`** defaults to the DocType's autoname field or its first unique/required
+  text field; the checker refuses a record that has no stable key, because the loader
+  could otherwise create a duplicate on every run.
+
+### Two-way links
+
+Two documents that point at each other cannot both be inserted first. `dataset.py` owns
+a `DEFERRED_LINKS` set - for example `Intel Report.linked_target` - and the loader fills
+those in a patch pass once everything exists. Child rows that had to wait (operation
+order → targets) are appended in the same pass via `_append`.
+
+---
+
+## 4. The checks (what "complete" means)
+
+`python3 scripts/sample_data_report.py` fails the build when any of these is false:
+
+| Check | Rule |
+|---|---|
+| DocType coverage | every parent DocType has documents, or is filled by `seed_reference_data` |
+| Field names | no field in the dataset is unknown to the DocType |
+| Required fields | every `reqd` field is set (or the controller fills it - listed in `AUTO_FILLED`) |
+| Select options | **every option of every Select is used at least once**, child tables included |
+| Option validity | every Select value is one of the options |
+| Links | every `@ref` resolves and targets the right DocType, in child rows as well as parent fields; every literal matches the seed data |
+| Idempotency | every record has a business key, and no two share one |
+| Child tables | all 33 have rows, and at least one parent carries two or more |
+| Trees | every tree DocType has a second level |
+| States | every submittable DocType has drafts and submitted documents; cancelled is covered on five |
+| Workflows | every action is legal from the state the record is in |
+| Order | the insertion order respects every single link |
+| Dates | event dates are in the past (the validators reject the future), personal dates may be old |
+| Voice | no `todo`/`tbd`/`lorem ipsum`-style placeholders |
+
+All of it runs without a database, which is why it runs on every pull request
+(`.github/workflows/ci.yml`, step *Sample data coverage*), and as
+`tests/offline/test_sample_data.py` (37 tests).  Five of those tests cover the loader
+contracts rather than the data: every payload resolves without a leftover `@key` (child
+rows included), every deferred reference points at the right DocType, no deferred link is
+declared without a record to write it, no record smuggles in its own `doctype` field, and
+a circular dependency fails with a readable message.
+
+---
+
+## 5. Loading it on a site
+
+```bash
+cd ~/frappe-bench
+bench --site <site> migrate                      # schema first
+bench --site <site> execute evaluation.sample_data.create_sample_data
+bench --site <site> execute evaluation.sample_data.verify_sample_data
+bench --site <site> clear-cache
+```
+
+`create_sample_data` prints one line per DocType and a total:
+
+```
+  Evaluation Unit                     6 created,   0 already there
+  Force Arrangement                  14 created,   0 already there
+  ...
+Sample data: 234 document(s) created, 0 already present
+```
+
+The loader checks the declarations before it writes anything: if the dataset is
+incomplete it raises instead of leaving half a dataset behind, and points at
+`scripts/sample_data_report.py` for the details.  Links to framework masters that a
+particular site may not have (a `Currency` that was never enabled, a `Country`) are left
+empty with a `!` note rather than failing the whole load.
+
+`verify_sample_data` returns `{"doctypes": {...}, "missing": [...]}` - an empty
+`missing` list means the site matches the declarations.
+
+Loading takes a few seconds. The activity submit hook runs for the three submitted
+observations, so you will also see the intel report and target it raises - those are
+deliberate (they are what the review queue and the target list show).
+
+### Removing it
+
+```bash
+bench --site <site> execute evaluation.sample_data.delete_sample_data
+```
+
+Documents are deleted in reverse dependency order, and the by-products of the activity
+engine (auto intel reports, review-queue rows, entity-match candidates) go with them.
+Use it on a scratch site: it deletes by business key, so it will also remove records you
+edited - not records you created.
+
+---
+
+## 6. Extending the dataset
+
+1. add the record to the matching `records_*.py`, with a unique `_key`
+2. reference other sample records as `"@key"`, seeded names as plain strings
+3. run `python3 scripts/sample_data_report.py` - it tells you what is missing
+4. run `python3 scripts/run_offline_tests.py --pattern test_sample_data.py`
+5. load it on a bench and, if the controller complains, fix the record (that is the test
+   doing its job)
+
+Adding a new DocType to the app means adding records for it: the coverage check fails
+until you do, which is the point.

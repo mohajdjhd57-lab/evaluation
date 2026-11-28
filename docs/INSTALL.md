@@ -140,8 +140,9 @@ Useful during development:
 python scripts/preflight.py        # 0.3 s, no bench needed
 ruff check .                       # configured in pyproject.toml
 bench --site eval.example.com run-tests --app evaluation
-bench --site eval.example.com execute evaluation.demo_data.create_demo_data
-bench --site eval.example.com execute evaluation.demo_data.delete_demo_data
+bench --site eval.example.com execute evaluation.sample_data.create_sample_data
+bench --site eval.example.com execute evaluation.sample_data.verify_sample_data
+bench --site eval.example.com execute evaluation.sample_data.delete_sample_data
 ```
 
 Demo data is namespaced (every record is prefixed `DEMO-`) and can be deleted again
@@ -348,7 +349,7 @@ cache (`bench --site <site> clear-cache && bench restart`).
 
 An empty tree DocType (`Evaluation Unit`, `Personality`, `Force Arrangement`, …) renders no
 root, `treeview.js` reads `message[0].value` and the page never paints. Create a root record
-(parent field empty) or seed demo data (`evaluation.demo_data.create_demo_data`);
+(parent field empty) or load the sample data (`evaluation.sample_data.create_sample_data`);
 `bench --site <site> execute evaluation.health.run_checks` reports trees that have rows but
 no root.
 

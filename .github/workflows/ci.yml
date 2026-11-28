@@ -39,6 +39,9 @@ jobs:
       - name: Offline unit tests (no database)
         run: python scripts/run_offline_tests.py
 
+      - name: Sample data coverage (every DocType, field, option and state)
+        run: python scripts/sample_data_report.py --quiet
+
   # ---------------------------------------------------------------------------
   # The real thing: install the app on a bench and run its test suite.
   # ---------------------------------------------------------------------------
