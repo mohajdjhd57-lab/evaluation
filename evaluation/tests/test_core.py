@@ -82,8 +82,7 @@ class TestScoreCardEngine(FrappeTestCase):
 			safe_eval("__import__('os').system('echo hacked')", {})
 
 	def tearDown(self):
-		frappe.delete_doc("Evaluation Criteria", self.criterion.name, force=1,
-						  ignore_permissions=True)
+		frappe.delete_doc("Evaluation Criteria", self.criterion.name, force=1, ignore_permissions=True)
 
 
 class TestTargetLogic(FrappeTestCase):

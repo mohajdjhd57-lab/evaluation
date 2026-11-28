@@ -93,13 +93,18 @@ def escalate_targets(doc, method=None):
 	)
 	target.flags.ignore_permissions = True
 	target.insert()
-	frappe.db.set_value("Intel Report", doc.name, "linked_target", target.name,
-						update_modified=False)
+	frappe.db.set_value("Intel Report", doc.name, "linked_target", target.name, update_modified=False)
 
 
 #: Admiralty reliability -> Enemy Order of Battle confidence level
-CONFIDENCE_BY_RELIABILITY = {"A": "Confirmed", "B": "Confirmed", "C": "Probable",
-							 "D": "Probable", "E": "Doubtful", "F": "Doubtful"}
+CONFIDENCE_BY_RELIABILITY = {
+	"A": "Confirmed",
+	"B": "Confirmed",
+	"C": "Probable",
+	"D": "Probable",
+	"E": "Doubtful",
+	"F": "Doubtful",
+}
 
 
 def _confidence_level(reliability: str | None) -> str:

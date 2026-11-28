@@ -60,7 +60,7 @@ So the mapping is mechanical, and not always pretty:
 `enemy_order_of_battle.py` keeps the readable class `EnemyOrderOfBattle` and adds
 
 ```python
-EnemyOrderofBattle = EnemyOrderOfBattle   # the name Frappe looks for
+EnemyOrderofBattle = EnemyOrderOfBattle  # the name Frappe looks for
 ```
 
 `python scripts/preflight.py` verifies this for all 79 DocTypes and also checks that
@@ -115,7 +115,7 @@ Operation Order ──activate()──► sync_targets_with_operation()
 ```python
 from evaluation.activity_processing_engine import process_activity
 
-result = process_activity(doc)     # never commits, never raises for a single entity
+result = process_activity(doc)  # never commits, never raises for a single entity
 # {"activity": "...", "extracted": {...}, "summary": "person linked: X; ..."}
 ```
 

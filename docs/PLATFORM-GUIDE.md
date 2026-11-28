@@ -118,7 +118,7 @@ evaluation/
 
 ```python
 paths_in_app = ("hooks.py", "modules.txt", "patches.txt")
-glob(os.path.join(directory, "**", folder))     # recursive=False → "**" == one directory
+glob(os.path.join(directory, "**", folder))  # recursive=False → "**" == one directory
 ```
 
 So the layout must be `apps/<app>/<app>/{hooks.py,modules.txt,patches.txt}`. A
@@ -268,8 +268,8 @@ DocTypes:
 
 ```python
 doc_events = {
-    "Target": {"validate": "evaluation.targeting.rules.validate_target"},
-    "*": {"validate": "evaluation.utils.validate_common_rules"},
+	"Target": {"validate": "evaluation.targeting.rules.validate_target"},
+	"*": {"validate": "evaluation.utils.validate_common_rules"},
 }
 ```
 
@@ -282,14 +282,14 @@ immediately unless `doc.meta.module` belongs to you (this app does exactly that,
 ## 6. Data access
 
 ```python
-frappe.db.get_value("Target", name, "priority")                # one field
+frappe.db.get_value("Target", name, "priority")  # one field
 frappe.db.get_value("Target", {"status": "Open"}, ["name", "priority"], as_dict=True)
-frappe.db.exists("Target", {"status": "Open"})                 # cheap boolean
+frappe.db.exists("Target", {"status": "Open"})  # cheap boolean
 frappe.db.count("Target", {"priority": "Critical"})
-frappe.get_doc("Target", name)                                 # controller, hooks, meta
-frappe.get_cached_doc("Target", name)                          # no hooks, redis-cached
-frappe.get_all("Target", filters=..., fields=[...], pluck="name")   # NO permissions
-frappe.get_list("Target", filters=..., fields=[...])                # applies permissions
+frappe.get_doc("Target", name)  # controller, hooks, meta
+frappe.get_cached_doc("Target", name)  # no hooks, redis-cached
+frappe.get_all("Target", filters=..., fields=[...], pluck="name")  # NO permissions
+frappe.get_list("Target", filters=..., fields=[...])  # applies permissions
 ```
 
 * `get_all` / `db.get_value` bypass permissions — only use them where you have already
@@ -307,12 +307,12 @@ from frappe.query_builder import DocType, Order
 
 T = DocType("Target")
 rows = (
-    frappe.qb.from_(T)
-    .select(T.name, T.priority, T.tst_hours)
-    .where((T.status == "Approved") & (T.tst_hours >= 4))
-    .orderby(T.modified, order=Order.desc)
-    .limit(100)
-    .run(as_dict=True)
+	frappe.qb.from_(T)
+	.select(T.name, T.priority, T.tst_hours)
+	.where((T.status == "Approved") & (T.tst_hours >= 4))
+	.orderby(T.modified, order=Order.desc)
+	.limit(100)
+	.run(as_dict=True)
 )
 ```
 
@@ -320,8 +320,7 @@ Use the builder when the shape is dynamic; use `frappe.db.sql` for analytics wit
 parameters — **never** string formatting:
 
 ```python
-frappe.db.sql("select count(*) from `tabTarget` where status = %(status)s",
-              {"status": status}, as_dict=True)
+frappe.db.sql("select count(*) from `tabTarget` where status = %(status)s", {"status": status}, as_dict=True)
 ```
 
 Every `%(name)s` placeholder needs a key in the dict; `preflight` checks that the SQL in
@@ -332,7 +331,7 @@ shipped reports matches the filters they declare.
 ```python
 frappe.db.bulk_insert("Target", fields=["name", "priority"], values=[(n, p) for n, p in rows])
 frappe.db.set_value("Target", name, "priority", value, update_modified=False)  # no hooks
-doc.db_set("priority", value)                                                 # no hooks, in-memory
+doc.db_set("priority", value)  # no hooks, in-memory
 ```
 
 `set_value` and `db_set` skip `validate`/`on_update`. `db_set` does not commit — the request
@@ -350,9 +349,9 @@ does that. Anything that must fire hooks needs `doc.save()`.
 ```python
 save_point = frappe.db.savepoint("before_import")
 try:
-    ...
+	...
 except Exception:
-    frappe.db.rollback(save_point=save_point)
+	frappe.db.rollback(save_point=save_point)
 ```
 
 * Deferred work after a successful commit:
@@ -389,9 +388,9 @@ The `permission_query_conditions` callable returns a SQL fragment that is ANDed 
 In code:
 
 ```python
-frappe.only_for(("System Manager", "Evaluation Manager"))       # throws unless a role matches
+frappe.only_for(("System Manager", "Evaluation Manager"))  # throws unless a role matches
 frappe.has_permission("Target", "write", doc=doc, throw=True)
-doc.insert(ignore_permissions=True)      # only in installers/migrations, never in request paths
+doc.insert(ignore_permissions=True)  # only in installers/migrations, never in request paths
 ```
 
 `ignore_permissions` in a whitelisted method is a security bug unless the method has
@@ -412,12 +411,12 @@ Three ways in, all CSRF/session aware:
 ```python
 @frappe.whitelist(methods=["POST"])
 def close_target(name: str, reason: str) -> dict:
-    doc = frappe.get_doc("Target", name)
-    doc.check_permission("write")
-    doc.status = "Closed"
-    doc.add_comment("Comment", reason)
-    doc.save()
-    return {"name": doc.name, "status": doc.status}
+	doc = frappe.get_doc("Target", name)
+	doc.check_permission("write")
+	doc.status = "Closed"
+	doc.add_comment("Comment", reason)
+	doc.save()
+	return {"name": doc.name, "status": doc.status}
 ```
 
 * `allow_guest=True` = anonymous access; treat it as a public endpoint and validate
@@ -434,21 +433,21 @@ def close_target(name: str, reason: str) -> dict:
 
 ```python
 frappe.enqueue(
-    "evaluation.tasks.expire_targets",
-    queue="long",            # short (default) | long | default
-    timeout=600,
-    job_name="expire-targets",
-    now=False,
-    enqueue_after_commit=True,
+	"evaluation.tasks.expire_targets",
+	queue="long",  # short (default) | long | default
+	timeout=600,
+	job_name="expire-targets",
+	now=False,
+	enqueue_after_commit=True,
 )
 ```
 
 ```python
 scheduler_events = {
-    "all":     ["evaluation.tasks.tick"],              # every 4 minutes (scheduler tick)
-    "hourly":  ["evaluation.tasks.expire_targets"],
-    "daily":   ["evaluation.tasks.recompute_priorities"],
-    "cron":    {"0 6 * * *": ["evaluation.tasks.morning_brief"]},
+	"all": ["evaluation.tasks.tick"],  # every 4 minutes (scheduler tick)
+	"hourly": ["evaluation.tasks.expire_targets"],
+	"daily": ["evaluation.tasks.recompute_priorities"],
+	"cron": {"0 6 * * *": ["evaluation.tasks.morning_brief"]},
 }
 ```
 
@@ -465,7 +464,7 @@ enqueue only after commit when they read data written in the same request.
 frappe.cache.set_value("key", payload, expires_in_sec=300)
 frappe.cache.get_value("key")
 frappe.cache.hset("evaluation:scopes", site, value)
-frappe.cache.delete_keys("evaluation:scopes")     # expands to "evaluation:scopes*"
+frappe.cache.delete_keys("evaluation:scopes")  # expands to "evaluation:scopes*"
 ```
 
 Decorators (`frappe.utils.caching`):
@@ -473,11 +472,13 @@ Decorators (`frappe.utils.caching`):
 ```python
 from frappe.utils.caching import redis_cache, request_cache, site_cache
 
+
 @redis_cache(ttl=600)
 def heavy(argument): ...
 
+
 @request_cache
-def per_request(argument): ...      # free, dies with the request
+def per_request(argument): ...  # free, dies with the request
 ```
 
 Invalidate from `on_update`/`on_trash`; `frappe.clear_document_cache(doctype, name)` drops
@@ -528,12 +529,18 @@ Script reports are the workhorse:
 
 ```python
 def execute(filters=None):
-    columns = [
-        {"fieldname": "unit", "label": _("Unit"), "fieldtype": "Link", "options": "Force Arrangement", "width": 200},
-        {"fieldname": "score", "label": _("Score"), "fieldtype": "Float", "width": 100},
-    ]
-    data = frappe.get_list("Evaluation Score Card", filters=..., fields=[...])
-    return columns, data      # optional 3rd: message, 4th: chart
+	columns = [
+		{
+			"fieldname": "unit",
+			"label": _("Unit"),
+			"fieldtype": "Link",
+			"options": "Force Arrangement",
+			"width": 200,
+		},
+		{"fieldname": "score", "label": _("Score"), "fieldtype": "Float", "width": 100},
+	]
+	data = frappe.get_list("Evaluation Score Card", filters=..., fields=[...])
+	return columns, data  # optional 3rd: message, 4th: chart
 ```
 
 A report's `filters` fixture field is a **child table** (`Report Filter`) — a list of rows,
@@ -621,8 +628,7 @@ evaluation/patches.txt          ← inside the package, one dotted module per li
 
 ```python
 # evaluation/patches/v0_2/promote_army_chief.py
-def execute():
-    ...
+def execute(): ...
 ```
 
 Rules: idempotent (may run twice after a failed migrate), defensive about missing

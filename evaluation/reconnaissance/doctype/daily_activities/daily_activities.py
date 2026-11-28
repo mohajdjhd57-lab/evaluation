@@ -25,7 +25,7 @@ from frappe.utils import cint, flt, getdate, now_datetime, nowdate
 
 
 from evaluation.activity_processing_engine import (
-    process_activity,
+	process_activity,
 )
 
 
@@ -116,9 +116,7 @@ def validate_activity(doc, method=None):
 	if doc.readiness_changes:
 		total_adjustment = sum(flt(r.adjustment) for r in doc.readiness_changes)
 		if total_adjustment:
-			doc.augmentation_and_reduction_div = (
-				"Enhanced" if total_adjustment > 0 else "Reduced"
-			)
+			doc.augmentation_and_reduction_div = "Enhanced" if total_adjustment > 0 else "Reduced"
 
 
 # ---------------------------------------------------------------------------
@@ -141,8 +139,9 @@ def after_submit_activity(doc, method=None):
 		report = doc.auto_intel_report
 		if not report or not frappe.db.exists("Intel Report", report):
 			report = _make_intel_report(doc)
-			frappe.db.set_value("Daily Activities", doc.name, "auto_intel_report", report,
-								update_modified=False)
+			frappe.db.set_value(
+				"Daily Activities", doc.name, "auto_intel_report", report, update_modified=False
+			)
 
 	if cint(doc.generates_target):
 		_make_target(doc, silent=True)
@@ -158,28 +157,22 @@ def update_observed_unit(doc):
 
 	change = doc.augmentation_and_reduction_div
 	if change in ("Enhanced", "Reduced"):
-		current = flt(
-			frappe.db.get_value("Force Arrangement", doc.military_division, "strength_pct") or 100
-		)
-		delta = flt(
-			sum(flt(r.adjustment) for r in doc.readiness_changes)
-		) if doc.readiness_changes else 5.0
+		current = flt(frappe.db.get_value("Force Arrangement", doc.military_division, "strength_pct") or 100)
+		delta = flt(sum(flt(r.adjustment) for r in doc.readiness_changes)) if doc.readiness_changes else 5.0
 		new_strength = max(0.0, min(100.0, current + (delta if change == "Enhanced" else -abs(delta))))
 		values["strength_pct"] = round(new_strength, 2)
 
-	frappe.db.set_value("Force Arrangement", doc.military_division, values,
-						update_modified=False)
+	frappe.db.set_value("Force Arrangement", doc.military_division, values, update_modified=False)
 
 
 def on_cancel_activity(doc, method=None):
 	"""Reverse the link on the observed unit so no stale pointers remain."""
 	if doc.military_division:
-		unit = frappe.db.get_value(
-			"Force Arrangement", doc.military_division, "last_daily_activity"
-		)
+		unit = frappe.db.get_value("Force Arrangement", doc.military_division, "last_daily_activity")
 		if unit == doc.name:
 			frappe.db.set_value(
-				"Force Arrangement", doc.military_division,
+				"Force Arrangement",
+				doc.military_division,
 				{"last_daily_activity": None},
 				update_modified=False,
 			)
@@ -204,9 +197,7 @@ def _coordinates(spread_map) -> tuple[float | None, float | None]:
 			return None, None
 		return flt(payload.get("latitude")) or None, flt(payload.get("longitude")) or None
 
-	row = frappe.db.get_value(
-		"Geolocation", spread_map, ["latitude", "longitude"], as_dict=True
-	)
+	row = frappe.db.get_value("Geolocation", spread_map, ["latitude", "longitude"], as_dict=True)
 	if row:
 		return row.latitude, row.longitude
 	return None, None
@@ -258,13 +249,10 @@ def _make_target(doc, silent: bool = False) -> str:
 	)
 	target.flags.ignore_permissions = True
 	target.insert()
-	frappe.db.set_value("Daily Activities", doc.name, "linked_target", target.name,
-						update_modified=False)
+	frappe.db.set_value("Daily Activities", doc.name, "linked_target", target.name, update_modified=False)
 	if not silent:
 		frappe.msgprint(
-			_("Draft target {0} created").format(
-				f'<a href="/app/target/{target.name}">{target.name}</a>'
-			),
+			_("Draft target {0} created").format(f'<a href="/app/target/{target.name}">{target.name}</a>'),
 			alert=True,
 		)
 	return target.name

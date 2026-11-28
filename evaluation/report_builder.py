@@ -45,8 +45,12 @@ REPORT_SPECS = [
 			ORDER BY `Average Score` DESC
 		""",
 		"filters": [
-			{"fieldname": "evaluation_unit", "label": "Evaluation Unit",
-			 "fieldtype": "Link", "options": "Evaluation Unit"},
+			{
+				"fieldname": "evaluation_unit",
+				"label": "Evaluation Unit",
+				"fieldtype": "Link",
+				"options": "Evaluation Unit",
+			},
 			{"fieldname": "from_date", "label": "From Date", "fieldtype": "Date"},
 			{"fieldname": "to_date", "label": "To Date", "fieldtype": "Date"},
 		],
@@ -79,8 +83,12 @@ REPORT_SPECS = [
 			ORDER BY `Strength Pct` DESC
 		""",
 		"filters": [
-			{"fieldname": "evaluation_unit", "label": "Evaluation Unit",
-			 "fieldtype": "Link", "options": "Evaluation Unit"},
+			{
+				"fieldname": "evaluation_unit",
+				"label": "Evaluation Unit",
+				"fieldtype": "Link",
+				"options": "Evaluation Unit",
+			},
 		],
 		"columns": [],
 	},
@@ -133,8 +141,12 @@ REPORT_SPECS = [
 		"filters": [
 			{"fieldname": "from_date", "label": "From Date", "fieldtype": "Date"},
 			{"fieldname": "to_date", "label": "To Date", "fieldtype": "Date"},
-			{"fieldname": "evaluation_unit", "label": "Evaluation Unit",
-			 "fieldtype": "Link", "options": "Evaluation Unit"},
+			{
+				"fieldname": "evaluation_unit",
+				"label": "Evaluation Unit",
+				"fieldtype": "Link",
+				"options": "Evaluation Unit",
+			},
 		],
 		"columns": [],
 	},
@@ -186,8 +198,12 @@ REPORT_SPECS = [
 			ORDER BY fa.lft
 		""",
 		"filters": [
-			{"fieldname": "evaluation_unit", "label": "Evaluation Unit",
-			 "fieldtype": "Link", "options": "Evaluation Unit"},
+			{
+				"fieldname": "evaluation_unit",
+				"label": "Evaluation Unit",
+				"fieldtype": "Link",
+				"options": "Evaluation Unit",
+			},
 			{"fieldname": "is_group", "label": "Include Groups", "fieldtype": "Check"},
 		],
 		"columns": [],
@@ -247,8 +263,12 @@ REPORT_SPECS = [
 			ORDER BY ll.days_of_supply ASC
 		""",
 		"filters": [
-			{"fieldname": "evaluation_unit", "label": "Evaluation Unit",
-			 "fieldtype": "Link", "options": "Evaluation Unit"},
+			{
+				"fieldname": "evaluation_unit",
+				"label": "Evaluation Unit",
+				"fieldtype": "Link",
+				"options": "Evaluation Unit",
+			},
 		],
 		"columns": [],
 	},
@@ -279,8 +299,12 @@ REPORT_SPECS = [
 			ORDER BY `CARVER Total` DESC
 		""",
 		"filters": [
-			{"fieldname": "priority_range", "label": "Priority", "fieldtype": "Select",
-			 "options": "\nCritical\nHigh\nMedium\nLow"},
+			{
+				"fieldname": "priority_range",
+				"label": "Priority",
+				"fieldtype": "Select",
+				"options": "\nCritical\nHigh\nMedium\nLow",
+			},
 		],
 		"columns": [],
 	},
@@ -459,10 +483,18 @@ REPORT_SPECS = [
 			ORDER BY p.personality_name
 		""",
 		"filters": [
-			{"fieldname": "evaluation_unit", "label": "Evaluation Unit",
-			 "fieldtype": "Link", "options": "Evaluation Unit"},
-			{"fieldname": "status", "label": "Status", "fieldtype": "Select",
-			 "options": "\nActive\nInactive\nSuspended\nLeft"},
+			{
+				"fieldname": "evaluation_unit",
+				"label": "Evaluation Unit",
+				"fieldtype": "Link",
+				"options": "Evaluation Unit",
+			},
+			{
+				"fieldname": "status",
+				"label": "Status",
+				"fieldtype": "Select",
+				"options": "\nActive\nInactive\nSuspended\nLeft",
+			},
 		],
 		"columns": [],
 	},

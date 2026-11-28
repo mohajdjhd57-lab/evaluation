@@ -124,9 +124,7 @@ def _add_source_activity(geolocation: str, source_activity: str | None):
 	)
 
 
-def _make_display_name(
-	raw_text: str, lat: float | None, lon: float | None, mgrs: str | None
-) -> str:
+def _make_display_name(raw_text: str, lat: float | None, lon: float | None, mgrs: str | None) -> str:
 	"""Build a unique, human readable name for the record.
 
 	``Geolocation`` is named after ``name1``, so this value has to be unique.

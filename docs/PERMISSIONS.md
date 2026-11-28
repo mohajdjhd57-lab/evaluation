@@ -92,7 +92,7 @@ instead of deleting keys, so revocation is immediate without a Redis `KEYS` scan
 from evaluation.permissions import can_view_precise_coordinates, scrub_doc_for_user, require_role
 
 if not can_view_precise_coordinates():
-    scrub_doc_for_user(doc)        # blanks latitude / longitude / mgrs in place
+	scrub_doc_for_user(doc)  # blanks latitude / longitude / mgrs in place
 ```
 
 * `INTEL_ROLES` may read precise coordinates: `System Manager`, `Administrator`,
@@ -116,14 +116,15 @@ bench --site <site> console
 user = "officer@example.com"
 frappe.db.set_value("User", user, "evaluation_units", "Northern Corps")
 frappe.get_doc("User", user).add_roles("Evaluation Intel Officer", "Evaluation User")
-frappe.get_doc("User", user).save()          # triggers clear_scope_cache()
+frappe.get_doc("User", user).save()  # triggers clear_scope_cache()
 ```
 
 Verify:
 
 ```python
 from evaluation.permissions import get_user_units
-get_user_units(user)      # ['Northern Corps', 'Northern Corps / 12th Brigade', ...]
+
+get_user_units(user)  # ['Northern Corps', 'Northern Corps / 12th Brigade', ...]
 ```
 
 In the desk: open `Daily Activities` — only that unit's observations appear, and opening

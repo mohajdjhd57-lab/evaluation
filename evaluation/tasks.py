@@ -51,8 +51,10 @@ def refresh_observation_freshness():
 			stale += 1
 			if unit.observation_confidence != "Doubtful":
 				frappe.db.set_value(
-					"Force Arrangement", unit.name,
-					{"observation_confidence": "Doubtful"}, update_modified=False,
+					"Force Arrangement",
+					unit.name,
+					{"observation_confidence": "Doubtful"},
+					update_modified=False,
 				)
 	_log(f"refresh_observation_freshness: {stale}/{len(units)} units stale")
 	return stale
@@ -69,8 +71,7 @@ def rebuild_readiness_snapshots():
 		_log(f"rebuild_readiness_snapshots: {updated} units updated")
 		return updated
 	except Exception:
-		frappe.log_error(title=f"{LOG_TITLE}: rebuild_readiness_snapshots",
-						 message=frappe.get_traceback())
+		frappe.log_error(title=f"{LOG_TITLE}: rebuild_readiness_snapshots", message=frappe.get_traceback())
 		return 0
 
 
@@ -86,8 +87,7 @@ def recompute_priority_scores():
 		_log(f"recompute_priority_scores: {count} targets recalculated")
 		return count
 	except Exception:
-		frappe.log_error(title=f"{LOG_TITLE}: recompute_priority_scores",
-						 message=frappe.get_traceback())
+		frappe.log_error(title=f"{LOG_TITLE}: recompute_priority_scores", message=frappe.get_traceback())
 		return 0
 
 
@@ -154,9 +154,7 @@ def archive_cancelled_docs(months: int = 12):
 	cutoff = add_days(nowdate(), -30 * cint(months))
 	summary = {}
 	for doctype in ("Daily Activities", "Intel Report", "Target", "Situation Report"):
-		summary[doctype] = frappe.db.count(
-			doctype, {"docstatus": 2, "modified": ("<", cutoff)}
-		)
+		summary[doctype] = frappe.db.count(doctype, {"docstatus": 2, "modified": ("<", cutoff)})
 	if any(summary.values()):
 		frappe.log_error(
 			title="Evaluation: cancelled documents ready for archive",
@@ -180,19 +178,14 @@ def morning_intel_digest():
 		since = frappe.utils.add_to_date(now_datetime(), hours=-24)
 		stats = {
 			"observations": frappe.db.count(
-				"Daily Activities", {"evaluation_unit": unit, "docstatus": 1,
-									 "date": (">", since)}
+				"Daily Activities", {"evaluation_unit": unit, "docstatus": 1, "date": (">", since)}
 			),
 			"intel": frappe.db.count(
-				"Intel Report", {"evaluation_unit": unit, "docstatus": 0,
-								 "report_datetime": (">", since)}
+				"Intel Report", {"evaluation_unit": unit, "docstatus": 0, "report_datetime": (">", since)}
 			),
-			"targets": frappe.db.count(
-				"Target", {"evaluation_unit": unit, "status": "Active"}
-			),
+			"targets": frappe.db.count("Target", {"evaluation_unit": unit, "status": "Active"}),
 			"critical_threats": frappe.db.count(
-				"Threat Assessment", {"evaluation_unit": unit,
-									  "overall_threat_level": "Critical"}
+				"Threat Assessment", {"evaluation_unit": unit, "overall_threat_level": "Critical"}
 			),
 		}
 		if not any(stats.values()):
@@ -238,19 +231,18 @@ def _unit_recipients(unit: str) -> list[str]:
 
 def _build_digest_message(unit: str, stats: dict) -> str:
 	return f"""
-	<h3>{_('Evaluation morning digest')} - {unit}</h3>
+	<h3>{_("Evaluation morning digest")} - {unit}</h3>
 	<table class="table table-bordered" style="width:auto">
-		<tr><td>{_('Observations (24h)')}</td><td><b>{stats['observations']}</b></td></tr>
-		<tr><td>{_('New intel (24h)')}</td><td><b>{stats['intel']}</b></td></tr>
-		<tr><td>{_('Active targets')}</td><td><b>{stats['targets']}</b></td></tr>
-		<tr><td>{_('Critical threats')}</td><td><b>{stats['critical_threats']}</b></td></tr>
+		<tr><td>{_("Observations (24h)")}</td><td><b>{stats["observations"]}</b></td></tr>
+		<tr><td>{_("New intel (24h)")}</td><td><b>{stats["intel"]}</b></td></tr>
+		<tr><td>{_("Active targets")}</td><td><b>{stats["targets"]}</b></td></tr>
+		<tr><td>{_("Critical threats")}</td><td><b>{stats["critical_threats"]}</b></td></tr>
 	</table>
 	"""
 
 
 def _build_stale_intel_message(rows: list) -> str:
 	items = "".join(
-		f"<li><a href='/app/intel-report/{r.name}'>{r.name}</a> - {r.subject}</li>"
-		for r in rows[:50]
+		f"<li><a href='/app/intel-report/{r.name}'>{r.name}</a> - {r.subject}</li>" for r in rows[:50]
 	)
 	return f"<p>{_('These intel reports have not produced a target for 14 days:')}</p><ul>{items}</ul>"

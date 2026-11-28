@@ -50,10 +50,10 @@ itself only renders what `content` says.
 ```python
 # workspace.py, validate()
 try:
-    if not isinstance(loads(self.content), list):
-        raise
+	if not isinstance(loads(self.content), list):
+		raise
 except Exception:
-    frappe.throw(_("Content data shoud be a list"))
+	frappe.throw(_("Content data shoud be a list"))
 ```
 
 Each block:
@@ -99,14 +99,14 @@ rejects it.
 
 ```python
 for link in self.links:
-    if link.type == "Card Break":
-        if card_links and (not current_card.only_for or current_card.only_for == country):
-            current_card["links"] = card_links
-            cards.append(current_card)
-        current_card = link
-        card_links = []
-    elif not link.only_for or link.only_for == country:
-        card_links.append(link)
+	if link.type == "Card Break":
+		if card_links and (not current_card.only_for or current_card.only_for == country):
+			current_card["links"] = card_links
+			cards.append(current_card)
+		current_card = link
+		card_links = []
+	elif not link.only_for or link.only_for == country:
+		card_links.append(link)
 ```
 
 Consequences worth designing around:
@@ -225,28 +225,29 @@ part from the database part, which is what makes offline linting possible:
 
 ```python
 def workspace_values(spec: dict) -> dict:
-    """spec -> Workspace document, no database access."""
-    return {
-        "doctype": "Workspace",
-        "label": spec["label"],
-        "title": spec["title"],
-        "module": spec["module"],
-        "icon": spec["icon"],
-        "indicator_color": spec["indicator_color"],
-        "sequence_id": spec["sequence_id"],
-        "public": 1,
-        "content": _content(blocks),          # JSON string
-        "links": links,                       # list of rows
-        "shortcuts": shortcuts,               # list of rows
-        "charts": [{"chart_name": c["chart_name"], "label": c["chart_name"]} for c in charts],
-        "number_cards": [{"number_card_name": n["label"], "label": n["label"]} for n in cards],
-    }
+	"""spec -> Workspace document, no database access."""
+	return {
+		"doctype": "Workspace",
+		"label": spec["label"],
+		"title": spec["title"],
+		"module": spec["module"],
+		"icon": spec["icon"],
+		"indicator_color": spec["indicator_color"],
+		"sequence_id": spec["sequence_id"],
+		"public": 1,
+		"content": _content(blocks),  # JSON string
+		"links": links,  # list of rows
+		"shortcuts": shortcuts,  # list of rows
+		"charts": [{"chart_name": c["chart_name"], "label": c["chart_name"]} for c in charts],
+		"number_cards": [{"number_card_name": n["label"], "label": n["label"]} for n in cards],
+	}
+
 
 def _build_workspace(spec):
-    doc = frappe.get_doc(workspace_values(spec))
-    doc.flags.ignore_permissions = True
-    doc.flags.ignore_links = True             # charts may be created later in the same run
-    doc.insert(ignore_permissions=True, ignore_if_duplicate=True, set_name=spec["label"])
+	doc = frappe.get_doc(workspace_values(spec))
+	doc.flags.ignore_permissions = True
+	doc.flags.ignore_links = True  # charts may be created later in the same run
+	doc.insert(ignore_permissions=True, ignore_if_duplicate=True, set_name=spec["label"])
 ```
 
 Re-running is safe: the app deletes and rebuilds its own workspaces

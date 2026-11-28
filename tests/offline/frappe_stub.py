@@ -34,286 +34,288 @@ STUB_VERSION = "15.0.0-stub"
 
 
 class FrappeStubError(Exception):
-    """Stand-in for ``frappe.ValidationError``."""
+	"""Stand-in for ``frappe.ValidationError``."""
 
 
 class _DB:
-    """Just enough of ``frappe.db`` for the pure code paths."""
+	"""Just enough of ``frappe.db`` for the pure code paths."""
 
-    def __init__(self):
-        self.values = {}          # (doctype, filters/fn) -> value, set by tests
-        self.get_value_calls = []
-        self.set_value_calls = []
-        self.exists_calls = []
-        self.columns = {}         # doctype -> set of columns
-        self.commits = 0
+	def __init__(self):
+		self.values = {}  # (doctype, filters/fn) -> value, set by tests
+		self.get_value_calls = []
+		self.set_value_calls = []
+		self.exists_calls = []
+		self.columns = {}  # doctype -> set of columns
+		self.commits = 0
 
-    # ------------------------------------------------------------------ reads
-    def get_value(self, doctype, filters=None, fieldname="name", as_dict=False, **kwargs):
-        self.get_value_calls.append((doctype, filters, fieldname))
-        key = (doctype, _freeze(filters), _freeze(fieldname))
-        if key in self.values:
-            return self.values[key]
-        return None
+	# ------------------------------------------------------------------ reads
+	def get_value(self, doctype, filters=None, fieldname="name", as_dict=False, **kwargs):
+		self.get_value_calls.append((doctype, filters, fieldname))
+		key = (doctype, _freeze(filters), _freeze(fieldname))
+		if key in self.values:
+			return self.values[key]
+		return None
 
-    def has_column(self, doctype, column):
-        return column in self.columns.get(doctype, set())
+	def has_column(self, doctype, column):
+		return column in self.columns.get(doctype, set())
 
-    def exists(self, doctype, filters=None, **kwargs):
-        self.exists_calls.append((doctype, filters))
-        return None
+	def exists(self, doctype, filters=None, **kwargs):
+		self.exists_calls.append((doctype, filters))
+		return None
 
-    def count(self, doctype, filters=None, **kwargs):
-        return 0
+	def count(self, doctype, filters=None, **kwargs):
+		return 0
 
-    def get_all(self, doctype, **kwargs):
-        key = ("get_all", doctype)
-        return self.values.get(key, [])
+	def get_all(self, doctype, **kwargs):
+		key = ("get_all", doctype)
+		return self.values.get(key, [])
 
-    def sql(self, query, values=None, as_dict=False, **kwargs):
-        return []
+	def sql(self, query, values=None, as_dict=False, **kwargs):
+		return []
 
-    def get_list(self, *args, **kwargs):
-        return []
+	def get_list(self, *args, **kwargs):
+		return []
 
-    # ----------------------------------------------------------------- writes
-    def set_value(self, doctype, name, field, value=None, **kwargs):
-        payload = {field: value} if isinstance(field, str) else dict(field)
-        self.set_value_calls.append((doctype, name, payload))
+	# ----------------------------------------------------------------- writes
+	def set_value(self, doctype, name, field, value=None, **kwargs):
+		payload = {field: value} if isinstance(field, str) else dict(field)
+		self.set_value_calls.append((doctype, name, payload))
 
-    def delete(self, *args, **kwargs):
-        return 0
+	def delete(self, *args, **kwargs):
+		return 0
 
-    def commit(self):
-        self.commits += 1
+	def commit(self):
+		self.commits += 1
 
 
 def _freeze(value):
-    """Make a filters dict usable as a dict key."""
-    if isinstance(value, dict):
-        return tuple(sorted((k, str(v)) for k, v in value.items()))
-    if isinstance(value, (list, tuple)):
-        return tuple(str(v) for v in value)
-    return value
+	"""Make a filters dict usable as a dict key."""
+	if isinstance(value, dict):
+		return tuple(sorted((k, str(v)) for k, v in value.items()))
+	if isinstance(value, (list, tuple)):
+		return tuple(str(v) for v in value)
+	return value
 
 
 class _Cache:
-    def __init__(self):
-        self.store = {}
+	def __init__(self):
+		self.store = {}
 
-    def get_value(self, key):
-        return self.store.get(key)
+	def get_value(self, key):
+		return self.store.get(key)
 
-    def set_value(self, key, value, expires_in_sec=None):
-        self.store[key] = value
+	def set_value(self, key, value, expires_in_sec=None):
+		self.store[key] = value
 
-    def delete_value(self, key, **kwargs):
-        self.store.pop(key, None)
+	def delete_value(self, key, **kwargs):
+		self.store.pop(key, None)
 
-    def delete_keys(self, *keys):
-        for key in keys:
-            self.store.pop(key, None)
+	def delete_keys(self, *keys):
+		for key in keys:
+			self.store.pop(key, None)
 
 
 class _Meta:
-    def __init__(self, doctype="Stub", fields=()):
-        self.name = doctype
-        self.fields = list(fields)
+	def __init__(self, doctype="Stub", fields=()):
+		self.name = doctype
+		self.fields = list(fields)
 
-    def has_field(self, fieldname):
-        return any(getattr(f, "fieldname", f) == fieldname for f in self.fields)
+	def has_field(self, fieldname):
+		return any(getattr(f, "fieldname", f) == fieldname for f in self.fields)
 
-    def get_field(self, fieldname):
-        for field in self.fields:
-            if getattr(field, "fieldname", field) == fieldname:
-                return field
-        return None
+	def get_field(self, fieldname):
+		for field in self.fields:
+			if getattr(field, "fieldname", field) == fieldname:
+				return field
+		return None
 
 
 def _float(value, precision=None):
-    if value in (None, ""):
-        return 0.0
-    try:
-        number = float(str(value).replace(",", ""))
-    except (TypeError, ValueError):
-        return 0.0
-    return round(number, precision) if precision is not None else number
+	if value in (None, ""):
+		return 0.0
+	try:
+		number = float(str(value).replace(",", ""))
+	except (TypeError, ValueError):
+		return 0.0
+	return round(number, precision) if precision is not None else number
 
 
 def _int(value):
-    try:
-        return int(_float(value))
-    except (TypeError, ValueError):
-        return 0
+	try:
+		return int(_float(value))
+	except (TypeError, ValueError):
+		return 0
 
 
 def _str(value):
-    if value is None:
-        return ""
-    return str(value)
+	if value is None:
+		return ""
+	return str(value)
 
 
 def _getdate(value=None):
-    if value in (None, ""):
-        return date.today()
-    if isinstance(value, datetime):
-        return value.date()
-    if isinstance(value, date):
-        return value
-    text = str(value)[:10]
-    return datetime.strptime(text, "%Y-%m-%d").date()
+	if value in (None, ""):
+		return date.today()
+	if isinstance(value, datetime):
+		return value.date()
+	if isinstance(value, date):
+		return value
+	text = str(value)[:10]
+	return datetime.strptime(text, "%Y-%m-%d").date()
 
 
 def _get_datetime(value=None):
-    if value in (None, ""):
-        return datetime.now()
-    if isinstance(value, datetime):
-        return value
-    if isinstance(value, date):
-        return datetime(value.year, value.month, value.day)
-    text = str(value)
-    for fmt in ("%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
-        try:
-            return datetime.strptime(text, fmt)
-        except ValueError:
-            continue
-    raise ValueError(f"cannot parse datetime: {value!r}")
+	if value in (None, ""):
+		return datetime.now()
+	if isinstance(value, datetime):
+		return value
+	if isinstance(value, date):
+		return datetime(value.year, value.month, value.day)
+	text = str(value)
+	for fmt in ("%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+		try:
+			return datetime.strptime(text, fmt)
+		except ValueError:
+			continue
+	raise ValueError(f"cannot parse datetime: {value!r}")
 
 
 def _strip_html(text):
-    import re
+	import re
 
-    return re.sub(r"<[^>]+>", " ", _str(text)).strip()
+	return re.sub(r"<[^>]+>", " ", _str(text)).strip()
 
 
 def _time_diff_in_hours(end, start=None):
-    end = _get_datetime(end)
-    start = _get_datetime(start) if start is not None else datetime.now()
-    return (end - start).total_seconds() / 3600.0
+	end = _get_datetime(end)
+	start = _get_datetime(start) if start is not None else datetime.now()
+	return (end - start).total_seconds() / 3600.0
 
 
 def _add_days(value, days):
-    return _get_datetime(value) + timedelta(days=_int(days))
+	return _get_datetime(value) + timedelta(days=_int(days))
 
 
 def _add_to_date(value=None, **kwargs):
-    base = _get_datetime(value)
-    return base + timedelta(**{k: v for k, v in kwargs.items() if k in {"days", "hours", "minutes", "seconds"}})
+	base = _get_datetime(value)
+	return base + timedelta(
+		**{k: v for k, v in kwargs.items() if k in {"days", "hours", "minutes", "seconds"}}
+	)
 
 
 class _Document:
-    """Base class stand-in; controllers only need it to exist as a base type."""
+	"""Base class stand-in; controllers only need it to exist as a base type."""
 
-    def __init__(self, *args, **kwargs):
-        self.flags = types.SimpleNamespace()
-        self._fields = dict(kwargs)
-        self.meta = _Meta()
+	def __init__(self, *args, **kwargs):
+		self.flags = types.SimpleNamespace()
+		self._fields = dict(kwargs)
+		self.meta = _Meta()
 
-    def get(self, key, default=None):
-        return self._fields.get(key, default)
+	def get(self, key, default=None):
+		return self._fields.get(key, default)
 
-    def set(self, key, value):
-        self._fields[key] = value
+	def set(self, key, value):
+		self._fields[key] = value
 
-    def db_set(self, key, value, **kwargs):
-        self._fields[key] = value
+	def db_set(self, key, value, **kwargs):
+		self._fields[key] = value
 
-    def append(self, key, value):
-        self._fields.setdefault(key, []).append(value)
+	def append(self, key, value):
+		self._fields.setdefault(key, []).append(value)
 
 
 def install() -> types.ModuleType:
-    """Register the stub package in ``sys.modules`` and return it."""
-    if getattr(sys.modules.get("frappe"), "STUBBED", False):
-        return sys.modules["frappe"]
+	"""Register the stub package in ``sys.modules`` and return it."""
+	if getattr(sys.modules.get("frappe"), "STUBBED", False):
+		return sys.modules["frappe"]
 
-    frappe = types.ModuleType("frappe")
-    frappe.STUBBED = True
-    frappe.__version__ = STUB_VERSION
-    frappe.STUB_VERSION = STUB_VERSION
-    frappe._ = lambda message, *args, **kwargs: message
-    frappe.__dict__["_"] = frappe._
-    frappe._dict = dict
-    frappe.ValidationError = FrappeStubError
-    frappe.DuplicateEntryError = type("DuplicateEntryError", (FrappeStubError,), {})
-    frappe.PermissionError = PermissionError
+	frappe = types.ModuleType("frappe")
+	frappe.STUBBED = True
+	frappe.__version__ = STUB_VERSION
+	frappe.STUB_VERSION = STUB_VERSION
+	frappe._ = lambda message, *args, **kwargs: message
+	frappe.__dict__["_"] = frappe._
+	frappe._dict = dict
+	frappe.ValidationError = FrappeStubError
+	frappe.DuplicateEntryError = type("DuplicateEntryError", (FrappeStubError,), {})
+	frappe.PermissionError = PermissionError
 
-    def _throw(message, exc=FrappeStubError, **kwargs):
-        raise (exc or FrappeStubError)(message)
+	def _throw(message, exc=FrappeStubError, **kwargs):
+		raise (exc or FrappeStubError)(message)
 
-    frappe.throw = _throw
+	frappe.throw = _throw
 
-    class _DoesNotExistError(FrappeStubError):
-        pass
+	class _DoesNotExistError(FrappeStubError):
+		pass
 
-    frappe.DoesNotExistError = _DoesNotExistError
-    frappe.db = _DB()
-    frappe.cache = _Cache()
-    frappe.session = types.SimpleNamespace(user="Administrator")
-    frappe.local = types.SimpleNamespace()
-    frappe.logger = lambda name="evaluation": logging.getLogger(f"stub.{name}")
-    frappe.log_error = lambda *args, **kwargs: None
-    frappe.get_traceback = lambda: ""
-    frappe.clear_cache = lambda: None
-    frappe.get_roles = lambda user=None: ["System Manager"]
-    frappe.only_for = lambda roles, *a, **k: None
-    frappe.has_permission = lambda *a, **k: True
-    frappe.get_meta = lambda doctype: _Meta(doctype)
-    frappe.get_doc = lambda *a, **k: (_ for _ in ()).throw(
-        FrappeStubError("frappe.get_doc is not available in offline tests")
-    )
-    frappe.new_doc = frappe.get_doc
-    frappe.get_all = lambda doctype, **kwargs: frappe.db.get_all(doctype, **kwargs)
-    frappe.get_list = lambda doctype, **kwargs: frappe.db.get_all(doctype, **kwargs)
-    frappe.get_value = frappe.db.get_value
-    frappe.get_attr = lambda path: None
-    frappe.whitelist = lambda *a, **k: (lambda fn: fn)
+	frappe.DoesNotExistError = _DoesNotExistError
+	frappe.db = _DB()
+	frappe.cache = _Cache()
+	frappe.session = types.SimpleNamespace(user="Administrator")
+	frappe.local = types.SimpleNamespace()
+	frappe.logger = lambda name="evaluation": logging.getLogger(f"stub.{name}")
+	frappe.log_error = lambda *args, **kwargs: None
+	frappe.get_traceback = lambda: ""
+	frappe.clear_cache = lambda: None
+	frappe.get_roles = lambda user=None: ["System Manager"]
+	frappe.only_for = lambda roles, *a, **k: None
+	frappe.has_permission = lambda *a, **k: True
+	frappe.get_meta = lambda doctype: _Meta(doctype)
+	frappe.get_doc = lambda *a, **k: (_ for _ in ()).throw(
+		FrappeStubError("frappe.get_doc is not available in offline tests")
+	)
+	frappe.new_doc = frappe.get_doc
+	frappe.get_all = lambda doctype, **kwargs: frappe.db.get_all(doctype, **kwargs)
+	frappe.get_list = lambda doctype, **kwargs: frappe.db.get_all(doctype, **kwargs)
+	frappe.get_value = frappe.db.get_value
+	frappe.get_attr = lambda path: None
+	frappe.whitelist = lambda *a, **k: lambda fn: fn
 
-    import hashlib
+	import hashlib
 
-    def _generate_hash(txt=None, length=10):
-        seed = txt if txt is not None else str(datetime.now().timestamp())
-        return hashlib.sha1(str(seed).encode()).hexdigest()[:length]
+	def _generate_hash(txt=None, length=10):
+		seed = txt if txt is not None else str(datetime.now().timestamp())
+		return hashlib.sha1(str(seed).encode()).hexdigest()[:length]
 
-    frappe.generate_hash = _generate_hash
+	frappe.generate_hash = _generate_hash
 
-    utils = types.ModuleType("frappe.utils")
-    utils.flt = _float
-    utils.cint = _int
-    utils.cstr = _str
-    utils.sbool = lambda v: _int(v) == 1
-    utils.strip_html = _strip_html
-    utils.getdate = _getdate
-    utils.nowdate = lambda: date.today().isoformat()
-    utils.now_datetime = lambda: datetime.now()
-    utils.now = lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")
-    utils.get_datetime = _get_datetime
-    utils.time_diff_in_hours = _time_diff_in_hours
-    utils.add_days = _add_days
-    utils.add_to_date = _add_to_date
-    utils.add_months = lambda value, months: _get_datetime(value)
-    utils.date_diff = lambda a, b: (_getdate(a) - _getdate(b)).days
-    utils.comma_or = lambda values: ", ".join(values)
-    utils.fmt_money = lambda value, **kwargs: str(value)
-    utils.validate_email_address = lambda value, **kwargs: value
-    utils.escape_html = _str
-    utils.random_string = lambda length=10: "x" * length
-    utils.get_url = lambda path=None, *a, **k: path or ""
-    frappe.utils = utils
+	utils = types.ModuleType("frappe.utils")
+	utils.flt = _float
+	utils.cint = _int
+	utils.cstr = _str
+	utils.sbool = lambda v: _int(v) == 1
+	utils.strip_html = _strip_html
+	utils.getdate = _getdate
+	utils.nowdate = lambda: date.today().isoformat()
+	utils.now_datetime = lambda: datetime.now()
+	utils.now = lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")
+	utils.get_datetime = _get_datetime
+	utils.time_diff_in_hours = _time_diff_in_hours
+	utils.add_days = _add_days
+	utils.add_to_date = _add_to_date
+	utils.add_months = lambda value, months: _get_datetime(value)
+	utils.date_diff = lambda a, b: (_getdate(a) - _getdate(b)).days
+	utils.comma_or = lambda values: ", ".join(values)
+	utils.fmt_money = lambda value, **kwargs: str(value)
+	utils.validate_email_address = lambda value, **kwargs: value
+	utils.escape_html = _str
+	utils.random_string = lambda length=10: "x" * length
+	utils.get_url = lambda path=None, *a, **k: path or ""
+	frappe.utils = utils
 
-    model = types.ModuleType("frappe.model")
-    model.__path__ = []  # mark as a package
-    document = types.ModuleType("frappe.model.document")
-    document.Document = _Document
-    model.document = document
-    frappe.model = model
+	model = types.ModuleType("frappe.model")
+	model.__path__ = []  # mark as a package
+	document = types.ModuleType("frappe.model.document")
+	document.Document = _Document
+	model.document = document
+	frappe.model = model
 
-    for name, module in (
-        ("frappe", frappe),
-        ("frappe.utils", utils),
-        ("frappe.model", model),
-        ("frappe.model.document", document),
-    ):
-        sys.modules[name] = module
+	for name, module in (
+		("frappe", frappe),
+		("frappe.utils", utils),
+		("frappe.model", model),
+		("frappe.model.document", document),
+	):
+		sys.modules[name] = module
 
-    return frappe
+	return frappe

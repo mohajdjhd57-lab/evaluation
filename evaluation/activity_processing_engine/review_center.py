@@ -64,11 +64,7 @@ def decide_review(
 	``decision`` is one of :data:`DECISIONS`.
 	"""
 	if decision not in DECISIONS:
-		frappe.throw(
-			_("Unknown decision {0}; expected one of {1}").format(
-				decision, ", ".join(DECISIONS)
-			)
-		)
+		frappe.throw(_("Unknown decision {0}; expected one of {1}").format(decision, ", ".join(DECISIONS)))
 
 	queue = frappe.get_doc("Data Review Queue", review_queue_name)
 	queue.check_permission("write")

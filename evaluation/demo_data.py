@@ -33,29 +33,59 @@ UNITS = [
 
 FORCES = [
 	{
-		"name_div": "3rd Armoured Brigade", "size_div": "Brigade", "type": "Armoured",
-		"parent": None, "posture": "Defend", "strength": 86,
-		"readiness": 78, "logistics": 72, "ammo_days": 9,
+		"name_div": "3rd Armoured Brigade",
+		"size_div": "Brigade",
+		"type": "Armoured",
+		"parent": None,
+		"posture": "Defend",
+		"strength": 86,
+		"readiness": 78,
+		"logistics": 72,
+		"ammo_days": 9,
 	},
 	{
-		"name_div": "12th Mechanized Battalion", "size_div": "Battalion", "type": "Mechanized Infantry",
-		"parent": "3rd Armoured Brigade", "posture": "Defend", "strength": 81,
-		"readiness": 74, "logistics": 66, "ammo_days": 7,
+		"name_div": "12th Mechanized Battalion",
+		"size_div": "Battalion",
+		"type": "Mechanized Infantry",
+		"parent": "3rd Armoured Brigade",
+		"posture": "Defend",
+		"strength": 81,
+		"readiness": 74,
+		"logistics": 66,
+		"ammo_days": 7,
 	},
 	{
-		"name_div": "5th Artillery Regiment", "size_div": "Regiment", "type": "Artillery",
-		"parent": "3rd Armoured Brigade", "posture": "Reserve", "strength": 92,
-		"readiness": 88, "logistics": 80, "ammo_days": 14,
+		"name_div": "5th Artillery Regiment",
+		"size_div": "Regiment",
+		"type": "Artillery",
+		"parent": "3rd Armoured Brigade",
+		"posture": "Reserve",
+		"strength": 92,
+		"readiness": 88,
+		"logistics": 80,
+		"ammo_days": 14,
 	},
 	{
-		"name_div": "9th Infantry Battalion", "size_div": "Battalion", "type": "Infantry",
-		"parent": None, "posture": "Ambush", "strength": 68,
-		"readiness": 61, "logistics": 55, "ammo_days": 4,
+		"name_div": "9th Infantry Battalion",
+		"size_div": "Battalion",
+		"type": "Infantry",
+		"parent": None,
+		"posture": "Ambush",
+		"strength": 68,
+		"readiness": 61,
+		"logistics": 55,
+		"ammo_days": 4,
 	},
 	{
-		"name_div": "2nd Recon Company", "size_div": "Company", "type": "Reconnaissance",
-		"parent": None, "posture": "Screen", "strength": 95,
-		"readiness": 91, "logistics": 88, "ammo_days": 12,
+		"name_div": "2nd Recon Company",
+		"size_div": "Company",
+		"type": "Reconnaissance",
+		"parent": None,
+		"posture": "Screen",
+		"strength": 95,
+		"readiness": 91,
+		"logistics": 88,
+		"ammo_days": 12,
 	},
 ]
 
@@ -126,8 +156,7 @@ def _create_forces():
 				"on_hand": spec["logistics"] * 4,
 				"critical_level": 150,
 				"days_of_supply": spec["ammo_days"],
-				"status": "Green" if spec["ammo_days"] > 8 else
-						  "Yellow" if spec["ammo_days"] > 4 else "Red",
+				"status": "Green" if spec["ammo_days"] > 8 else "Yellow" if spec["ammo_days"] > 4 else "Red",
 			},
 		)
 		doc.append(
@@ -224,9 +253,7 @@ def _create_observations():
 		("Fuel bowsers resupplying forward elements", "12th Mechanized Battalion", 1),
 	]
 	for offset, (topic, unit, gen_target) in enumerate(topics):
-		existing = frappe.db.exists(
-			"Daily Activities", {"the_topic": topic, "docstatus": ("<", 2)}
-		)
+		existing = frappe.db.exists("Daily Activities", {"the_topic": topic, "docstatus": ("<", 2)})
 		if existing:
 			continue
 		doc = frappe.get_doc(
@@ -276,8 +303,14 @@ def _create_targets():
 			"carver": [3, 5, 2, 3, 4, 5],
 		},
 	]
-	criteria = ["Criticality", "Accessibility", "Recuperability",
-				"Vulnerability", "Effect", "Recognizability"]
+	criteria = [
+		"Criticality",
+		"Accessibility",
+		"Recuperability",
+		"Vulnerability",
+		"Effect",
+		"Recognizability",
+	]
 	for spec in targets:
 		if frappe.db.exists("Target", {"target_name": spec["target_name"], "docstatus": ("<", 2)}):
 			continue
@@ -381,13 +414,23 @@ def _create_operations():
 		)
 		doc.append(
 			"threat_lines",
-			{"threat_factor": "Armoured counterattack", "capability": 4, "intent": 5,
-			 "opportunity": 3, "affected_unit": "3rd Armoured Brigade"},
+			{
+				"threat_factor": "Armoured counterattack",
+				"capability": 4,
+				"intent": 5,
+				"opportunity": 3,
+				"affected_unit": "3rd Armoured Brigade",
+			},
 		)
 		doc.append(
 			"threat_lines",
-			{"threat_factor": "Artillery suppression", "capability": 5, "intent": 3,
-			 "opportunity": 4, "affected_unit": "9th Infantry Battalion"},
+			{
+				"threat_factor": "Artillery suppression",
+				"capability": 5,
+				"intent": 3,
+				"opportunity": 4,
+				"affected_unit": "9th Infantry Battalion",
+			},
 		)
 		doc.flags.ignore_permissions = True
 		doc.insert()
@@ -408,8 +451,7 @@ def _create_operations():
 		doc.append("personnel_lines", {"casualty_type": "WIA", "count": 19})
 		doc.append(
 			"equipment_lines",
-			{"readiness_metric": "Equipment Serviceability", "item_name": "BMP-2",
-			 "quantity_lost": 3},
+			{"readiness_metric": "Equipment Serviceability", "item_name": "BMP-2", "quantity_lost": 3},
 		)
 		doc.flags.ignore_permissions = True
 		doc.insert()

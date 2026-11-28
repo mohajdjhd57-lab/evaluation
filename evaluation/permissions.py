@@ -123,9 +123,7 @@ def clear_scope_cache(doc=None, method=None):
 	try:
 		frappe.cache.set_value(_SCOPE_EPOCH_KEY, _scope_epoch() + 1, expires_in_sec=60 * 60 * 24 * 30)
 	except Exception:
-		frappe.logger("evaluation").warning(
-			"could not invalidate the unit scope cache", exc_info=True
-		)
+		frappe.logger("evaluation").warning("could not invalidate the unit scope cache", exc_info=True)
 		frappe.clear_cache()
 
 

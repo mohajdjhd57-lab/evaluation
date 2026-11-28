@@ -152,8 +152,7 @@ permission_query_conditions = {
 }
 
 has_permission = {
-	doctype: f"evaluation.permissions.has_{slug}_permission"
-	for doctype, slug in _UNIT_SCOPED.items()
+	doctype: f"evaluation.permissions.has_{slug}_permission" for doctype, slug in _UNIT_SCOPED.items()
 }
 
 # ---------------------------------------------------------------------------
@@ -179,23 +178,82 @@ global_search_doctypes = {
 # ---------------------------------------------------------------------------
 fixtures = [
 	{"dt": "Role", "filters": [["name", "like", "Evaluation%"]]},
-	{"dt": "Workflow", "filters": [["document_type", "in", [
-		"Daily Activities", "Intel Report", "Target", "Operation Order",
-		"Situation Report", "Casualty Report", "Threat Assessment"]]]},
+	{
+		"dt": "Workflow",
+		"filters": [
+			[
+				"document_type",
+				"in",
+				[
+					"Daily Activities",
+					"Intel Report",
+					"Target",
+					"Operation Order",
+					"Situation Report",
+					"Casualty Report",
+					"Threat Assessment",
+				],
+			]
+		],
+	},
 	# only this app's states/actions - an unfiltered fixture would export every
 	# workflow state of every installed app
-	{"dt": "Workflow State", "filters": [["name", "in", [
-		"Draft", "Pending Review", "Validated", "Approved", "Active",
-		"Rejected", "Closed", "Cancelled"]]]},
-	{"dt": "Workflow Action Master", "filters": [["name", "in", [
-		"Submit for Review", "Validate", "Approve", "Reject",
-		"Reopen", "Close", "Activate"]]]},
-	{"dt": "Notification", "filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]]},
-	{"dt": "Dashboard", "filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]]},
-	{"dt": "Dashboard Chart", "filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]]},
-	{"dt": "Number Card", "filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]]},
-	{"dt": "Report", "filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]], ["is_standard", "=", "Yes"]]},
-	{"dt": "Print Format", "filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]]},
+	{
+		"dt": "Workflow State",
+		"filters": [
+			[
+				"name",
+				"in",
+				[
+					"Draft",
+					"Pending Review",
+					"Validated",
+					"Approved",
+					"Active",
+					"Rejected",
+					"Closed",
+					"Cancelled",
+				],
+			]
+		],
+	},
+	{
+		"dt": "Workflow Action Master",
+		"filters": [
+			[
+				"name",
+				"in",
+				["Submit for Review", "Validate", "Approve", "Reject", "Reopen", "Close", "Activate"],
+			]
+		],
+	},
+	{
+		"dt": "Notification",
+		"filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]],
+	},
+	{
+		"dt": "Dashboard",
+		"filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]],
+	},
+	{
+		"dt": "Dashboard Chart",
+		"filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]],
+	},
+	{
+		"dt": "Number Card",
+		"filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]],
+	},
+	{
+		"dt": "Report",
+		"filters": [
+			["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]],
+			["is_standard", "=", "Yes"],
+		],
+	},
+	{
+		"dt": "Print Format",
+		"filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]],
+	},
 ]
 
 # ---------------------------------------------------------------------------

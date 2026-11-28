@@ -36,12 +36,11 @@ def compute_threat(doc, method=None):
 			value = cint(row.get(field))
 			if value < 1 or value > SCALE_MAX:
 				frappe.throw(
-					_("Row {0}: {1} must be between 1 and {2}").format(
-						row.idx, _(field.title()), SCALE_MAX
-					)
+					_("Row {0}: {1} must be between 1 and {2}").format(row.idx, _(field.title()), SCALE_MAX)
 				)
-		row.threat_score = cint(round((row.capability * 0.5 + row.intent * 0.3
-									   + row.opportunity * 0.2) / SCALE_MAX * 100))
+		row.threat_score = cint(
+			round((row.capability * 0.5 + row.intent * 0.3 + row.opportunity * 0.2) / SCALE_MAX * 100)
+		)
 
 	if not doc.threat_lines:
 		doc.overall_threat_level = "Low"

@@ -38,9 +38,7 @@ def create_or_link_personality(
 	"""
 	from evaluation.activity_processing_engine.entity_matcher import match_person
 
-	candidates = match_person(
-		normalized_name or raw_name, limit=5, threshold=0.50
-	)
+	candidates = match_person(normalized_name or raw_name, limit=5, threshold=0.50)
 
 	if candidates and candidates[0]["score"] >= EXACT_MATCH_THRESHOLD:
 		personality = candidates[0]["name"]
@@ -115,9 +113,7 @@ def _create_unverified_personality(
 	return doc.name
 
 
-def _link_activity_to_personality(
-	personality: str, source_activity: str, context: str, confidence: float
-):
+def _link_activity_to_personality(personality: str, source_activity: str, context: str, confidence: float):
 	"""Record the activity/person link.
 
 	Uses the ``person_links`` child table when the DocType ships one, and falls
@@ -125,9 +121,7 @@ def _link_activity_to_personality(
 	"""
 	if frappe.get_meta("Daily Activities").has_field("person_links"):
 		activity = frappe.get_doc("Daily Activities", source_activity)
-		already_linked = any(
-			row.personality == personality for row in (activity.person_links or [])
-		)
+		already_linked = any(row.personality == personality for row in (activity.person_links or []))
 		if not already_linked:
 			activity.append(
 				"person_links",
@@ -156,9 +150,7 @@ def add_activity_link_on_personality(
 	person = frappe.get_doc("Personality", personality)
 
 	if frappe.get_meta("Personality").has_field("activity_links"):
-		already_linked = any(
-			row.activity == activity_name for row in (person.activity_links or [])
-		)
+		already_linked = any(row.activity == activity_name for row in (person.activity_links or []))
 		if not already_linked:
 			person.append(
 				"activity_links",
@@ -175,6 +167,5 @@ def add_activity_link_on_personality(
 
 	person.add_comment(
 		"Info",
-		text=_("Observed in activity {0}").format(activity_name)
-		+ (f" ({context})" if context else ""),
+		text=_("Observed in activity {0}").format(activity_name) + (f" ({context})" if context else ""),
 	)

@@ -51,9 +51,7 @@ def _link_rows_to_units():
 	for row in rows:
 		if frappe.db.get_value("Army Chief", row.name, "army_commander"):
 			continue
-		frappe.db.set_value(
-			"Army Chief", row.name, "army_commander", row.parent, update_modified=False
-		)
+		frappe.db.set_value("Army Chief", row.name, "army_commander", row.parent, update_modified=False)
 		updated += 1
 	print(f"  Army Chief: {updated} records linked to their unit")
 
@@ -78,9 +76,7 @@ def _link_units_to_commander():
 		first_per_unit.setdefault(row.parent, row.name)
 
 	for unit, commander in first_per_unit.items():
-		frappe.db.set_value(
-			"Force Arrangement", unit, "army_chief", commander, update_modified=False
-		)
+		frappe.db.set_value("Force Arrangement", unit, "army_chief", commander, update_modified=False)
 	print(f"  Force Arrangement: {len(first_per_unit)} units linked to their commander")
 
 
@@ -89,9 +85,7 @@ def _drop_empty_tree_columns():
 	for column in ("lft", "rgt", "old_parent"):
 		if not frappe.db.has_column("Army Chief", column):
 			continue
-		populated = frappe.db.sql(
-			f"SELECT COUNT(*) FROM `tabArmy Chief` WHERE IFNULL(`{column}`, 0) <> 0"
-		)
+		populated = frappe.db.sql(f"SELECT COUNT(*) FROM `tabArmy Chief` WHERE IFNULL(`{column}`, 0) <> 0")
 		count = int(populated[0][0]) if populated else 0
 		if count:
 			print(f"  Army Chief.{column}: kept, {count} rows carry data")

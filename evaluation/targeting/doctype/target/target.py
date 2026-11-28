@@ -229,9 +229,7 @@ def expire_targets() -> int:
 def recompute_priorities(limit: int | None = None) -> int:
 	"""Refresh ``priority_score`` / ``priority_range`` on every open target."""
 	filters = {"workflow_state": ("not in", ("Closed", "Rejected"))}
-	names = frappe.get_all(
-		"Target", filters=filters, pluck="name", limit_page_length=limit or 0
-	)
+	names = frappe.get_all("Target", filters=filters, pluck="name", limit_page_length=limit or 0)
 	changed = 0
 	for name in names:
 		doc = frappe.get_doc("Target", name)
@@ -259,9 +257,7 @@ def refresh_priority(target: str) -> dict:
 	doc.check_permission("write")
 	score = compute_priority_score(doc)
 	priority_range = priority_range_for(score)
-	doc.db_set(
-		{"priority_score": score, "priority_range": priority_range}, update_modified=False
-	)
+	doc.db_set({"priority_score": score, "priority_range": priority_range}, update_modified=False)
 	return {"priority_score": score, "priority_range": priority_range}
 
 

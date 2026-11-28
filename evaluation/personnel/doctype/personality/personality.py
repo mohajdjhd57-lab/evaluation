@@ -43,10 +43,13 @@ class Personality(CodeMixin, NestedSet):
 
 def set_full_name(doc, method=None):
 	"""Compose the display name from salutation + name parts."""
-	doc.personality_name = doc.get_full_name() if hasattr(doc, "get_full_name") else " ".join(
-		cstr(part) for part in (doc.salutation, doc.first_name, doc.middle_name, doc.last_name)
-		if part
-	).strip()
+	doc.personality_name = (
+		doc.get_full_name()
+		if hasattr(doc, "get_full_name")
+		else " ".join(
+			cstr(part) for part in (doc.salutation, doc.first_name, doc.middle_name, doc.last_name) if part
+		).strip()
+	)
 
 
 def set_personnel_code(doc, method=None):
@@ -87,7 +90,8 @@ def get_org_chart(personality: str, depth: int = 3):
 		if level > depth or not frappe.db.exists("Personality", name):
 			return None
 		row = frappe.db.get_value(
-			"Personality", name,
+			"Personality",
+			name,
 			["name", "personality_name", "rank_name", "image", "evaluation_unit"],
 			as_dict=True,
 		)

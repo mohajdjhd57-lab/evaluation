@@ -62,16 +62,12 @@ def validate_sitrep(doc, method=None):
 	for row in doc.snapshot_lines:
 		if row.force_arrangement in seen:
 			frappe.throw(
-				_("Row {0}: unit {1} appears twice in the snapshot").format(
-					row.idx, row.force_arrangement
-				)
+				_("Row {0}: unit {1} appears twice in the snapshot").format(row.idx, row.force_arrangement)
 			)
 		seen.add(row.force_arrangement)
 
 	if not doc.evaluation_unit and doc.sector:
-		doc.evaluation_unit = frappe.db.get_value(
-			"Force Arrangement", doc.sector, "evaluation_unit"
-		)
+		doc.evaluation_unit = frappe.db.get_value("Force Arrangement", doc.sector, "evaluation_unit")
 
 
 def update_force_state(doc, method=None):
@@ -84,12 +80,10 @@ def update_force_state(doc, method=None):
 			values["strength_pct"] = flt(row.strength_pct)
 		values["last_sitrep"] = doc.name
 		if values:
-			frappe.db.set_value("Force Arrangement", row.force_arrangement, values,
-								update_modified=False)
+			frappe.db.set_value("Force Arrangement", row.force_arrangement, values, update_modified=False)
 
 	if doc.sector:
-		frappe.db.set_value("Force Arrangement", doc.sector, "last_sitrep", doc.name,
-							update_modified=False)
+		frappe.db.set_value("Force Arrangement", doc.sector, "last_sitrep", doc.name, update_modified=False)
 
 
 @frappe.whitelist()

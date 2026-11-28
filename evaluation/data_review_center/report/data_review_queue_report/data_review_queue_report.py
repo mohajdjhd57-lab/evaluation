@@ -9,18 +9,27 @@ import frappe
 from evaluation.permissions import get_user_units
 
 COLUMNS = [
-	{"label": "Review Item", "fieldname": "review_id", "fieldtype": "Link",
-	 "options": "Data Review Queue", "width": 160},
+	{
+		"label": "Review Item",
+		"fieldname": "review_id",
+		"fieldtype": "Link",
+		"options": "Data Review Queue",
+		"width": 160,
+	},
 	{"label": "Type", "fieldname": "type", "fieldtype": "Data", "width": 100},
 	{"label": "Entity", "fieldname": "entity", "fieldtype": "Data", "width": 150},
-	{"label": "Source Activity", "fieldname": "activity", "fieldtype": "Link",
-	 "options": "Daily Activities", "width": 150},
+	{
+		"label": "Source Activity",
+		"fieldname": "activity",
+		"fieldtype": "Link",
+		"options": "Daily Activities",
+		"width": 150,
+	},
 	{"label": "Proposed Value", "fieldname": "proposed", "fieldtype": "Small Text", "width": 200},
 	{"label": "Confidence (%)", "fieldname": "confidence", "fieldtype": "Percent", "width": 80},
 	{"label": "Status", "fieldname": "status", "fieldtype": "Data", "width": 100},
 	{"label": "Created On", "fieldname": "created", "fieldtype": "Datetime", "width": 150},
-	{"label": "Decided By", "fieldname": "decided_by", "fieldtype": "Link",
-	 "options": "User", "width": 150},
+	{"label": "Decided By", "fieldname": "decided_by", "fieldtype": "Link", "options": "User", "width": 150},
 	{"label": "Decided On", "fieldname": "decided_on", "fieldtype": "Datetime", "width": 150},
 	{"label": "Notes", "fieldname": "notes", "fieldtype": "Small Text", "width": 200},
 ]

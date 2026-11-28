@@ -27,8 +27,8 @@ AFTER_INSTALL_STEPS = (
 	"create_workflows",
 	"seed_reference_data",
 	"create_reports",
-	"create_dashboards",   # builds the Dashboard Charts and Number Cards as well
-	"create_workspaces",   # references both of the above
+	"create_dashboards",  # builds the Dashboard Charts and Number Cards as well
+	"create_workspaces",  # references both of the above
 	"create_notifications",
 	"create_print_formats",
 	"create_email_templates",
@@ -201,9 +201,9 @@ def create_workflow_states():
 	for state, style in states.items():
 		if frappe.db.exists("Workflow State", state):
 			continue
-		frappe.get_doc(
-			{"doctype": "Workflow State", "workflow_state_name": state, "style": style}
-		).insert(ignore_permissions=True)
+		frappe.get_doc({"doctype": "Workflow State", "workflow_state_name": state, "style": style}).insert(
+			ignore_permissions=True
+		)
 
 
 def create_workflow_actions():
@@ -218,9 +218,9 @@ def create_workflow_actions():
 	):
 		if frappe.db.exists("Workflow Action Master", action):
 			continue
-		frappe.get_doc(
-			{"doctype": "Workflow Action Master", "workflow_action_name": action}
-		).insert(ignore_permissions=True)
+		frappe.get_doc({"doctype": "Workflow Action Master", "workflow_action_name": action}).insert(
+			ignore_permissions=True
+		)
 
 
 def sync_workflow(spec: dict):
@@ -262,9 +262,7 @@ def seed_reference_data():
 
 def insert_if_missing(doctype: str, values: dict, key_field: str | None = None):
 	"""Insert ``values`` unless an identical key record already exists."""
-	key_field = key_field or next(
-		(f.fieldname for f in frappe.get_meta(doctype).fields if f.unique), "name"
-	)
+	key_field = key_field or next((f.fieldname for f in frappe.get_meta(doctype).fields if f.unique), "name")
 	if values.get(key_field) and frappe.db.exists(doctype, {key_field: values[key_field]}):
 		return
 

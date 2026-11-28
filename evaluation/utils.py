@@ -92,9 +92,7 @@ def get_force_display_name(force_arrangement: str | None) -> str:
 	"""Return ``Unit Name (echelon)`` for a Force Arrangement record."""
 	if not force_arrangement:
 		return ""
-	row = frappe.db.get_value(
-		"Force Arrangement", force_arrangement, ["name_div", "size_div"], as_dict=True
-	)
+	row = frappe.db.get_value("Force Arrangement", force_arrangement, ["name_div", "size_div"], as_dict=True)
 	if not row:
 		return force_arrangement
 	return f"{row.name_div}" + (f" ({row.size_div})" if row.size_div else "")
@@ -112,9 +110,7 @@ def get_readiness_color(value: float | None) -> str:
 
 def get_unit_strength(force_arrangement: str, as_of: str | None = None) -> float:
 	"""Current strength percentage of an observed enemy unit."""
-	return flt(
-		frappe.db.get_value("Force Arrangement", force_arrangement, "strength_pct") or 0
-	)
+	return flt(frappe.db.get_value("Force Arrangement", force_arrangement, "strength_pct") or 0)
 
 
 def mask_coordinates(value, precision: int = 3) -> str:

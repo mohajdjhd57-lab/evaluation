@@ -38,8 +38,7 @@ def execute():
 			as_dict=True,
 		)
 		for row in rows:
-			frappe.db.set_value(doctype, row.name, target_field, row.evaluation_unit,
-								update_modified=False)
+			frappe.db.set_value(doctype, row.name, target_field, row.evaluation_unit, update_modified=False)
 		print(f"  {doctype}: {len(rows)} rows backfilled")
 
 	frappe.db.commit()

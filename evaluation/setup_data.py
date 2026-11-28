@@ -19,6 +19,7 @@ DEFAULT_ROLES = [
 	("Evaluation Logistics Officer", "Manage supply classes, ammunition and readiness", 1),
 ]
 
+
 # ---------------------------------------------------------------------------
 # Workflows
 # ---------------------------------------------------------------------------
@@ -172,39 +173,85 @@ SUPPLY_CLASSES = [
 
 #: The order of battle echelon ladder shared by Division Size and unit types
 ECHELONS = [
-	("Team", 10), ("Squad", 20), ("Platoon", 30), ("Company", 40), ("Battalion", 50),
-	("Regiment", 60), ("Brigade", 70), ("Division", 80), ("Corps", 90),
-	("Army", 100), ("Army Group", 110), ("Theatre Command", 120),
+	("Team", 10),
+	("Squad", 20),
+	("Platoon", 30),
+	("Company", 40),
+	("Battalion", 50),
+	("Regiment", 60),
+	("Brigade", 70),
+	("Division", 80),
+	("Corps", 90),
+	("Army", 100),
+	("Army Group", 110),
+	("Theatre Command", 120),
 ]
 
 UNIT_TYPES = [
-	("Infantry", 10), ("Mechanized Infantry", 20), ("Armoured", 30), ("Artillery", 40),
-	("Air Defence", 50), ("Engineer", 60), ("Signal", 70), ("Logistics", 80),
-	("Medical", 90), ("Military Police", 100), ("Special Forces", 110),
-	("Reconnaissance", 120), ("Chemical", 130), ("Aviation", 140), ("Naval", 150),
+	("Infantry", 10),
+	("Mechanized Infantry", 20),
+	("Armoured", 30),
+	("Artillery", 40),
+	("Air Defence", 50),
+	("Engineer", 60),
+	("Signal", 70),
+	("Logistics", 80),
+	("Medical", 90),
+	("Military Police", 100),
+	("Special Forces", 110),
+	("Reconnaissance", 120),
+	("Chemical", 130),
+	("Aviation", 140),
+	("Naval", 150),
 ]
 
 FIRE_SUPPORT_TYPES = [
-	("Mortar 60mm", 10), ("Mortar 81mm", 20), ("Mortar 120mm", 30),
-	("Artillery 122mm", 40), ("Artillery 130mm", 50), ("Artillery 152mm", 60),
-	("Artillery 155mm", 70), ("Multiple Launch Rocket System", 80),
-	("Anti-Tank Guided Missile", 90), ("Air Defence Gun", 100),
-	("Air Defence Missile", 110), ("Unmanned Aerial System", 120),
+	("Mortar 60mm", 10),
+	("Mortar 81mm", 20),
+	("Mortar 120mm", 30),
+	("Artillery 122mm", 40),
+	("Artillery 130mm", 50),
+	("Artillery 152mm", 60),
+	("Artillery 155mm", 70),
+	("Multiple Launch Rocket System", 80),
+	("Anti-Tank Guided Missile", 90),
+	("Air Defence Gun", 100),
+	("Air Defence Missile", 110),
+	("Unmanned Aerial System", 120),
 ]
 
 TARGET_CATEGORIES = [
-	("Command and Control", 1), ("Logistics and Sustainment", 1), ("Manoeuvre Forces", 1),
-	("Fire Support", 1), ("Air Defence", 1), ("Infrastructure", 1), ("Energy", 1),
-	("Communications", 1), ("Transportation", 1), ("Personnel Concentrations", 1),
+	("Command and Control", 1),
+	("Logistics and Sustainment", 1),
+	("Manoeuvre Forces", 1),
+	("Fire Support", 1),
+	("Air Defence", 1),
+	("Infrastructure", 1),
+	("Energy", 1),
+	("Communications", 1),
+	("Transportation", 1),
+	("Personnel Concentrations", 1),
 ]
 
 TARGET_TYPES = [
-	("Headquarters", 10, 0), ("Command Post", 20, 1), ("Ammunition Depot", 30, 0),
-	("Fuel Depot", 40, 0), ("Supply Point", 50, 0), ("Bridge", 60, 0),
-	("Tunnel", 70, 0), ("Radar Site", 80, 1), ("Air Defence Battery", 90, 1),
-	("Artillery Battery", 100, 0), ("Vehicle Park", 110, 0), ("Troop Concentration", 120, 1),
-	("Communications Node", 130, 0), ("Power Station", 140, 0), ("Water Treatment Plant", 150, 0),
-	("Airfield", 160, 0), ("Port", 170, 0), ("Missile Launcher", 180, 1),
+	("Headquarters", 10, 0),
+	("Command Post", 20, 1),
+	("Ammunition Depot", 30, 0),
+	("Fuel Depot", 40, 0),
+	("Supply Point", 50, 0),
+	("Bridge", 60, 0),
+	("Tunnel", 70, 0),
+	("Radar Site", 80, 1),
+	("Air Defence Battery", 90, 1),
+	("Artillery Battery", 100, 0),
+	("Vehicle Park", 110, 0),
+	("Troop Concentration", 120, 1),
+	("Communications Node", 130, 0),
+	("Power Station", 140, 0),
+	("Water Treatment Plant", 150, 0),
+	("Airfield", 160, 0),
+	("Port", 170, 0),
+	("Missile Launcher", 180, 1),
 ]
 
 COMBAT_EFFECTIVENESS_TYPES = [
@@ -239,43 +286,65 @@ BOOTSTRAP_LIGHT = {
 		{"unit_name": name, "sort_order": order} for name, order in FIRE_SUPPORT_TYPES
 	],
 	"Supply Class": [
-		{"class_name": name, "class_code": code, "sort_order": order}
-		for name, code, order in SUPPLY_CLASSES
+		{"class_name": name, "class_code": code, "sort_order": order} for name, code, order in SUPPLY_CLASSES
 	],
 	"Target Category": [{"category_name": name, "is_group": g} for name, g in TARGET_CATEGORIES],
 	"Target Type": [
-		{"type_name": name, "sort_order": order, "is_tst": tst}
-		for name, order, tst in TARGET_TYPES
+		{"type_name": name, "sort_order": order, "is_tst": tst} for name, order, tst in TARGET_TYPES
 	],
 }
 
 
 #: military ranks, lowest -> highest (Arabic army convention)
 MILITARY_RANKS = [
-	("Soldier", 10), ("Corporal", 20), ("Sergeant", 30), ("Staff Sergeant", 40),
-	("Warrant Officer", 50), ("Second Lieutenant", 60), ("First Lieutenant", 70),
-	("Captain", 80), ("Major", 90), ("Lieutenant Colonel", 100), ("Colonel", 110),
-	("Brigadier General", 120), ("Major General", 130), ("Lieutenant General", 140),
-	("General", 150), ("Field Marshal", 160),
+	("Soldier", 10),
+	("Corporal", 20),
+	("Sergeant", 30),
+	("Staff Sergeant", 40),
+	("Warrant Officer", 50),
+	("Second Lieutenant", 60),
+	("First Lieutenant", 70),
+	("Captain", 80),
+	("Major", 90),
+	("Lieutenant Colonel", 100),
+	("Colonel", 110),
+	("Brigadier General", 120),
+	("Major General", 130),
+	("Lieutenant General", 140),
+	("General", 150),
+	("Field Marshal", 160),
 ]
 
 #: evaluation branches (service arms)
 EVALUATION_BRANCHES = [
-	("General Staff", 10), ("Operations", 20), ("Intelligence", 30),
-	("Logistics", 40), ("Personnel", 50), ("Training", 60),
-	("Engineering", 70), ("Medical Corps", 80), ("Signals", 90),
+	("General Staff", 10),
+	("Operations", 20),
+	("Intelligence", 30),
+	("Logistics", 40),
+	("Personnel", 50),
+	("Training", 60),
+	("Engineering", 70),
+	("Medical Corps", 80),
+	("Signals", 90),
 ]
 
 #: common activity sides used by the recon documents
 ACTIVITY_SIDES = [
-	"Ground Recon", "Aerial Recon", "Technical Collection", "Human Source Network",
-	"Open Source Monitoring", "Border Observation",
+	"Ground Recon",
+	"Aerial Recon",
+	"Technical Collection",
+	"Human Source Network",
+	"Open Source Monitoring",
+	"Border Observation",
 ]
 
 #: supply / support reference numbers used across the reports
 EVALUATION_DESIGNATIONS = [
-	("Intelligence Analyst", 10), ("Operations Officer", 20), ("Targeteer", 30),
-	("Logistics Officer", 40), ("Reconnaissance Controller", 50),
+	("Intelligence Analyst", 10),
+	("Operations Officer", 20),
+	("Targeteer", 30),
+	("Logistics Officer", 40),
+	("Reconnaissance Controller", 50),
 ]
 
 
@@ -299,8 +368,7 @@ BOOTSTRAP_DOCS = {
 		for name, group, order in READINESS_METRICS
 	],
 	"Combat Effectiveness Type": [
-		{"type_combat_effectiveness": name, "factor_group": group, "sort_order": order,
-		 "is_active": 1}
+		{"type_combat_effectiveness": name, "factor_group": group, "sort_order": order, "is_active": 1}
 		for name, group, order in COMBAT_EFFECTIVENESS_TYPES
 	],
 	"Combat Power Weight": [

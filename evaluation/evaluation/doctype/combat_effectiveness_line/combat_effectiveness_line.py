@@ -3,6 +3,5 @@
 from frappe.model.document import Document
 
 
-
 class CombatEffectivenessLine(Document):
-  pass
+	pass

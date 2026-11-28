@@ -33,8 +33,7 @@ def execute():
 			if frappe.db.has_column(doctype, field):
 				frappe.db.sql_ddl(f"ALTER TABLE `tab{doctype}` DROP COLUMN `{field}`")
 			frappe.db.delete("DocField", {"parent": doctype, "fieldname": field})
-			frappe.db.delete("Property Setter",
-							 {"doc_type": doctype, "field_name": field})
+			frappe.db.delete("Property Setter", {"doc_type": doctype, "field_name": field})
 			frappe.db.delete("Custom Field", {"dt": doctype, "fieldname": field})
 			print(f"  dropped {doctype}.{field}")
 

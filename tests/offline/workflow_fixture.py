@@ -18,27 +18,27 @@ WORKFLOWS_PATH = APP_ROOT / "evaluation" / "setup_data.py"
 
 
 def _load():
-    spec = importlib.util.spec_from_file_location("evaluation_setup_data_offline", WORKFLOWS_PATH)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+	spec = importlib.util.spec_from_file_location("evaluation_setup_data_offline", WORKFLOWS_PATH)
+	module = importlib.util.module_from_spec(spec)
+	sys.modules[spec.name] = module
+	spec.loader.exec_module(module)
+	return module
 
 
 _DATA = _load()
 
 
 def workflow_states(doctype: str) -> set[str]:
-    """States of the workflow attached to ``doctype``."""
-    for workflow in _DATA.WORKFLOWS:
-        if workflow["document_type"] == doctype:
-            return {state["state"] for state in workflow["states"]}
-    raise KeyError(f"no workflow for {doctype!r}")
+	"""States of the workflow attached to ``doctype``."""
+	for workflow in _DATA.WORKFLOWS:
+		if workflow["document_type"] == doctype:
+			return {state["state"] for state in workflow["states"]}
+	raise KeyError(f"no workflow for {doctype!r}")
 
 
 def workflow_roles() -> set[str]:
-    return {row[0] for row in _DATA.DEFAULT_ROLES}
+	return {row[0] for row in _DATA.DEFAULT_ROLES}
 
 
 def seed_documents() -> dict:
-    return _DATA.BOOTSTRAP_DOCS
+	return _DATA.BOOTSTRAP_DOCS

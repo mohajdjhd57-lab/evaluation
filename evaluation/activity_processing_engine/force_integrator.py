@@ -65,9 +65,7 @@ def link_activity_to_unit(
 		if meta.has_field("relationship_type"):
 			link_values["relationship_type"] = relationship
 		if link_values:
-			frappe.db.set_value(
-				"Daily Activities", activity_name, link_values, update_modified=False
-			)
+			frappe.db.set_value("Daily Activities", activity_name, link_values, update_modified=False)
 
 		message = _("Linked to unit {0} ({1})").format(force_arrangement, relationship)
 		if notes:

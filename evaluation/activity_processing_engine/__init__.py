@@ -108,9 +108,7 @@ def process_activity(doc) -> dict:
 
 	# -------------------------------------------------------------- locations
 	for location in extracted.get("locations", []):
-		has_coordinates = any(
-			location.get(key) for key in ("latitude", "longitude", "mgrs")
-		)
+		has_coordinates = any(location.get(key) for key in ("latitude", "longitude", "mgrs"))
 		if has_coordinates:
 			location_name = normalize_and_store(
 				raw_text=location["raw_text"],

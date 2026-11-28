@@ -61,12 +61,11 @@ def validate_ob(doc, method=None):
 		)
 
 	if doc.parent_enemy_ob:
-		parent_group = frappe.db.get_value(
-			"Enemy Order of Battle", doc.parent_enemy_ob, "is_group"
-		)
+		parent_group = frappe.db.get_value("Enemy Order of Battle", doc.parent_enemy_ob, "is_group")
 		if not cint(parent_group):
-			frappe.db.set_value("Enemy Order of Battle", doc.parent_enemy_ob, "is_group", 1,
-								update_modified=False)
+			frappe.db.set_value(
+				"Enemy Order of Battle", doc.parent_enemy_ob, "is_group", 1, update_modified=False
+			)
 
 
 def roll_up_strength(doc):
@@ -80,8 +79,9 @@ def roll_up_strength(doc):
 	)
 	total = sum(cint(c.estimated_strength) for c in children)
 	if total and cint(doc.estimated_strength) != total:
-		frappe.db.set_value("Enemy Order of Battle", doc.name, "estimated_strength", total,
-							update_modified=False)
+		frappe.db.set_value(
+			"Enemy Order of Battle", doc.name, "estimated_strength", total, update_modified=False
+		)
 
 
 @frappe.whitelist()

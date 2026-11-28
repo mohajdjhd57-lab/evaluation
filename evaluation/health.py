@@ -46,17 +46,19 @@ def run_checks(verbose: bool = True, full: bool = False) -> dict:
 
 	# ------------------------------------------------------------------ schema
 	doctypes = frappe.get_all("DocType", filters={"module": ("in", MODULES)}, pluck="name")
-	results.append(_check("evaluation doctypes installed", len(doctypes) >= 79,
-						  f"{len(doctypes)} doctypes"))
+	results.append(_check("evaluation doctypes installed", len(doctypes) >= 79, f"{len(doctypes)} doctypes"))
 
 	broken = _broken_controllers(doctypes)
-	results.append(_check("all controllers importable", not broken,
-						  ", ".join(broken) if broken else "ok"))
+	results.append(_check("all controllers importable", not broken, ", ".join(broken) if broken else "ok"))
 
-	missing_tables = [dt for dt in doctypes
-					  if not frappe.get_meta(dt).istable and not frappe.db.table_exists(dt)]
-	results.append(_check("all tables exist", not missing_tables,
-						  ", ".join(missing_tables[:5]) if missing_tables else "ok"))
+	missing_tables = [
+		dt for dt in doctypes if not frappe.get_meta(dt).istable and not frappe.db.table_exists(dt)
+	]
+	results.append(
+		_check(
+			"all tables exist", not missing_tables, ", ".join(missing_tables[:5]) if missing_tables else "ok"
+		)
+	)
 
 	# ------------------------------------------------------------- reference data
 	for doctype, minimum in (
@@ -77,9 +79,26 @@ def run_checks(verbose: bool = True, full: bool = False) -> dict:
 		("Workspaces", frappe.db.count("Workspace", {"module": ("in", MODULES)}), 6),
 		("Reports", frappe.db.count("Report", {"module": ("in", MODULES)}), 15),
 		("Print Formats", frappe.db.count("Print Format", {"module": "Evaluation"}), 4),
-		("Workflows", frappe.db.count("Workflow", {"document_type": ("in", [
-			"Daily Activities", "Intel Report", "Target", "Operation Order",
-			"Situation Report", "Threat Assessment"])}), 6),
+		(
+			"Workflows",
+			frappe.db.count(
+				"Workflow",
+				{
+					"document_type": (
+						"in",
+						[
+							"Daily Activities",
+							"Intel Report",
+							"Target",
+							"Operation Order",
+							"Situation Report",
+							"Threat Assessment",
+						],
+					)
+				},
+			),
+			6,
+		),
 		("Roles", frappe.db.count("Role", {"name": ("like", "Evaluation%")}), 7),
 	)
 	for label, count, minimum in surfaces:
@@ -88,8 +107,13 @@ def run_checks(verbose: bool = True, full: bool = False) -> dict:
 	# ------------------------------------------------------------- broken reports
 	if full:
 		bad_reports = _broken_reports()
-		results.append(_check("all query reports execute", not bad_reports,
-							  ", ".join(bad_reports[:5]) if bad_reports else "ok"))
+		results.append(
+			_check(
+				"all query reports execute",
+				not bad_reports,
+				", ".join(bad_reports[:5]) if bad_reports else "ok",
+			)
+		)
 
 	passed = sum(1 for r in results if r["ok"])
 	failed = len(results) - passed

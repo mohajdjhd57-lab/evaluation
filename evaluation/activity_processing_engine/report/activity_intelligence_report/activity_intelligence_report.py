@@ -9,11 +9,15 @@ import frappe
 from evaluation.permissions import get_user_units
 
 COLUMNS = [
-	{"label": "Activity", "fieldname": "activity", "fieldtype": "Link",
-	 "options": "Daily Activities", "width": 150},
+	{
+		"label": "Activity",
+		"fieldname": "activity",
+		"fieldtype": "Link",
+		"options": "Daily Activities",
+		"width": 150,
+	},
 	{"label": "Date", "fieldname": "date", "fieldtype": "Date", "width": 100},
-	{"label": "Unit", "fieldname": "unit", "fieldtype": "Link",
-	 "options": "Force Arrangement", "width": 150},
+	{"label": "Unit", "fieldname": "unit", "fieldtype": "Link", "options": "Force Arrangement", "width": 150},
 	{"label": "Extracted", "fieldname": "extracted", "fieldtype": "Check", "width": 80},
 	{"label": "Entity Summary", "fieldname": "summary", "fieldtype": "Small Text", "width": 300},
 	{"label": "Workflow State", "fieldname": "status", "fieldtype": "Data", "width": 100},

@@ -76,9 +76,7 @@ class EntityMatcher:
 		self.doctype = doctype
 		self.name_field = name_field
 
-	def find_candidates(
-		self, query: str, limit: int = 5, threshold: float = 0.45
-	) -> list[dict]:
+	def find_candidates(self, query: str, limit: int = 5, threshold: float = 0.45) -> list[dict]:
 		"""Return up to ``limit`` candidates scoring ``>= threshold``.
 
 		Each row is ``{"doctype", "name", "label", "score"}`` sorted by score.
@@ -139,9 +137,7 @@ def match_person(query: str, limit: int = 5, threshold: float = 0.45) -> list[di
 
 
 def match_location(query: str, limit: int = 5, threshold: float = 0.45) -> list[dict]:
-	return EntityMatcher("Geolocation", "name1").find_candidates(
-		query, limit=limit, threshold=threshold
-	)
+	return EntityMatcher("Geolocation", "name1").find_candidates(query, limit=limit, threshold=threshold)
 
 
 def match_unit(query: str, limit: int = 5, threshold: float = 0.45) -> list[dict]:

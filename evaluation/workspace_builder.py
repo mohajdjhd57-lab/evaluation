@@ -58,8 +58,15 @@ def _link(label, doctype, link_type="DocType", **kw):
 
 
 def _card(label):
-	return {"type": "Card Break", "label": label, "hidden": 0, "onboard": 0,
-			"is_query_report": 0, "link_count": 0, "dependencies": ""}
+	return {
+		"type": "Card Break",
+		"label": label,
+		"hidden": 0,
+		"onboard": 0,
+		"is_query_report": 0,
+		"link_count": 0,
+		"dependencies": "",
+	}
 
 
 def _shortcut(label, link_to, link_type="DocType", color="Blue", stats_filter=None):
@@ -97,33 +104,41 @@ WORKSPACE_SPECS = [
 		"indicator_color": "blue",
 		"sequence_id": 1.0,
 		"shortcuts": [
-			_shortcut("Evaluation Unit", "Evaluation Unit", color="Blue",
-					  stats_filter={"is_group": 0}),
+			_shortcut("Evaluation Unit", "Evaluation Unit", color="Blue", stats_filter={"is_group": 0}),
 			_shortcut("Score Card", "Evaluation Score Card", color="Green"),
 			_shortcut("Criteria", "Evaluation Criteria", color="Orange"),
 			_shortcut("Readiness", "Readiness Metric", color="Purple"),
 		],
 		"cards": [
-			("Evaluation Setup", [
-				("Evaluation Unit", "DocType"),
-				("Evaluation Criteria", "DocType"),
-				("Evaluation Criteria Group", "DocType"),
-				("Combat Power Weight", "DocType"),
-				("Readiness Metric", "DocType"),
-				("Combat Effectiveness Type", "DocType"),
-			]),
-			("Scoring & Ranking", [
-				("Evaluation Score Card", "DocType"),
-				("Unit Ranking", "Report"),
-				("Combat Power Index", "Report"),
-			]),
-			("Reference Tables", [
-				("Evaluation Branch", "DocType"),
-				("Evaluation Designation", "DocType"),
-				("Evaluation Salutation", "DocType"),
-				("Military Rank", "DocType"),
-				("Combat Posture", "DocType"),
-			]),
+			(
+				"Evaluation Setup",
+				[
+					("Evaluation Unit", "DocType"),
+					("Evaluation Criteria", "DocType"),
+					("Evaluation Criteria Group", "DocType"),
+					("Combat Power Weight", "DocType"),
+					("Readiness Metric", "DocType"),
+					("Combat Effectiveness Type", "DocType"),
+				],
+			),
+			(
+				"Scoring & Ranking",
+				[
+					("Evaluation Score Card", "DocType"),
+					("Unit Ranking", "Report"),
+					("Combat Power Index", "Report"),
+				],
+			),
+			(
+				"Reference Tables",
+				[
+					("Evaluation Branch", "DocType"),
+					("Evaluation Designation", "DocType"),
+					("Evaluation Salutation", "DocType"),
+					("Military Rank", "DocType"),
+					("Combat Posture", "DocType"),
+				],
+			),
 		],
 		"charts": [
 			{
@@ -191,26 +206,35 @@ WORKSPACE_SPECS = [
 			_shortcut("Governorate", "Governorate", color="Purple"),
 		],
 		"cards": [
-			("Daily Collection", [
-				("Daily Activities", "DocType"),
-				("Activity Worker", "DocType"),
-				("Activity Reporter", "DocType"),
-				("Public Activity", "DocType"),
-				("Activity Side", "DocType"),
-			]),
-			("Geography", [
-				("Governorate", "DocType"),
-				("Governorate Directorate", "DocType"),
-				("Insulation", "DocType"),
-				("Geolocation", "DocType"),
-				("Geographic Spread", "DocType"),
-				("Tactic spread", "DocType"),
-				("Management spread", "DocType"),
-				("Movement Method", "DocType"),
-			]),
-			("Analysis", [
-				("Observation Coverage", "Report"),
-			]),
+			(
+				"Daily Collection",
+				[
+					("Daily Activities", "DocType"),
+					("Activity Worker", "DocType"),
+					("Activity Reporter", "DocType"),
+					("Public Activity", "DocType"),
+					("Activity Side", "DocType"),
+				],
+			),
+			(
+				"Geography",
+				[
+					("Governorate", "DocType"),
+					("Governorate Directorate", "DocType"),
+					("Insulation", "DocType"),
+					("Geolocation", "DocType"),
+					("Geographic Spread", "DocType"),
+					("Tactic spread", "DocType"),
+					("Management spread", "DocType"),
+					("Movement Method", "DocType"),
+				],
+			),
+			(
+				"Analysis",
+				[
+					("Observation Coverage", "Report"),
+				],
+			),
 		],
 		"charts": [
 			{
@@ -240,7 +264,10 @@ WORKSPACE_SPECS = [
 				"document_type": "Daily Activities",
 				"function": "Count",
 				"filters_json": json.dumps(
-					[["Daily Activities", "start_of_event", "=", "Today"], ["Daily Activities", "docstatus", "=", 1]]
+					[
+						["Daily Activities", "start_of_event", "=", "Today"],
+						["Daily Activities", "docstatus", "=", 1],
+					]
 				),
 			},
 			{
@@ -271,33 +298,45 @@ WORKSPACE_SPECS = [
 			_shortcut("Fire Support", "Fire Support Unit", color="Orange"),
 		],
 		"cards": [
-			("Order of Battle", [
-				("Enemy Order of Battle", "DocType"),
-				("Force Arrangement", "DocType"),
-				("Military Divisions", "DocType"),
-				("Division Size", "DocType"),
-				("Division Type", "DocType"),
-				("Combat Posture", "DocType"),
-			]),
-			("Combat Elements", [
-				("Fire Support Unit", "DocType"),
-				("Fire Support Unit Type", "DocType"),
-				("Engagement Force", "DocType"),
-				("Reinforcement Force", "DocType"),
-				("Training", "DocType"),
-			]),
-			("Sustainment", [
-				("Supply Class", "DocType"),
-				("Logistics Line", "DocType"),
-				("Ammunition Line", "DocType"),
-				("Readiness Line", "DocType"),
-				("Combat Effectiveness Line", "DocType"),
-			]),
-			("Analysis", [
-				("Order of Battle Summary", "Report"),
-				("Force Comparison", "Report"),
-				("Logistics Readiness", "Report"),
-			]),
+			(
+				"Order of Battle",
+				[
+					("Enemy Order of Battle", "DocType"),
+					("Force Arrangement", "DocType"),
+					("Military Divisions", "DocType"),
+					("Division Size", "DocType"),
+					("Division Type", "DocType"),
+					("Combat Posture", "DocType"),
+				],
+			),
+			(
+				"Combat Elements",
+				[
+					("Fire Support Unit", "DocType"),
+					("Fire Support Unit Type", "DocType"),
+					("Engagement Force", "DocType"),
+					("Reinforcement Force", "DocType"),
+					("Training", "DocType"),
+				],
+			),
+			(
+				"Sustainment",
+				[
+					("Supply Class", "DocType"),
+					("Logistics Line", "DocType"),
+					("Ammunition Line", "DocType"),
+					("Readiness Line", "DocType"),
+					("Combat Effectiveness Line", "DocType"),
+				],
+			),
+			(
+				"Analysis",
+				[
+					("Order of Battle Summary", "Report"),
+					("Force Comparison", "Report"),
+					("Logistics Readiness", "Report"),
+				],
+			),
 		],
 		"charts": [
 			{
@@ -357,15 +396,21 @@ WORKSPACE_SPECS = [
 			_shortcut("BDA Register", "BDA Register", link_type="Report", color="Orange"),
 		],
 		"cards": [
-			("Target Library", [
-				("Target", "DocType"),
-				("Target Category", "DocType"),
-				("Target Type", "DocType"),
-			]),
-			("Analysis", [
-				("CARVER Matrix", "Report"),
-				("BDA Register", "Report"),
-			]),
+			(
+				"Target Library",
+				[
+					("Target", "DocType"),
+					("Target Category", "DocType"),
+					("Target Type", "DocType"),
+				],
+			),
+			(
+				"Analysis",
+				[
+					("CARVER Matrix", "Report"),
+					("BDA Register", "Report"),
+				],
+			),
 		],
 		"charts": [
 			{
@@ -424,29 +469,41 @@ WORKSPACE_SPECS = [
 			_shortcut("Threat Assessment", "Threat Assessment", color="Purple"),
 		],
 		"cards": [
-			("Planning", [
-				("Operation Order", "DocType"),
-				("Operation Phase", "DocType"),
-				("Operation Task", "DocType"),
-				("Operation Force Assignment", "DocType"),
-				("Operation Target Link", "DocType"),
-			]),
-			("Intelligence", [
-				("Intel Report", "DocType"),
-				("Threat Assessment", "DocType"),
-				("Situation Report", "DocType"),
-				("Situation Layer", "DocType"),
-				("Situation Snapshot Line", "DocType"),
-			]),
-			("Battle Damage", [
-				("Casualty Report", "DocType"),
-				("Casualty Personnel Line", "DocType"),
-				("Casualty Equipment Line", "DocType"),
-			]),
-			("Analysis", [
-				("Intel Source Reliability", "Report"),
-				("Situation Overview", "Report"),
-			]),
+			(
+				"Planning",
+				[
+					("Operation Order", "DocType"),
+					("Operation Phase", "DocType"),
+					("Operation Task", "DocType"),
+					("Operation Force Assignment", "DocType"),
+					("Operation Target Link", "DocType"),
+				],
+			),
+			(
+				"Intelligence",
+				[
+					("Intel Report", "DocType"),
+					("Threat Assessment", "DocType"),
+					("Situation Report", "DocType"),
+					("Situation Layer", "DocType"),
+					("Situation Snapshot Line", "DocType"),
+				],
+			),
+			(
+				"Battle Damage",
+				[
+					("Casualty Report", "DocType"),
+					("Casualty Personnel Line", "DocType"),
+					("Casualty Equipment Line", "DocType"),
+				],
+			),
+			(
+				"Analysis",
+				[
+					("Intel Source Reliability", "Report"),
+					("Situation Overview", "Report"),
+				],
+			),
 		],
 		"charts": [
 			{
@@ -493,9 +550,7 @@ WORKSPACE_SPECS = [
 				"label": "Critical Threats",
 				"document_type": "Threat Assessment",
 				"function": "Count",
-				"filters_json": json.dumps(
-					[["Threat Assessment", "overall_threat_level", "=", "Critical"]]
-				),
+				"filters_json": json.dumps([["Threat Assessment", "overall_threat_level", "=", "Critical"]]),
 			},
 		],
 	},
@@ -513,21 +568,30 @@ WORKSPACE_SPECS = [
 			_shortcut("Evaluation Branch", "Evaluation Branch", color="Purple"),
 		],
 		"cards": [
-			("People", [
-				("Personality", "DocType"),
-				("Personality Dependent", "DocType"),
-				("Army Chief", "DocType"),
-			]),
-			("Reference Tables", [
-				("Military Rank", "DocType"),
-				("Evaluation Branch", "DocType"),
-				("Evaluation Designation", "DocType"),
-				("Evaluation Salutation", "DocType"),
-				("Gender", "DocType"),
-			]),
-			("Analysis", [
-				("Personnel Roster", "Report"),
-			]),
+			(
+				"People",
+				[
+					("Personality", "DocType"),
+					("Personality Dependent", "DocType"),
+					("Army Chief", "DocType"),
+				],
+			),
+			(
+				"Reference Tables",
+				[
+					("Military Rank", "DocType"),
+					("Evaluation Branch", "DocType"),
+					("Evaluation Designation", "DocType"),
+					("Evaluation Salutation", "DocType"),
+					("Gender", "DocType"),
+				],
+			),
+			(
+				"Analysis",
+				[
+					("Personnel Roster", "Report"),
+				],
+			),
 		],
 		"charts": [
 			{
@@ -584,7 +648,9 @@ def workspace_values(spec: dict) -> dict:
 			{
 				"type": "Link",
 				"label": label,
-				"link_type": sc["link_type"] if sc["link_type"] in ("DocType", "Page", "Report") else "DocType",
+				"link_type": sc["link_type"]
+				if sc["link_type"] in ("DocType", "Page", "Report")
+				else "DocType",
 				"link_to": sc["link_to"],
 				"hidden": 0,
 				"onboard": 0,
@@ -660,8 +726,7 @@ def workspace_values(spec: dict) -> dict:
 		],
 		"charts": [{"chart_name": c["chart_name"], "label": c["chart_name"]} for c in spec.get("charts", [])],
 		"number_cards": [
-			{"number_card_name": nc["label"], "label": nc["label"]}
-			for nc in spec.get("number_cards", [])
+			{"number_card_name": nc["label"], "label": nc["label"]} for nc in spec.get("number_cards", [])
 		],
 		"roles": [],
 	}
@@ -748,10 +813,8 @@ def _save_doc(doctype: str, name: str, values: dict) -> str:
 DASHBOARD_SPECS = [
 	{
 		"dashboard_name": "Recon Overview",
-		"charts": ["Observation Trend", "Activities by Side", "Strength Distribution",
-				   "Posture Breakdown"],
-		"cards": ["Observations Today", "Units Under Observation", "Observed Units",
-				  "Active Observers"],
+		"charts": ["Observation Trend", "Activities by Side", "Strength Distribution", "Posture Breakdown"],
+		"cards": ["Observations Today", "Units Under Observation", "Observed Units", "Active Observers"],
 	},
 	{
 		"dashboard_name": "Targeting Board",

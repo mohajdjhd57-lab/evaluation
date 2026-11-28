@@ -13,9 +13,7 @@ from evaluation import hooks, permissions
 class TestPermissionWiring(FrappeTestCase):
 	def test_hooks_cover_every_scoped_doctype(self):
 		self.assertEqual(set(hooks._UNIT_SCOPED), set(permissions.UNIT_SCOPED))
-		self.assertEqual(
-			set(hooks.permission_query_conditions), set(permissions.UNIT_SCOPED)
-		)
+		self.assertEqual(set(hooks.permission_query_conditions), set(permissions.UNIT_SCOPED))
 		self.assertEqual(set(hooks.has_permission), set(permissions.UNIT_SCOPED))
 
 	def test_every_hook_path_resolves(self):

@@ -52,8 +52,18 @@ class ForceArrangement(NestedSet):
 		return frappe.get_all(
 			"Force Arrangement",
 			filters={"name": ("in", names)},
-			fields=["name", "name_div", "size_div", "current_posture", "strength_pct",
-					"combat_power_index", "latitude", "longitude", "lft", "rgt"],
+			fields=[
+				"name",
+				"name_div",
+				"size_div",
+				"current_posture",
+				"strength_pct",
+				"combat_power_index",
+				"latitude",
+				"longitude",
+				"lft",
+				"rgt",
+			],
 			order_by="lft asc",
 		)
 
@@ -70,7 +80,9 @@ def validate_force(doc, method=None):
 
 	if doc.parent_force_arrangement:
 		parent = frappe.db.get_value(
-			"Force Arrangement", doc.parent_force_arrangement, ["evaluation_unit", "is_group"],
+			"Force Arrangement",
+			doc.parent_force_arrangement,
+			["evaluation_unit", "is_group"],
 			as_dict=True,
 		)
 		if parent:
@@ -84,7 +96,10 @@ def validate_force(doc, method=None):
 				)
 			if not cint(parent.is_group):
 				frappe.db.set_value(
-					"Force Arrangement", doc.parent_force_arrangement, "is_group", 1,
+					"Force Arrangement",
+					doc.parent_force_arrangement,
+					"is_group",
+					1,
 					update_modified=False,
 				)
 
@@ -105,9 +120,7 @@ def validate_force(doc, method=None):
 
 	# a unit with children must be a group
 	if doc.is_new() is False and doc.is_group == 0:
-		has_children = frappe.db.exists(
-			"Force Arrangement", {"parent_force_arrangement": doc.name}
-		)
+		has_children = frappe.db.exists("Force Arrangement", {"parent_force_arrangement": doc.name})
 		if has_children:
 			doc.is_group = 1
 
@@ -125,8 +138,9 @@ def propagate_evaluation_unit(doc):
 	for name in get_descendants("Force Arrangement", doc.name):
 		current = frappe.db.get_value("Force Arrangement", name, "evaluation_unit")
 		if not current:
-			frappe.db.set_value("Force Arrangement", name, "evaluation_unit",
-								doc.evaluation_unit, update_modified=False)
+			frappe.db.set_value(
+				"Force Arrangement", name, "evaluation_unit", doc.evaluation_unit, update_modified=False
+			)
 
 
 # ---------------------------------------------------------------------------
@@ -187,7 +201,6 @@ def recompute_all_indexes(evaluation_unit: str | None = None):
 		doc = frappe.get_doc("Force Arrangement", name)
 		index = compute_combat_power(doc)
 		if flt(doc.combat_power_index) != index:
-			frappe.db.set_value("Force Arrangement", name, "combat_power_index", index,
-								update_modified=False)
+			frappe.db.set_value("Force Arrangement", name, "combat_power_index", index, update_modified=False)
 			updated += 1
 	return updated
