@@ -1,6 +1,11 @@
 include README.md
+include CHANGELOG.md
+include CONTRIBUTING.md
 include license.txt
 include pyproject.toml
+include package.json
+recursive-include docs *.md
+recursive-include scripts *.py
 recursive-include evaluation *.json
 recursive-include evaluation *.js
 recursive-include evaluation *.py

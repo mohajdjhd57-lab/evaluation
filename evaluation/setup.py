@@ -18,34 +18,53 @@ from evaluation.setup_data import BOOTSTRAP_DOCS, DEFAULT_ROLES, WORKFLOWS
 # ---------------------------------------------------------------------------
 # Lifecycle hooks
 # ---------------------------------------------------------------------------
+#: Order matters.  A workspace points at charts, number cards and reports by name,
+#: so those records have to exist before it is written; otherwise the desk renders
+#: empty blocks and Workspace Link rows lose their ``report_ref_doctype``.
+AFTER_INSTALL_STEPS = (
+	"create_roles",
+	"create_custom_fields",
+	"create_workflows",
+	"seed_reference_data",
+	"create_reports",
+	"create_dashboards",  # builds the Dashboard Charts and Number Cards as well
+	"create_workspaces",  # references both of the above
+	"create_notifications",
+	"create_print_formats",
+	"create_email_templates",
+)
+
+AFTER_MIGRATE_STEPS = (
+	"create_roles",
+	"create_custom_fields",
+	"create_workflow_states",
+	"create_workflow_actions",
+	"sync_workflows",
+	# refresh the derived desk surfaces so code changes reach existing sites
+	"create_reports",
+	"create_dashboards",
+	"create_workspaces",
+	"create_notifications",
+	"create_print_formats",
+	"create_email_templates",
+)
+
+
+def _run_steps(steps) -> None:
+	for step in steps:
+		globals()[step]()
+
+
 def after_install():
 	frappe.flags.in_install_app = "evaluation"
-	create_roles()
-	create_custom_fields()
-	create_workflows()
-	seed_reference_data()
-	create_workspaces()
-	create_reports()
-	create_dashboards()
-	create_notifications()
-	create_print_formats()
-	create_email_templates()
+	_run_steps(AFTER_INSTALL_STEPS)
 	frappe.flags.in_install_app = None
 	frappe.db.commit()
 	print(_("Evaluation app initialised successfully."))
 
 
 def after_migrate():
-	create_roles()
-	create_custom_fields()
-	create_workflow_states()
-	create_workflow_actions()
-	sync_workflows()
-	# refresh the derived desk surfaces so code changes reach existing sites
-	create_workspaces()
-	create_reports()
-	create_dashboards()
-	create_print_formats()
+	_run_steps(AFTER_MIGRATE_STEPS)
 
 
 def before_uninstall():
@@ -118,58 +137,44 @@ CUSTOM_FIELDS = [
 		"insert_after": "folder",
 		"read_only": 1,
 	},
-	# --- Activity Processing Engine custom fields ---
-	{
-		"dt": "Daily Activities",
-		"fieldname": "entity_extraction_done",
-		"fieldtype": "Check",
-		"label": "تم استخراج الكيانات",
-		"insert_after": "notes",
-		"default": "0",
-	},
-	{
-		"dt": "Daily Activities",
-		"fieldname": "extraction_summary",
-		"fieldtype": "Small Text",
-		"label": "ملخص استخراج الكيانات",
-		"insert_after": "entity_extraction_done",
-		"read_only": 1,
-	},
-	{
-		"dt": "Personality",
-		"fieldname": "normalized_name",
-		"fieldtype": "Data",
-		"label": "الاسم الموحد",
-		"insert_after": "person_name",
-		"read_only": 1,
-	},
-	{
-		"dt": "Personality",
-		"fieldname": "extraction_confidence",
-		"fieldtype": "Percent",
-		"label": "درجة ثقة الاستخراج",
-		"insert_after": "normalized_name",
-		"default": "0",
-	},
-	{
-		"dt": "Personality",
-		"fieldname": "verification_status",
-		"fieldtype": "Select",
-		"label": "حالة التحقق",
-		"options": "\nUnverified\nUnder Review\nVerified",
-		"insert_after": "extraction_confidence",
-		"default": "Unverified",
-	},
+	# NOTE: the Activity Processing Engine used to declare five Custom Fields here
+	# (Daily Activities.entity_extraction_done / extraction_summary,
+	# Personality.normalized_name / extraction_confidence / verification_status).
+	# All five already ship in those DocType JSONs, and ``Custom Field.validate()``
+	# refuses to create a field whose name exists in the target DocType
+	# ("A field with the name entity_extraction_done already exists in Daily Activities"),
+	# which aborted ``install-app`` and every ``migrate``.  Keep DocType-owned fields in
+	# the DocType; use CUSTOM_FIELDS only for DocTypes this app does not own.
 ]
 
 
 def create_custom_fields():
+	"""Create the Custom Fields this app adds to DocTypes it does not own.
+
+	Idempotent by construction, on three levels:
+
+	* a field name that already exists on the target DocType (shipped in its JSON, or
+	  added earlier) is skipped - ``Custom Field.validate()`` throws otherwise, and that
+	  throw used to abort ``install-app`` *and* every ``migrate``;
+	* an existing ``Custom Field`` record is skipped;
+	* a re-run after a failed install therefore converges instead of failing again.
+	"""
+	already_present = []
 	for spec in CUSTOM_FIELDS:
+		if frappe.get_meta(spec["dt"]).has_field(spec["fieldname"]):
+			already_present.append(f"{spec['dt']}.{spec['fieldname']}")
+			continue
+
 		name = f"{spec['dt']}-{spec['fieldname']}"
 		if frappe.db.exists("Custom Field", name):
 			continue
-		doc = frappe.get_doc({"doctype": "Custom Field", **spec})
-		doc.insert(ignore_permissions=True)
+
+		frappe.get_doc({"doctype": "Custom Field", **spec}).insert(ignore_permissions=True)
+
+	if already_present:
+		frappe.logger("evaluation").info(
+			"custom fields already provided by their DocType: %s", ", ".join(already_present)
+		)
 
 
 # ---------------------------------------------------------------------------
@@ -196,9 +201,9 @@ def create_workflow_states():
 	for state, style in states.items():
 		if frappe.db.exists("Workflow State", state):
 			continue
-		frappe.get_doc(
-			{"doctype": "Workflow State", "workflow_state_name": state, "style": style}
-		).insert(ignore_permissions=True)
+		frappe.get_doc({"doctype": "Workflow State", "workflow_state_name": state, "style": style}).insert(
+			ignore_permissions=True
+		)
 
 
 def create_workflow_actions():
@@ -213,9 +218,9 @@ def create_workflow_actions():
 	):
 		if frappe.db.exists("Workflow Action Master", action):
 			continue
-		frappe.get_doc(
-			{"doctype": "Workflow Action Master", "workflow_action_name": action}
-		).insert(ignore_permissions=True)
+		frappe.get_doc({"doctype": "Workflow Action Master", "workflow_action_name": action}).insert(
+			ignore_permissions=True
+		)
 
 
 def sync_workflow(spec: dict):
@@ -257,9 +262,7 @@ def seed_reference_data():
 
 def insert_if_missing(doctype: str, values: dict, key_field: str | None = None):
 	"""Insert ``values`` unless an identical key record already exists."""
-	key_field = key_field or next(
-		(f.fieldname for f in frappe.get_meta(doctype).fields if f.unique), "name"
-	)
+	key_field = key_field or next((f.fieldname for f in frappe.get_meta(doctype).fields if f.unique), "name")
 	if values.get(key_field) and frappe.db.exists(doctype, {key_field: values[key_field]}):
 		return
 
@@ -270,9 +273,17 @@ def insert_if_missing(doctype: str, values: dict, key_field: str | None = None):
 	try:
 		frappe.get_doc({"doctype": doctype, **values}).insert(ignore_permissions=True)
 	except frappe.DuplicateEntryError:
+		# a concurrent install or a duplicate key created it first: that is the outcome
+		# this function promises, so it is not an error
 		pass
-	except frappe.ValidationError:
-		pass
+	except frappe.ValidationError as exc:
+		# a seed row that cannot be saved is missing reference data: every workspace,
+		# link and report that names it is broken from then on.  Do not drop it silently.
+		frappe.log_error(
+			title=f"Evaluation: could not seed {doctype} {name or values!r}",
+			message=f"{exc}\n\nvalues: {values!r}",
+		)
+		raise
 
 
 # ---------------------------------------------------------------------------

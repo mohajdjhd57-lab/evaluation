@@ -7,7 +7,7 @@ from __future__ import annotations
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, flt, get_datetime, now_datetime
+from frappe.utils import get_datetime, now_datetime
 
 VALID_STATUS = ("Planned", "Approved", "Active", "Completed", "Cancelled", "Deferred")
 VALID_TRANSITIONS = {
@@ -30,9 +30,7 @@ class OperationOrder(Document):
 			allowed = VALID_TRANSITIONS.get(previous.status, ())
 			if self.status not in allowed:
 				frappe.throw(
-					_("Cannot move an operation from {0} to {1}").format(
-						previous.status, self.status
-					)
+					_("Cannot move an operation from {0} to {1}").format(previous.status, self.status)
 				)
 
 	# ------------------------------------------------------------------ api
@@ -70,16 +68,10 @@ def validate_operation(doc, method=None):
 
 	for task in doc.tasks:
 		if task.start_datetime and get_datetime(task.start_datetime) < get_datetime(doc.start_datetime):
-			frappe.throw(
-				_("Task {0} starts before the operation").format(
-					task.task_code or f"#{task.idx}"
-				)
-			)
+			frappe.throw(_("Task {0} starts before the operation").format(task.task_code or f"#{task.idx}"))
 		if task.due_datetime and task.start_datetime:
 			if get_datetime(task.due_datetime) < get_datetime(task.start_datetime):
-				frappe.throw(
-					_("Task {0} is due before it starts").format(task.task_code or f"#{task.idx}")
-				)
+				frappe.throw(_("Task {0} is due before it starts").format(task.task_code or f"#{task.idx}"))
 
 	if doc.status == "Active" and not doc.assigned_forces:
 		frappe.throw(_("An active operation must have assigned enemy units"))
@@ -93,8 +85,6 @@ def sync_targets_with_operation(operation: str):
 	for row in doc.linked_targets:
 		current = frappe.db.get_value("Target", row.target, "operation_order")
 		if current != operation:
-			frappe.db.set_value("Target", row.target, "operation_order", operation,
-								update_modified=False)
+			frappe.db.set_value("Target", row.target, "operation_order", operation, update_modified=False)
 			updated += 1
-	frappe.db.commit()
 	return updated

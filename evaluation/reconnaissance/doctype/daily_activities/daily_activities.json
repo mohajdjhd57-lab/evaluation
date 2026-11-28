@@ -30,6 +30,9 @@
   "notes",
   "column_break_uwcne",
   "text_summary",
+  "extraction_section",
+  "entity_extraction_done",
+  "extraction_summary",
   "text",
   "detailed_classifications_section",
   "public_activity",
@@ -184,6 +187,28 @@
    "fieldname": "text_summary",
    "fieldtype": "Small Text",
    "label": "Additional details"
+  },
+  {
+   "collapsible": 1,
+   "fieldname": "extraction_section",
+   "fieldtype": "Section Break",
+   "label": "Entity Extraction"
+  },
+  {
+   "default": "0",
+   "fieldname": "entity_extraction_done",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Entities Extracted",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "extraction_summary",
+   "fieldtype": "Small Text",
+   "label": "Extraction Summary",
+   "no_copy": 1,
+   "read_only": 1
   },
   {
    "fieldname": "text",
@@ -393,7 +418,7 @@
    "fieldtype": "Link",
    "label": "Amended From",
    "no_copy": 1,
-   "options": "Linked Activities",
+   "options": "Daily Activities",
    "print_hide": 1,
    "read_only": 1,
    "search_index": 1
@@ -428,12 +453,12 @@
    "group": "Situation Reports",
    "is_child_table": 1,
    "link_doctype": "Daily Activities",
-   "link_fieldname": "daily_activity",
+   "link_fieldname": "amended_from",
    "parent_doctype": "Situation Report",
    "table_fieldname": "linked_activities"
   }
  ],
- "modified": "2026-08-27 16:00:00.000000",
+ "modified": "2026-11-28 06:00:00.000000",
  "modified_by": "Administrator",
  "module": "Reconnaissance",
  "name": "Daily Activities",
@@ -478,17 +503,6 @@
    "read": 1,
    "report": 1,
    "role": "Evaluation User",
-   "share": 1,
-   "write": 1
-  },
-  {
-   "create": 1,
-   "email": 1,
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "Evaluation",
    "share": 1,
    "write": 1
   },

@@ -65,11 +65,6 @@
  "index_web_pages_for_search": 1,
  "links": [
   {
-   "group": "Targets",
-   "link_doctype": "Target",
-   "link_fieldname": "insulation"
-  },
-  {
    "group": "Observations",
    "link_doctype": "Daily Activities",
    "link_fieldname": "insulation"
@@ -85,7 +80,7 @@
    "link_fieldname": "insulations"
   }
  ],
- "modified": "2026-08-26 17:15:00.000000",
+ "modified": "2026-11-28 06:00:00.000000",
  "modified_by": "Administrator",
  "module": "Reconnaissance",
  "name": "Insulation",
@@ -123,15 +118,6 @@
    "read": 1,
    "report": 1,
    "role": "Evaluation User",
-   "share": 1
-  },
-  {
-   "email": 1,
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "Evaluation",
    "share": 1
   }
  ],

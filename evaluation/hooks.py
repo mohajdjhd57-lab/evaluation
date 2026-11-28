@@ -1,6 +1,6 @@
 # Copyright (c) 2026, Aljahmi and contributors
 # For license information, please see license.txt
-"""Evaluation - enemy reconnaissance app for Frappe Framework v16.
+"""Evaluation - enemy reconnaissance app for Frappe Framework v15.
 
 Modules
 -------
@@ -11,6 +11,11 @@ Targeting        Targets, CARVER/BDA analysis, target categories
 Operations       Operations orders, intel, situation reports, threat, casualties
 Personnel        Persons under evaluation, ranks, affiliations, dependents
 """
+
+from __future__ import annotations
+
+import json
+import pathlib
 
 app_name = "evaluation"
 app_title = "Evaluation"
@@ -40,13 +45,46 @@ doctype_list_js = {
 	"Daily Activities": "public/js/list/daily_activities_list.js",
 }
 
+
+# ---------------------------------------------------------------------------
+# DocType class overrides
+# ---------------------------------------------------------------------------
+override_doctype_class = {
+	# a Query Report must not 500 when the user leaves every filter empty
+	"Report": ["evaluation.overrides.EvaluationReport"],
+}
+
+
 # ---------------------------------------------------------------------------
 # Document events
 # ---------------------------------------------------------------------------
-doc_events = {
-	"*": {
-		"validate": "evaluation.utils.validate_common_rules",
-	},
+def _shipped_doctypes() -> tuple[str, ...]:
+	"""DocType names that live in this app, read from the tree.
+
+	No database and no site context: ``hooks.py`` is imported before a site is known, so
+	this has to work from files. The list exists because a ``doc_events["*"]`` entry runs
+	``validate_common_rules`` for **every** document of **every** installed app - ERPNext's
+	and HRMS's included - which is a real cost on a busy site for a rule that only ever
+	applies to this app's DocTypes.
+	"""
+	root = pathlib.Path(__file__).resolve().parent
+	names = []
+	for path in sorted(root.rglob("doctype/*/*.json")):
+		try:
+			meta = json.loads(path.read_text(encoding="utf-8"))
+		except (OSError, ValueError):  # pragma: no cover - a broken JSON fails preflight
+			continue
+		# ``doctype/<name>/test_records.json`` is a list, not a DocType definition
+		if isinstance(meta, dict) and meta.get("doctype") == "DocType" and meta.get("name"):
+			names.append(meta["name"])
+	return tuple(names)
+
+
+#: app-wide rules; every DocType of this app runs them before its own ``validate``
+COMMON_RULES = "evaluation.utils.validate_common_rules"
+
+#: DocType specific hooks on top of the app-wide ones
+_DOC_EVENT_HOOKS: dict[str, dict[str, str]] = {
 	"Evaluation Criteria": {
 		"validate": "evaluation.evaluation.doctype.evaluation_criteria.evaluation_criteria.validate_criteria",
 	},
@@ -72,8 +110,9 @@ doc_events = {
 		"validate": "evaluation.operations.doctype.intel_report.intel_report.validate_intel",
 	},
 	"Target": {
+		# validate_target() also writes the status log, so there is no on_update
+		# handler (that used to log every state change twice).
 		"validate": "evaluation.targeting.doctype.target.target.validate_target",
-		"on_update": "evaluation.targeting.doctype.target.target.log_status_change",
 	},
 	"Operation Order": {
 		"validate": "evaluation.operations.doctype.operation_order.operation_order.validate_operation",
@@ -90,7 +129,39 @@ doc_events = {
 	"Threat Assessment": {
 		"validate": "evaluation.operations.doctype.threat_assessment.threat_assessment.compute_threat",
 	},
+	# ------------------------------------------------------------------ access
+	# Row level permissions are cached per user; drop the cache as soon as the
+	# assignment can change so a revoked unit is revoked immediately.
+	"User": {
+		"on_update": "evaluation.permissions.clear_scope_cache",
+		"after_delete": "evaluation.permissions.clear_scope_cache",
+	},
+	"Evaluation Unit": {
+		"on_update": "evaluation.permissions.clear_scope_cache",
+		"on_trash": "evaluation.permissions.clear_scope_cache",
+	},
 }
+
+
+def _build_doc_events() -> dict[str, dict[str, list[str]]]:
+	"""Merge the app-wide rules with the DocType specific hooks.
+
+	Frappe composes every handler listed for an event (``Document.run_method`` walks
+	``doc_events[doctype][event]`` and then ``doc_events["*"][event]``), so the common
+	rules are a *list entry*, not a separate wildcard key: a wildcard would run for every
+	document of every app installed on the site.
+	"""
+	events: dict[str, dict[str, list[str]]] = {
+		doctype: {"validate": [COMMON_RULES]} for doctype in _shipped_doctypes()
+	}
+	for doctype, hooks_for_doctype in _DOC_EVENT_HOOKS.items():
+		merged = events.setdefault(doctype, {})
+		for event, handler in hooks_for_doctype.items():
+			merged.setdefault(event, []).append(handler)
+	return events
+
+
+doc_events = _build_doc_events()
 
 # ---------------------------------------------------------------------------
 # Scheduled tasks
@@ -118,16 +189,29 @@ ROLE_HIERARCHY = {
 	"Evaluation Logistics Officer": ("Evaluation User",),
 }
 
+# Row level security: a user assigned to one Evaluation Unit must not see (or
+# open) records of another unit.  ``evaluation.permissions.UNIT_SCOPED`` is the
+# single source of truth; the functions are generated from it.
+_UNIT_SCOPED = {
+	"Daily Activities": "daily_activities",
+	"Evaluation Score Card": "evaluation_score_card",
+	"Casualty Report": "casualty_report",
+	"Intel Report": "intel_report",
+	"Operation Order": "operation_order",
+	"Situation Report": "situation_report",
+	"Threat Assessment": "threat_assessment",
+	"Enemy Order of Battle": "enemy_order_of_battle",
+	"Force Arrangement": "force_arrangement",
+	"Personality": "personality",
+	"Target": "target",
+}
+
 permission_query_conditions = {
-	"Daily Activities": "evaluation.permissions.daily_activities_query",
-	"Intel Report": "evaluation.permissions.intel_report_query",
-	"Target": "evaluation.permissions.target_query",
+	doctype: f"evaluation.permissions.{slug}_query" for doctype, slug in _UNIT_SCOPED.items()
 }
 
 has_permission = {
-	"Daily Activities": "evaluation.permissions.has_activity_permission",
-	"Intel Report": "evaluation.permissions.has_intel_permission",
-	"Target": "evaluation.permissions.has_target_permission",
+	doctype: f"evaluation.permissions.has_{slug}_permission" for doctype, slug in _UNIT_SCOPED.items()
 }
 
 # ---------------------------------------------------------------------------
@@ -153,17 +237,82 @@ global_search_doctypes = {
 # ---------------------------------------------------------------------------
 fixtures = [
 	{"dt": "Role", "filters": [["name", "like", "Evaluation%"]]},
-	{"dt": "Workflow", "filters": [["document_type", "in", [
-		"Daily Activities", "Intel Report", "Target", "Operation Order",
-		"Situation Report", "Casualty Report", "Threat Assessment"]]]},
-	{"dt": "Workflow State"},
-	{"dt": "Workflow Action Master"},
-	{"dt": "Notification", "filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]]},
-	{"dt": "Dashboard", "filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]]},
-	{"dt": "Dashboard Chart", "filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]]},
-	{"dt": "Number Card", "filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]]},
-	{"dt": "Report", "filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]], ["is_standard", "=", "Yes"]]},
-	{"dt": "Print Format", "filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]]},
+	{
+		"dt": "Workflow",
+		"filters": [
+			[
+				"document_type",
+				"in",
+				[
+					"Daily Activities",
+					"Intel Report",
+					"Target",
+					"Operation Order",
+					"Situation Report",
+					"Casualty Report",
+					"Threat Assessment",
+				],
+			]
+		],
+	},
+	# only this app's states/actions - an unfiltered fixture would export every
+	# workflow state of every installed app
+	{
+		"dt": "Workflow State",
+		"filters": [
+			[
+				"name",
+				"in",
+				[
+					"Draft",
+					"Pending Review",
+					"Validated",
+					"Approved",
+					"Active",
+					"Rejected",
+					"Closed",
+					"Cancelled",
+				],
+			]
+		],
+	},
+	{
+		"dt": "Workflow Action Master",
+		"filters": [
+			[
+				"name",
+				"in",
+				["Submit for Review", "Validate", "Approve", "Reject", "Reopen", "Close", "Activate"],
+			]
+		],
+	},
+	{
+		"dt": "Notification",
+		"filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]],
+	},
+	{
+		"dt": "Dashboard",
+		"filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]],
+	},
+	{
+		"dt": "Dashboard Chart",
+		"filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]],
+	},
+	{
+		"dt": "Number Card",
+		"filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]],
+	},
+	{
+		"dt": "Report",
+		"filters": [
+			["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]],
+			["is_standard", "=", "Yes"],
+		],
+	},
+	{
+		"dt": "Print Format",
+		"filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]],
+	},
 ]
 
 # ---------------------------------------------------------------------------

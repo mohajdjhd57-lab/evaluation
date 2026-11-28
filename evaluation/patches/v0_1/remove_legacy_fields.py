@@ -25,12 +25,15 @@ def execute():
 	for doctype, fields in LEGACY.items():
 		if not frappe.db.table_exists(doctype):
 			continue
+		# never drop a field the current DocType JSON still declares
+		shipped = {df.get("fieldname") for df in frappe.get_meta(doctype).fields}
 		for field in fields:
+			if field in shipped:
+				continue
 			if frappe.db.has_column(doctype, field):
 				frappe.db.sql_ddl(f"ALTER TABLE `tab{doctype}` DROP COLUMN `{field}`")
 			frappe.db.delete("DocField", {"parent": doctype, "fieldname": field})
-			frappe.db.delete("Property Setter",
-							 {"doc_type": doctype, "field_name": field})
+			frappe.db.delete("Property Setter", {"doc_type": doctype, "field_name": field})
 			frappe.db.delete("Custom Field", {"dt": doctype, "fieldname": field})
 			print(f"  dropped {doctype}.{field}")
 

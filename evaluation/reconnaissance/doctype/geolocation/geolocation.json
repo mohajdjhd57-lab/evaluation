@@ -12,6 +12,16 @@
  "field_order": [
   "name1",
   "address",
+  "latitude",
+  "longitude",
+  "mgrs",
+  "column_break_coords",
+  "coordinate_system",
+  "verification_status",
+  "section_break_source",
+  "raw_text",
+  "source_activity",
+  "source_activities",
   "column_break_zblr",
   "date",
   "section_break_bepc",
@@ -33,6 +43,67 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Address"
+  },
+  {
+   "fieldname": "latitude",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Latitude",
+   "precision": "8"
+  },
+  {
+   "fieldname": "longitude",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Longitude",
+   "precision": "8"
+  },
+  {
+   "fieldname": "mgrs",
+   "fieldtype": "Data",
+   "label": "MGRS"
+  },
+  {
+   "fieldname": "column_break_coords",
+   "fieldtype": "Column Break",
+   "label": null
+  },
+  {
+   "default": "degrees",
+   "fieldname": "coordinate_system",
+   "fieldtype": "Select",
+   "label": "Coordinate System",
+   "options": "degrees\nMGRS\nUTM\ntext"
+  },
+  {
+   "default": "Unverified",
+   "fieldname": "verification_status",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Verification Status",
+   "options": "\nUnverified\nUnder Review\nVerified"
+  },
+  {
+   "fieldname": "section_break_source",
+   "fieldtype": "Section Break",
+   "label": null
+  },
+  {
+   "fieldname": "raw_text",
+   "fieldtype": "Small Text",
+   "label": "Raw Text"
+  },
+  {
+   "fieldname": "source_activity",
+   "fieldtype": "Link",
+   "label": "Source Activity",
+   "options": "Daily Activities"
+  },
+  {
+   "fieldname": "source_activities",
+   "fieldtype": "Small Text",
+   "label": "All Source Activities",
+   "read_only": 1
   },
   {
    "fieldname": "map",
@@ -60,7 +131,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-01 05:32:15.547574",
+ "modified": "2026-11-28 06:00:00.000000",
  "modified_by": "Administrator",
  "module": "Reconnaissance",
  "name": "Geolocation",
@@ -78,6 +149,41 @@
    "role": "System Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "role": "Evaluation Manager",
+   "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "Evaluation Commander",
+   "write": 0
+  },
+  {
+   "create": 1,
+   "delete": 0,
+   "read": 1,
+   "role": "Evaluation Intel Officer",
+   "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "Evaluation Ops Officer",
+   "write": 0
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "read": 1,
+   "role": "Evaluation User",
+   "write": 0
   }
  ],
  "row_format": "Dynamic",

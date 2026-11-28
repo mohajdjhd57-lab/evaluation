@@ -1,10 +1,11 @@
 # Copyright (c) 2026, Aljahmi and contributors
 # For license information, please see license.txt
+"""Entity Match Candidate - a possible match shown to the reviewer."""
+
 from __future__ import annotations
-import frappe
-from frappe import _
+
 from frappe.model.document import Document
 
 
 class EntityMatchCandidate(Document):
-    pass
+	"""Read-mostly record; matching is scored by the Activity Processing Engine."""

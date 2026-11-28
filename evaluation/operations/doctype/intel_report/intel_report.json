@@ -27,6 +27,7 @@
   "column_break_yqfq",
   "source_type",
   "credibility",
+  "confidence_score",
   "subject",
   "reliability",
   "observed_force",
@@ -70,6 +71,14 @@
    "fieldtype": "Select",
    "label": "Credibility",
    "options": "\n1\n2\n3\n4\n5\n6"
+  },
+  {
+   "description": "Computed from reliability x credibility",
+   "fieldname": "confidence_score",
+   "fieldtype": "Percent",
+   "label": "Confidence Score",
+   "no_copy": 1,
+   "read_only": 1
   },
   {
    "fieldname": "subject",
@@ -154,7 +163,7 @@
    "fieldname": "source_daily_activity",
    "fieldtype": "Link",
    "label": "Source Daily Activity",
-   "options": "Linked Activities",
+   "options": "Daily Activities",
    "read_only": 1,
    "search_index": 1
   },
@@ -225,7 +234,7 @@
   {
    "group": "Targets",
    "link_doctype": "Target",
-   "link_fieldname": "source"
+   "link_fieldname": "intel_source"
   },
   {
    "group": "Observations",
@@ -233,7 +242,7 @@
    "link_fieldname": "auto_intel_report"
   }
  ],
- "modified": "2026-08-27 16:00:30.460840",
+ "modified": "2026-11-28 06:00:00.000000",
  "modified_by": "Administrator",
  "module": "Operations",
  "name": "Intel Report",
@@ -274,15 +283,6 @@
    "role": "Evaluation User",
    "share": 1,
    "write": 1
-  },
-  {
-   "email": 1,
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "Evaluation",
-   "share": 1
   },
   {
    "amend": 1,

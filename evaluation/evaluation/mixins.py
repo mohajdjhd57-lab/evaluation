@@ -31,12 +31,43 @@ class CodeMixin:
 
 	#: characters that are transliterated before falling back to the raw text
 	TRANSLITERATION = {
-		"أ": "a", "إ": "e", "آ": "a", "ا": "a", "ب": "b", "ت": "t", "ث": "th",
-		"ج": "j", "ح": "h", "خ": "kh", "د": "d", "ذ": "dh", "ر": "r", "ز": "z",
-		"س": "s", "ش": "sh", "ص": "s", "ض": "d", "ط": "t", "ظ": "z", "ع": "a",
-		"غ": "gh", "ف": "f", "ق": "q", "ك": "k", "ل": "l", "م": "m", "ن": "n",
-		"ه": "h", "و": "w", "ي": "y", "ى": "a", "ة": "h", "ء": "", "ئ": "e",
-		"ؤ": "o", "ـ": "",
+		"أ": "a",
+		"إ": "e",
+		"آ": "a",
+		"ا": "a",
+		"ب": "b",
+		"ت": "t",
+		"ث": "th",
+		"ج": "j",
+		"ح": "h",
+		"خ": "kh",
+		"د": "d",
+		"ذ": "dh",
+		"ر": "r",
+		"ز": "z",
+		"س": "s",
+		"ش": "sh",
+		"ص": "s",
+		"ض": "d",
+		"ط": "t",
+		"ظ": "z",
+		"ع": "a",
+		"غ": "gh",
+		"ف": "f",
+		"ق": "q",
+		"ك": "k",
+		"ل": "l",
+		"م": "m",
+		"ن": "n",
+		"ه": "h",
+		"و": "w",
+		"ي": "y",
+		"ى": "a",
+		"ة": "h",
+		"ء": "",
+		"ئ": "e",
+		"ؤ": "o",
+		"ـ": "",
 	}
 
 	@staticmethod
@@ -85,15 +116,18 @@ class MasterRecord(CodeMixin, Document):
 			if self.get(self.active_field) is None:
 				self.set(self.active_field, 1)
 
-	def before_delete(self):
-		if not self.prevent_delete_if_linked:
-			return
-		self.guard_against_links()
-
 	def on_trash(self):
 		# Frappe already blocks deletion of linked documents in most cases; the
 		# explicit check below produces a friendly message instead of a raw DB error.
 		self.guard_against_links()
+
+		# ``Document`` in v15 defines no ``on_trash`` at all - only ``NestedSet`` does
+		# (it removes the subtree).  A bare ``super().on_trash()`` therefore raises
+		# ``AttributeError: 'super' object has no attribute 'on_trash'`` on every
+		# non-tree master record, so call the parent only when one exists.
+		parent_on_trash = getattr(super(), "on_trash", None)
+		if parent_on_trash is not None:
+			parent_on_trash()
 
 	# ---------------------------------------------------------------- helpers
 	def guard_against_links(self):

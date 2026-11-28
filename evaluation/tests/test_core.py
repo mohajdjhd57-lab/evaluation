@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils import nowdate, nowtime
+from frappe.utils import nowdate
 
 from evaluation.utils import clamp, haversine_km, mask_coordinates, pct, weighted_average
 
@@ -82,34 +82,87 @@ class TestScoreCardEngine(FrappeTestCase):
 			safe_eval("__import__('os').system('echo hacked')", {})
 
 	def tearDown(self):
-		frappe.delete_doc("Evaluation Criteria", self.criterion.name, force=1,
-						  ignore_permissions=True)
+		frappe.delete_doc("Evaluation Criteria", self.criterion.name, force=1, ignore_permissions=True)
 
 
 class TestTargetLogic(FrappeTestCase):
-	def test_priority_score_bands(self):
-		from evaluation.targeting.doctype.target.target import compute_priority_score
+	"""The priority score is a weighted sum of four 0-1 dimensions.
+
+	``target.WEIGHTS``: CARVER 0.45, confidence 0.25, source reliability 0.20,
+	freshness 0.10 (their sum is asserted to be 1 in
+	``test_scoring_and_matching.TestTargetScoring.test_weights_are_a_distribution``).
+	The earlier version of this test set ``confidence = "Probable"`` and a
+	``priority`` attribute; neither exists on Target (the Select holds
+	High/Medium/Low and there is no manual priority field), so every score came out
+	at 50.0 and the band assertion failed against a document that could not be saved.
+	"""
+
+	CARVER_CRITERIA = (
+		"Criticality",
+		"Accessibility",
+		"Recuperability",
+		"Vulnerability",
+		"Effect",
+		"Recognizability",
+	)
+
+	def _target(self, score, confidence=None, reliability=None):
 		from frappe.model.document import Document
 
-		class FakeTarget(Document):
-			def __init__(self, priority, carver):
-				super().__init__({"doctype": "Target"})
-				self.priority = priority
-				self.confidence = "Probable"
-				self.carver_lines = carver
+		doc = Document({"doctype": "Target"})
+		doc.carver_lines = [
+			frappe._dict(criterion=criterion, score=score) for criterion in self.CARVER_CRITERIA
+		]
+		doc.confidence = confidence
+		doc.source_reliability = reliability
+		return doc
 
-		strong = [frappe._dict(criterion=c, score=5) for c in
-				  ("Criticality", "Accessibility", "Recuperability",
-				   "Vulnerability", "Effect", "Recognizability")]
-		weak = [frappe._dict(criterion=c, score=1) for c in
-				("Criticality", "Accessibility", "Recuperability",
-				 "Vulnerability", "Effect", "Recognizability")]
+	def test_priority_score_composition(self):
+		"""Exact value, so a weights change cannot pass unnoticed."""
+		from evaluation.targeting.doctype.target.target import compute_priority_score
 
-		critical = compute_priority_score(FakeTarget("Critical", strong))
-		low = compute_priority_score(FakeTarget("Low", weak))
+		# 0.45 carver + 0.25 confidence + 0.20 reliability + 0.10 * 0.5 freshness
+		# (no intel_source -> the neutral 0.5 freshness ratio)
+		perfect = self._target(score=5, confidence="High", reliability="A")
+		self.assertAlmostEqual(compute_priority_score(perfect), 95.0, places=2)
+
+	def test_priority_score_bands(self):
+		from evaluation.targeting.doctype.target.target import (
+			compute_priority_score,
+			priority_range_for,
+		)
+
+		critical = compute_priority_score(self._target(score=5, confidence="High", reliability="A"))
+		low = compute_priority_score(self._target(score=1, confidence="Low", reliability="F"))
 		self.assertGreater(critical, low)
 		self.assertGreaterEqual(critical, 90)
 		self.assertLessEqual(low, 39)
+		self.assertEqual(priority_range_for(critical), "Critical")
+		self.assertEqual(priority_range_for(low), "Low")
+
+	def test_unrated_sourcing_cannot_reach_critical(self):
+		"""A strong target nobody can vouch for is High at best, not Critical."""
+		from evaluation.targeting.doctype.target.target import (
+			compute_priority_score,
+			priority_range_for,
+		)
+
+		unrated = compute_priority_score(self._target(score=5))
+		self.assertAlmostEqual(unrated, 50.0, places=2)  # 45 carver + 5 freshness
+		self.assertEqual(priority_range_for(unrated), "Medium")
+
+	def test_unknown_vocabulary_scores_zero(self):
+		"""A value outside the Select options is not silently credited."""
+		from evaluation.targeting.doctype.target.target import (
+			CONFIDENCE_SCORE,
+			RELIABILITY_SCORE,
+			compute_priority_score,
+		)
+
+		self.assertNotIn("Probable", CONFIDENCE_SCORE)
+		self.assertNotIn("Z", RELIABILITY_SCORE)
+		odd = self._target(score=5, confidence="Probable", reliability="Z")
+		self.assertAlmostEqual(compute_priority_score(odd), 50.0, places=2)
 
 	def test_threat_scale(self):
 		from evaluation.operations.doctype.threat_assessment.threat_assessment import (

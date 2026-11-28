@@ -193,16 +193,9 @@
    "group": "Targets",
    "link_doctype": "Target",
    "link_fieldname": "operation_order"
-  },
-  {
-   "group": "Forces",
-   "link_doctype": "Force Arrangement",
-   "link_fieldname": "force_arrangement",
-   "parent_doctype": "Operation Order",
-   "table_fieldname": "assigned_forces"
   }
  ],
- "modified": "2026-10-12 01:15:19.939972",
+ "modified": "2026-11-28 06:00:00.000000",
  "modified_by": "Administrator",
  "module": "Operations",
  "name": "Operation Order",
@@ -243,15 +236,6 @@
    "role": "Evaluation User",
    "share": 1,
    "write": 1
-  },
-  {
-   "email": 1,
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "Evaluation",
-   "share": 1
   },
   {
    "amend": 1,

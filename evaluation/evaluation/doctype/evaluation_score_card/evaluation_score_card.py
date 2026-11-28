@@ -84,9 +84,7 @@ def validate_subject(doc):
 
 	subject = doc.get(expected)
 	if not subject:
-		frappe.throw(
-			_("Please select the {0} this score card evaluates").format(_(doc.subject_type))
-		)
+		frappe.throw(_("Please select the {0} this score card evaluates").format(_(doc.subject_type)))
 
 	# clear the other subject links so the record stays unambiguous
 	for field in ("personality", "army_chief", "force_arrangement"):
@@ -232,15 +230,19 @@ def refresh_ranking(doc, method=None):
 			previous = row.total_score
 		if row.name == doc.name:
 			if flt(doc.rank) != rank:
-				frappe.db.set_value("Evaluation Score Card", doc.name, "rank", rank,
-									update_modified=False)
+				frappe.db.set_value("Evaluation Score Card", doc.name, "rank", rank, update_modified=False)
 			return
 
 
 @frappe.whitelist()
-def build_score_card(subject_type: str, subject: str, criteria_group: str,
-					 evaluation_unit: str, period_from: str | None = None,
-					 period_to: str | None = None) -> str:
+def build_score_card(
+	subject_type: str,
+	subject: str,
+	criteria_group: str,
+	evaluation_unit: str,
+	period_from: str | None = None,
+	period_to: str | None = None,
+) -> str:
 	"""Create a draft score card pre-filled from a criteria group."""
 	if not frappe.db.exists("Evaluation Criteria Group", criteria_group):
 		frappe.throw(_("Criteria Group {0} does not exist").format(criteria_group))
@@ -268,9 +270,7 @@ def build_score_card(subject_type: str, subject: str, criteria_group: str,
 	group = frappe.get_doc("Evaluation Criteria Group", criteria_group)
 	if group.applies_to != subject_type:
 		frappe.throw(
-			_("Group {0} applies to {1}, not {2}").format(
-				criteria_group, group.applies_to, subject_type
-			)
+			_("Group {0} applies to {1}, not {2}").format(criteria_group, group.applies_to, subject_type)
 		)
 
 	for line in group.criteria_lines:

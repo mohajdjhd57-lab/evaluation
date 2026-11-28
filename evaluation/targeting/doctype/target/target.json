@@ -30,6 +30,8 @@
   "bda_lines",
   "section_break_status",
   "status_log",
+  "evaluation_unit",
+  "operation_order",
   "workflow_state",
   "amended_from"
  ],
@@ -73,6 +75,10 @@
    "label": "Time Sensitive Target (TST)"
   },
   {
+   "fieldname": "column_break_target",
+   "fieldtype": "Column Break"
+  },
+  {
    "fieldname": "geolocation",
    "fieldtype": "Link",
    "label": "Geolocation",
@@ -92,6 +98,11 @@
    "fieldname": "mgrs",
    "fieldtype": "Data",
    "label": "MGRS Coordinates"
+  },
+  {
+   "fieldname": "section_break_analysis",
+   "fieldtype": "Section Break",
+   "label": "Priority Score"
   },
   {
    "fieldname": "priority_score",
@@ -127,16 +138,31 @@
    "options": "Intel Report"
   },
   {
+   "fieldname": "section_break_carver",
+   "fieldtype": "Section Break",
+   "label": "CARVER Lines"
+  },
+  {
    "fieldname": "carver_lines",
    "fieldtype": "Table",
    "label": "CARVER Analysis Lines",
    "options": "Target Carver Line"
   },
   {
+   "fieldname": "section_break_bda",
+   "fieldtype": "Section Break",
+   "label": "BDA Lines"
+  },
+  {
    "fieldname": "bda_lines",
    "fieldtype": "Table",
    "label": "BDA Assessment Lines",
    "options": "Target Bda Line"
+  },
+  {
+   "fieldname": "section_break_status",
+   "fieldtype": "Section Break",
+   "label": "Status Log"
   },
   {
    "fieldname": "status_log",
@@ -146,20 +172,40 @@
    "read_only": 1
   },
   {
+   "fieldname": "evaluation_unit",
+   "fieldtype": "Link",
+   "ignore_user_permissions": 1,
+   "in_standard_filter": 1,
+   "label": "Evaluation Unit",
+   "options": "Evaluation Unit",
+   "print_hide": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "Set when the target is added to an operation order",
+   "fieldname": "operation_order",
+   "fieldtype": "Link",
+   "label": "Operation Order",
+   "no_copy": 1,
+   "options": "Operation Order",
+   "read_only": 1
+  },
+  {
    "fieldname": "workflow_state",
    "fieldtype": "Link",
+   "hidden": 1,
    "label": "Workflow State",
    "options": "Workflow State",
-   "read_only": 1,
-   "hidden": 1
+   "read_only": 1
   },
   {
    "fieldname": "amended_from",
    "fieldtype": "Link",
+   "hidden": 1,
    "label": "Amended From",
    "options": "Target",
-   "read_only": 1,
-   "hidden": 1
+   "read_only": 1
   }
  ],
  "istable": 0,
@@ -167,10 +213,10 @@
   {
    "group": "Targets",
    "link_doctype": "Target",
-   "link_fieldname": "target_name"
+   "link_fieldname": "amended_from"
   }
  ],
- "modified": "2026-11-04 00:00:00.000000",
+ "modified": "2026-11-28 06:00:00.000000",
  "modified_by": "Administrator",
  "module": "Targeting",
  "name": "Target",

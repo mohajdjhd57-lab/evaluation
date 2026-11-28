@@ -24,9 +24,7 @@ def execute():
 	for doctype, series in FIXES.items():
 		if not frappe.db.table_exists(doctype):
 			continue
-		df = frappe.db.get_value(
-			"DocField", {"parent": doctype, "fieldname": "naming_series"}, "fieldname"
-		)
+		df = frappe.db.get_value("DocField", {"parent": doctype, "fieldname": "naming_series"}, "fieldname")
 		if not df:
 			continue
 		frappe.db.sql(

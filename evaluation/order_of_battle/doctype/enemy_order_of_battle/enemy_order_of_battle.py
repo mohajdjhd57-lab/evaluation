@@ -11,19 +11,21 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
-from frappe.model.document import Document
 from frappe.utils import cint, flt
+from frappe.utils.nestedset import NestedSet
 
 from evaluation.evaluation.mixins import CodeMixin
 
 VALID_CONFIDENCE = ("Confirmed", "Probable", "Doubtful")
 
 
-class EnemyOrderofBattle(CodeMixin, Document):
+class EnemyOrderOfBattle(CodeMixin, NestedSet):
 	def validate(self):
 		validate_ob(self, None)
 
 	def on_update(self):
+		# NestedSet.on_update() maintains lft/rgt; it must run first
+		super().on_update()
 		roll_up_strength(self)
 
 	@frappe.whitelist()
@@ -59,12 +61,11 @@ def validate_ob(doc, method=None):
 		)
 
 	if doc.parent_enemy_ob:
-		parent_group = frappe.db.get_value(
-			"Enemy Order of Battle", doc.parent_enemy_ob, "is_group"
-		)
+		parent_group = frappe.db.get_value("Enemy Order of Battle", doc.parent_enemy_ob, "is_group")
 		if not cint(parent_group):
-			frappe.db.set_value("Enemy Order of Battle", doc.parent_enemy_ob, "is_group", 1,
-								update_modified=False)
+			frappe.db.set_value(
+				"Enemy Order of Battle", doc.parent_enemy_ob, "is_group", 1, update_modified=False
+			)
 
 
 def roll_up_strength(doc):
@@ -78,8 +79,9 @@ def roll_up_strength(doc):
 	)
 	total = sum(cint(c.estimated_strength) for c in children)
 	if total and cint(doc.estimated_strength) != total:
-		frappe.db.set_value("Enemy Order of Battle", doc.name, "estimated_strength", total,
-							update_modified=False)
+		frappe.db.set_value(
+			"Enemy Order of Battle", doc.name, "estimated_strength", total, update_modified=False
+		)
 
 
 @frappe.whitelist()
@@ -102,5 +104,10 @@ def import_orbat(rows: list[dict]):
 		doc.flags.ignore_permissions = True
 		doc.insert()
 		created += 1
-	frappe.db.commit()
 	return created
+
+
+# Frappe resolves a controller by stripping spaces and hyphens from the DocType
+# name only, so "Enemy Order of Battle" maps to EnemyOrderofBattle (lowercase
+# "of").  Keep the readable class name and expose the name Frappe looks for.
+EnemyOrderofBattle = EnemyOrderOfBattle

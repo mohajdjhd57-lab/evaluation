@@ -16,15 +16,16 @@ downstream records (the link is stored back on the activity).
 
 from __future__ import annotations
 
+import json
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, cstr, flt, getdate, now_datetime, nowdate
+from frappe.utils import cint, flt, getdate, now_datetime, nowdate
 
-from evaluation.utils import CONFIDENCE_LEVELS
 
 from evaluation.activity_processing_engine import (
-    process_activity,
+	process_activity,
 )
 
 
@@ -76,16 +77,17 @@ def validate_activity(doc, method=None):
 		doc.today = getdate(doc.start_of_event).strftime("%A")
 
 	# one observation per (unit, day, topic) keeps the timeline clean
-	duplicate = frappe.db.exists(
-		"Daily Activities",
-		{
-			"military_division": doc.military_division,
-			"start_of_event": doc.start_of_event,
-			"the_topic": doc.the_topic,
-			"name": ("!=", doc.name),
-			"docstatus": ("<", 2),
-		},
-	)
+	duplicate_filters = {
+		"military_division": doc.military_division,
+		"start_of_event": doc.start_of_event,
+		"the_topic": doc.the_topic,
+		"docstatus": ("<", 2),
+	}
+	if doc.name:
+		# only exclude *this* document when it already exists; "name != NULL"
+		# would never match and silently disabled the check for new documents
+		duplicate_filters["name"] = ("!=", doc.name)
+	duplicate = frappe.db.exists("Daily Activities", duplicate_filters)
 	if duplicate:
 		frappe.throw(
 			_("An observation for {0} on {1} with the same topic already exists: {2}").format(
@@ -114,9 +116,7 @@ def validate_activity(doc, method=None):
 	if doc.readiness_changes:
 		total_adjustment = sum(flt(r.adjustment) for r in doc.readiness_changes)
 		if total_adjustment:
-			doc.augmentation_and_reduction_div = (
-				"Enhanced" if total_adjustment > 0 else "Reduced"
-			)
+			doc.augmentation_and_reduction_div = "Enhanced" if total_adjustment > 0 else "Reduced"
 
 
 # ---------------------------------------------------------------------------
@@ -129,15 +129,19 @@ def after_submit_activity(doc, method=None):
 	# --- Activity Processing Engine: extract entities and queue for review ---
 	try:
 		process_activity(doc)
-	except Exception as exc:
-		frappe.log_error(f"Activity Processing Engine failed for {doc.name}: {exc}", "Evaluation Engine")
+	except Exception:
+		frappe.log_error(
+			title=f"Evaluation: activity processing failed for {doc.name}",
+			message=frappe.get_traceback(),
+		)
 
 	if cint(doc.generates_intel):
 		report = doc.auto_intel_report
 		if not report or not frappe.db.exists("Intel Report", report):
 			report = _make_intel_report(doc)
-			frappe.db.set_value("Daily Activities", doc.name, "auto_intel_report", report,
-								update_modified=False)
+			frappe.db.set_value(
+				"Daily Activities", doc.name, "auto_intel_report", report, update_modified=False
+			)
 
 	if cint(doc.generates_target):
 		_make_target(doc, silent=True)
@@ -153,28 +157,22 @@ def update_observed_unit(doc):
 
 	change = doc.augmentation_and_reduction_div
 	if change in ("Enhanced", "Reduced"):
-		current = flt(
-			frappe.db.get_value("Force Arrangement", doc.military_division, "strength_pct") or 100
-		)
-		delta = flt(
-			sum(flt(r.adjustment) for r in doc.readiness_changes)
-		) if doc.readiness_changes else 5.0
+		current = flt(frappe.db.get_value("Force Arrangement", doc.military_division, "strength_pct") or 100)
+		delta = flt(sum(flt(r.adjustment) for r in doc.readiness_changes)) if doc.readiness_changes else 5.0
 		new_strength = max(0.0, min(100.0, current + (delta if change == "Enhanced" else -abs(delta))))
 		values["strength_pct"] = round(new_strength, 2)
 
-	frappe.db.set_value("Force Arrangement", doc.military_division, values,
-						update_modified=False)
+	frappe.db.set_value("Force Arrangement", doc.military_division, values, update_modified=False)
 
 
 def on_cancel_activity(doc, method=None):
 	"""Reverse the link on the observed unit so no stale pointers remain."""
 	if doc.military_division:
-		unit = frappe.db.get_value(
-			"Force Arrangement", doc.military_division, "last_daily_activity"
-		)
+		unit = frappe.db.get_value("Force Arrangement", doc.military_division, "last_daily_activity")
 		if unit == doc.name:
 			frappe.db.set_value(
-				"Force Arrangement", doc.military_division,
+				"Force Arrangement",
+				doc.military_division,
 				{"last_daily_activity": None},
 				update_modified=False,
 			)
@@ -183,7 +181,30 @@ def on_cancel_activity(doc, method=None):
 # ---------------------------------------------------------------------------
 # Downstream document creation
 # ---------------------------------------------------------------------------
+def _coordinates(spread_map) -> tuple[float | None, float | None]:
+	"""Read ``(latitude, longitude)`` out of a Geolocation value.
+
+	``Daily Activities.spread_map`` is a *Geolocation fieldtype* (a JSON blob),
+	not a link, so parsing it is required; a plain link name is also accepted.
+	"""
+	if not spread_map:
+		return None, None
+
+	if isinstance(spread_map, str) and spread_map.strip().startswith("{"):
+		try:
+			payload = json.loads(spread_map)
+		except ValueError:
+			return None, None
+		return flt(payload.get("latitude")) or None, flt(payload.get("longitude")) or None
+
+	row = frappe.db.get_value("Geolocation", spread_map, ["latitude", "longitude"], as_dict=True)
+	if row:
+		return row.latitude, row.longitude
+	return None, None
+
+
 def _make_intel_report(doc) -> str:
+	latitude, longitude = _coordinates(doc.spread_map)
 	report = frappe.new_doc("Intel Report")
 	report.update(
 		{
@@ -194,12 +215,8 @@ def _make_intel_report(doc) -> str:
 			"subject": doc.the_topic,
 			"enemy_unit": None,
 			"observed_force": doc.military_division,
-			"latitude": doc.spread_map and frappe.db.get_value(
-				"Geolocation", doc.spread_map, "latitude"
-			) or None,
-			"longitude": doc.spread_map and frappe.db.get_value(
-				"Geolocation", doc.spread_map, "longitude"
-			) or None,
+			"latitude": latitude,
+			"longitude": longitude,
 			"governorate": doc.governorate_name,
 			"directorate": doc.directorate_name,
 			"insulation": doc.insulation,
@@ -223,27 +240,19 @@ def _make_target(doc, silent: bool = False) -> str:
 	target = frappe.new_doc("Target")
 	target.update(
 		{
-			"target_name": doc.the_topic,
-			"governorate": doc.governorate_name,
-			"directorate": doc.directorate_name,
-			"insulation": doc.insulation,
-			"assigned_unit": doc.military_division,
-			"priority": "Medium",
-			"confidence": "Probable",
-			"evaluation_unit": doc.evaluation_unit,
-			"source": doc.auto_intel_report,
-			"valid_from": doc.date,
+			"target_name": doc.the_topic or doc.name,
+			"priority_range": "Medium",
+			"confidence": "Medium",
+			"source_reliability": "C",
+			"intel_source": doc.auto_intel_report,
 		}
 	)
 	target.flags.ignore_permissions = True
 	target.insert()
-	frappe.db.set_value("Daily Activities", doc.name, "linked_target", target.name,
-						update_modified=False)
+	frappe.db.set_value("Daily Activities", doc.name, "linked_target", target.name, update_modified=False)
 	if not silent:
 		frappe.msgprint(
-			_("Draft target {0} created").format(
-				f'<a href="/app/target/{target.name}">{target.name}</a>'
-			),
+			_("Draft target {0} created").format(f'<a href="/app/target/{target.name}">{target.name}</a>'),
 			alert=True,
 		)
 	return target.name
@@ -252,21 +261,3 @@ def _make_target(doc, silent: bool = False) -> str:
 # ---------------------------------------------------------------------------
 # Scheduled / bulk helpers
 # ---------------------------------------------------------------------------
-def flag_missing_observations(days: int = 3):
-	"""Notify when a high priority unit had no observation for ``days`` days."""
-	rows = frappe.db.sql(
-		"""
-		SELECT name, name_div, last_observed
-		FROM `tabForce Arrangement`
-		WHERE is_group = 0
-		  AND IFNULL(last_observed, '2000-01-01') < DATE_SUB(NOW(), INTERVAL %s DAY)
-		""",
-		(days,),
-		as_dict=True,
-	)
-	for row in rows:
-		frappe.publish_realtime(
-			"eval:observation_stale",
-			{"unit": row.name, "unit_name": row.name_div, "last_observed": row.last_observed},
-		)
-	return rows

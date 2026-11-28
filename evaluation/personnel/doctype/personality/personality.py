@@ -15,15 +15,15 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
-from frappe.model.document import Document
 from frappe.utils import cint, cstr, getdate, nowdate
+from frappe.utils.nestedset import NestedSet
 
 from evaluation.evaluation.mixins import CodeMixin
 
 VALID_STATUS = ("Active", "Inactive", "Suspended", "Left")
 
 
-class Personality(CodeMixin, Document):
+class Personality(CodeMixin, NestedSet):
 	def validate(self):
 		set_full_name(self, None)
 		self.personality_name = self.personality_name or self.get_full_name()
@@ -43,10 +43,13 @@ class Personality(CodeMixin, Document):
 
 def set_full_name(doc, method=None):
 	"""Compose the display name from salutation + name parts."""
-	doc.personality_name = doc.get_full_name() if hasattr(doc, "get_full_name") else " ".join(
-		cstr(part) for part in (doc.salutation, doc.first_name, doc.middle_name, doc.last_name)
-		if part
-	).strip()
+	doc.personality_name = (
+		doc.get_full_name()
+		if hasattr(doc, "get_full_name")
+		else " ".join(
+			cstr(part) for part in (doc.salutation, doc.first_name, doc.middle_name, doc.last_name) if part
+		).strip()
+	)
 
 
 def set_personnel_code(doc, method=None):
@@ -87,7 +90,8 @@ def get_org_chart(personality: str, depth: int = 3):
 		if level > depth or not frappe.db.exists("Personality", name):
 			return None
 		row = frappe.db.get_value(
-			"Personality", name,
+			"Personality",
+			name,
 			["name", "personality_name", "rank_name", "image", "evaluation_unit"],
 			as_dict=True,
 		)

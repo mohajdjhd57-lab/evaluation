@@ -3,7 +3,7 @@
  "allow_import": 1,
  "autoname": "DRD-.YYYY.#####",
  "creation": "2026-11-04 00:00:00.000000",
- "description": "سجل القرارات المتخذة من قبل المراجعين على عناصر طابور المراجعة.",
+ "description": "Decisions taken by reviewers on review queue items.",
  "doctype": "DocType",
  "editable_grid": 1,
  "engine": "InnoDB",
@@ -24,7 +24,7 @@
    "fieldname": "review_queue",
    "fieldtype": "Link",
    "in_list_view": 1,
-   "label": "عنصر المراجعة",
+   "label": "Review Item",
    "options": "Data Review Queue",
    "reqd": 1,
    "read_only": 1
@@ -32,58 +32,58 @@
   {
    "fieldname": "item_type",
    "fieldtype": "Data",
-   "label": "نوع العنصر",
+   "label": "Item Type",
    "read_only": 1
   },
   {
    "fieldname": "entity_name",
    "fieldtype": "Data",
-   "label": "اسم الكيان",
+   "label": "Entity Name",
    "read_only": 1
   },
   {
    "fieldname": "source_activity",
    "fieldtype": "Link",
-   "label": "النشاط المصدر",
+   "label": "Source Activity",
    "options": "Daily Activities",
    "read_only": 1
   },
   {
    "fieldname": "proposed_value",
    "fieldtype": "Small Text",
-   "label": "القيمة المقترحة",
+   "label": "Proposed Value",
    "read_only": 1
   },
   {
    "fieldname": "decision",
    "fieldtype": "Select",
    "in_list_view": 1,
-   "label": "القرار",
+   "label": "Decision",
    "options": "\nApproved\nRejected\nMerged\nArchived",
    "reqd": 1
   },
   {
    "fieldname": "final_value",
    "fieldtype": "Small Text",
-   "label": "القيمة النهائية"
+   "label": "Final Value"
   },
   {
    "fieldname": "decided_by",
    "fieldtype": "Link",
-   "label": "تم اتخاذ القرار بواسطة",
+   "label": "Decided By",
    "options": "User",
    "read_only": 1
   },
   {
    "fieldname": "decided_on",
    "fieldtype": "Datetime",
-   "label": "تاريخ القرار",
+   "label": "Decided On",
    "read_only": 1
   },
   {
    "fieldname": "notes",
    "fieldtype": "Small Text",
-   "label": "ملاحظات"
+   "label": "Notes"
   }
  ],
  "istable": 0,

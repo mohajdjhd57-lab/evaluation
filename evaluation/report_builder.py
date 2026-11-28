@@ -16,6 +16,8 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
+from evaluation.desk_writer import save_standard_doc
+
 # ---------------------------------------------------------------------------
 # Report specifications
 # ---------------------------------------------------------------------------
@@ -43,8 +45,12 @@ REPORT_SPECS = [
 			ORDER BY `Average Score` DESC
 		""",
 		"filters": [
-			{"fieldname": "evaluation_unit", "label": "Evaluation Unit",
-			 "fieldtype": "Link", "options": "Evaluation Unit"},
+			{
+				"fieldname": "evaluation_unit",
+				"label": "Evaluation Unit",
+				"fieldtype": "Link",
+				"options": "Evaluation Unit",
+			},
 			{"fieldname": "from_date", "label": "From Date", "fieldtype": "Date"},
 			{"fieldname": "to_date", "label": "To Date", "fieldtype": "Date"},
 		],
@@ -77,8 +83,12 @@ REPORT_SPECS = [
 			ORDER BY `Strength Pct` DESC
 		""",
 		"filters": [
-			{"fieldname": "evaluation_unit", "label": "Evaluation Unit",
-			 "fieldtype": "Link", "options": "Evaluation Unit"},
+			{
+				"fieldname": "evaluation_unit",
+				"label": "Evaluation Unit",
+				"fieldtype": "Link",
+				"options": "Evaluation Unit",
+			},
 		],
 		"columns": [],
 	},
@@ -131,8 +141,12 @@ REPORT_SPECS = [
 		"filters": [
 			{"fieldname": "from_date", "label": "From Date", "fieldtype": "Date"},
 			{"fieldname": "to_date", "label": "To Date", "fieldtype": "Date"},
-			{"fieldname": "evaluation_unit", "label": "Evaluation Unit",
-			 "fieldtype": "Link", "options": "Evaluation Unit"},
+			{
+				"fieldname": "evaluation_unit",
+				"label": "Evaluation Unit",
+				"fieldtype": "Link",
+				"options": "Evaluation Unit",
+			},
 		],
 		"columns": [],
 	},
@@ -184,8 +198,12 @@ REPORT_SPECS = [
 			ORDER BY fa.lft
 		""",
 		"filters": [
-			{"fieldname": "evaluation_unit", "label": "Evaluation Unit",
-			 "fieldtype": "Link", "options": "Evaluation Unit"},
+			{
+				"fieldname": "evaluation_unit",
+				"label": "Evaluation Unit",
+				"fieldtype": "Link",
+				"options": "Evaluation Unit",
+			},
 			{"fieldname": "is_group", "label": "Include Groups", "fieldtype": "Check"},
 		],
 		"columns": [],
@@ -245,8 +263,12 @@ REPORT_SPECS = [
 			ORDER BY ll.days_of_supply ASC
 		""",
 		"filters": [
-			{"fieldname": "evaluation_unit", "label": "Evaluation Unit",
-			 "fieldtype": "Link", "options": "Evaluation Unit"},
+			{
+				"fieldname": "evaluation_unit",
+				"label": "Evaluation Unit",
+				"fieldtype": "Link",
+				"options": "Evaluation Unit",
+			},
 		],
 		"columns": [],
 	},
@@ -261,7 +283,7 @@ REPORT_SPECS = [
 				t.name                         AS `Target`,
 				t.target_name                  AS `Target Name`,
 				t.target_type                  AS `Type`,
-				t.priority                     AS `Priority`,
+				t.priority_range               AS `Priority`,
 				MAX(CASE WHEN cl.criterion = 'Criticality'     THEN cl.score END) AS `Criticality`,
 				MAX(CASE WHEN cl.criterion = 'Accessibility'   THEN cl.score END) AS `Accessibility`,
 				MAX(CASE WHEN cl.criterion = 'Recuperability'  THEN cl.score END) AS `Recuperability`,
@@ -272,16 +294,17 @@ REPORT_SPECS = [
 			FROM `tabTarget` t
 			LEFT JOIN `tabTarget Carver Line` cl ON cl.parent = t.name
 			WHERE t.docstatus < 2
-			  AND (%(evaluation_unit)s IS NULL OR t.evaluation_unit = %(evaluation_unit)s)
-			  AND (%(priority)s IS NULL OR t.priority = %(priority)s)
+			  AND (%(priority_range)s IS NULL OR t.priority_range = %(priority_range)s)
 			GROUP BY t.name
 			ORDER BY `CARVER Total` DESC
 		""",
 		"filters": [
-			{"fieldname": "evaluation_unit", "label": "Evaluation Unit",
-			 "fieldtype": "Link", "options": "Evaluation Unit"},
-			{"fieldname": "priority", "label": "Priority", "fieldtype": "Select",
-			 "options": "\nCritical\nHigh\nMedium\nLow"},
+			{
+				"fieldname": "priority_range",
+				"label": "Priority",
+				"fieldtype": "Select",
+				"options": "\nCritical\nHigh\nMedium\nLow",
+			},
 		],
 		"columns": [],
 	},
@@ -319,16 +342,15 @@ REPORT_SPECS = [
 		"report_type": "Query Report",
 		"query": """
 			SELECT
-				t.priority                     AS `Priority`,
+				t.priority_range               AS `Priority`,
 				t.workflow_state               AS `Status`,
 				COUNT(*)                       AS `Targets`,
-				SUM(CASE WHEN t.no_strike = 1 THEN 1 ELSE 0 END) AS `No Strike`,
-				SUM(CASE WHEN t.restrike_recommended = 1 THEN 1 ELSE 0 END) AS `Restrike`,
+				SUM(CASE WHEN t.is_tst = 1 THEN 1 ELSE 0 END) AS `Time Sensitive`,
 				ROUND(AVG(t.priority_score), 1) AS `Avg Score`
 			FROM `tabTarget` t
 			WHERE t.docstatus < 2
-			GROUP BY t.priority, t.workflow_state
-			ORDER BY FIELD(t.priority, 'Critical','High','Medium','Low'), t.workflow_state
+			GROUP BY t.priority_range, t.workflow_state
+			ORDER BY FIELD(t.priority_range, 'Critical','High','Medium','Low'), t.workflow_state
 		""",
 		"filters": [],
 		"columns": [],
@@ -369,7 +391,7 @@ REPORT_SPECS = [
 				sr.evaluation_unit             AS `Unit`,
 				COUNT(DISTINCT snl.force_arrangement) AS `Units Reported`,
 				ROUND(AVG(snl.strength_pct), 1) AS `Avg Strength Pct`,
-				COUNT(DISTINCT sal.daily_activity)    AS `Linked Activities`
+				COUNT(DISTINCT sal.linked_activity)   AS `Linked Activities`
 			FROM `tabSituation Report` sr
 			LEFT JOIN `tabSituation Snapshot Line` snl ON snl.parent = sr.name
 			LEFT JOIN `tabSituation Activity Link` sal ON sal.parent = sr.name
@@ -461,10 +483,18 @@ REPORT_SPECS = [
 			ORDER BY p.personality_name
 		""",
 		"filters": [
-			{"fieldname": "evaluation_unit", "label": "Evaluation Unit",
-			 "fieldtype": "Link", "options": "Evaluation Unit"},
-			{"fieldname": "status", "label": "Status", "fieldtype": "Select",
-			 "options": "\nActive\nInactive\nSuspended\nLeft"},
+			{
+				"fieldname": "evaluation_unit",
+				"label": "Evaluation Unit",
+				"fieldtype": "Link",
+				"options": "Evaluation Unit",
+			},
+			{
+				"fieldname": "status",
+				"label": "Status",
+				"fieldtype": "Select",
+				"options": "\nActive\nInactive\nSuspended\nLeft",
+			},
 		],
 		"columns": [],
 	},
@@ -487,43 +517,102 @@ REPORT_SPECS = [
 		"filters": [],
 		"columns": [],
 	},
+	# ------------------------------------------------- Activity Processing Engine
+	{
+		"report_name": "Activity Intelligence Report",
+		"module": "Activity Processing Engine",
+		"ref_doctype": "Daily Activities",
+		"report_type": "Script Report",
+		"description": "Extracted entities and their review status for every observation in scope.",
+		"query": "",
+		"filters": [
+			{"fieldname": "from_date", "label": "From Date", "fieldtype": "Date"},
+			{"fieldname": "to_date", "label": "To Date", "fieldtype": "Date"},
+			{
+				"fieldname": "unit",
+				"label": "Observed Unit",
+				"fieldtype": "Link",
+				"options": "Force Arrangement",
+			},
+			{"fieldname": "extracted", "label": "Extracted", "fieldtype": "Check"},
+		],
+		"columns": [],
+	},
+	# ------------------------------------------------------------ Data Review Center
+	{
+		"report_name": "Data Review Queue Report",
+		"module": "Data Review Center",
+		"ref_doctype": "Data Review Queue",
+		"report_type": "Script Report",
+		"description": "Every review item awaiting a human decision.",
+		"query": "",
+		"filters": [
+			{
+				"fieldname": "status",
+				"label": "Status",
+				"fieldtype": "Select",
+				"options": "\nPending Review\nApproved\nRejected\nMerged\nArchived",
+			},
+			{
+				"fieldname": "item_type",
+				"label": "Entity Type",
+				"fieldtype": "Select",
+				"options": "\nPersonality\nLocation\nForce Unit\nOrganization\nEvent\nOther",
+			},
+			{"fieldname": "from_date", "label": "Created After", "fieldtype": "Date"},
+		],
+		"columns": [],
+	},
 ]
 
 
 # ---------------------------------------------------------------------------
 # Builder
 # ---------------------------------------------------------------------------
+#: roles every report is visible to; the specs may override with ``roles``
+DEFAULT_ROLES = ("System Manager", "Evaluation Manager")
+
+
 def build_reports():
-	"""Create / refresh every Query Report shipped with the app."""
+	"""Create / refresh every report shipped with the app.
+
+	Both report types are written the same way; the only difference is that a Query
+	Report carries ``query`` and a Script Report carries the module path of its
+	``.py`` file (Frappe resolves ``<module>/report/<snake>/<snake>.py`` from ``module``).
+	The declared ``filters`` and ``roles`` are written too - a report without them
+	shows a bare table with no way to filter it.
+	"""
 	created, updated = 0, 0
 	for spec in REPORT_SPECS:
 		values = {
 			"report_name": spec["report_name"],
 			"ref_doctype": spec["ref_doctype"],
-			"report_type": "Query Report",
+			"report_type": spec.get("report_type", "Query Report"),
 			"module": spec["module"],
-			"is_standard": "Yes",
-			"query": spec["query"].strip(),
+			# not standard: standard records are exported into the app tree in developer mode
+			"is_standard": "No",
+			"query": (spec.get("query") or "").strip(),
+			"description": spec.get("description") or "",
 			"disabled": 0,
+			"filters": [
+				{
+					"doctype": "Report Filter",
+					"fieldname": flt["fieldname"],
+					"label": flt.get("label") or flt["fieldname"],
+					"fieldtype": flt.get("fieldtype", "Data"),
+					"options": flt.get("options") or "",
+					"mandatory": 1 if flt.get("mandatory") else 0,
+					"default": flt.get("default") or "",
+				}
+				for flt in spec.get("filters") or []
+			],
+			"roles": [{"doctype": "Has Role", "role": role} for role in spec.get("roles", DEFAULT_ROLES)],
 		}
-		try:
-			if frappe.db.exists("Report", spec["report_name"]):
-				doc = frappe.get_doc("Report", spec["report_name"])
-				doc.update(values)
-				doc.flags.ignore_permissions = True
-				doc.flags.ignore_links = True
-				doc.save(ignore_permissions=True)
-				updated += 1
-			else:
-				doc = frappe.get_doc({"doctype": "Report", **values})
-				doc.flags.ignore_permissions = True
-				doc.insert(ignore_permissions=True, set_name=spec["report_name"])
-				created += 1
-		except Exception as exc:  # noqa: BLE001
-			frappe.log_error(
-				title=f"Evaluation: report {spec['report_name']}", message=str(exc)
-			)
-			print(f"  ! {spec['report_name']}: {exc}")
+		result = save_standard_doc("Report", spec["report_name"], values)
+		if result == "created":
+			created += 1
+		else:
+			updated += 1
 	frappe.db.commit()
 	print(_("Reports: {0} created, {1} updated").format(created, updated))
 
@@ -543,6 +632,22 @@ def run_report(report_name: str, filters: dict | None = None):
 		raw = (filters or {}).get(flt["fieldname"])
 		values[flt["fieldname"]] = raw or None
 
+	if spec.get("report_type") == "Script Report":
+		# a script report has no ``query``: its own execute() builds the rows
+		columns, rows = _script_report_execute(spec)(values)
+		return {"columns": columns, "result": rows}
+
 	rows = frappe.db.sql(spec["query"], values, as_dict=True)
 	columns = list(rows[0].keys()) if rows else []
 	return {"columns": columns, "result": rows}
+
+
+def _script_report_execute(spec: dict):
+	"""Resolve ``<module>/report/<snake>/<snake>.py::execute`` for a Script Report."""
+	module_folder = spec["module"].lower().replace(" ", "_")
+	snake = spec["report_name"].lower().replace(" ", "_")
+	path = f"evaluation.{module_folder}.report.{snake}.{snake}.execute"
+	execute = frappe.get_attr(path)
+	if not callable(execute):
+		frappe.throw(_("Report {0} has no execute() at {1}").format(spec["report_name"], path))
+	return execute

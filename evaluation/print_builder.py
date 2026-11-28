@@ -7,6 +7,8 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
+from evaluation.desk_writer import save_standard_doc
+
 BASE_STYLE = """
 <style>
 	.print-format { font-family: "Inter", "Segoe UI", sans-serif; font-size: 10pt; }
@@ -38,12 +40,12 @@ PRINT_FORMATS = [
 			<div class="grid">
 				<div class="cell"><div class="label">Target ID</div><div class="value">{{ doc.name }}</div></div>
 				<div class="cell"><div class="label">Type</div><div class="value">{{ doc.target_type or "-" }}</div></div>
-				<div class="cell"><div class="label">Priority</div><div class="value">{{ doc.priority }} ({{ doc.priority_score }})</div></div>
+				<div class="cell"><div class="label">Priority</div><div class="value">{{ doc.priority_range }} ({{ doc.priority_score }})</div></div>
 				<div class="cell"><div class="label">Confidence</div><div class="value">{{ doc.confidence or "-" }}</div></div>
 				<div class="cell"><div class="label">Easting / Northing</div><div class="value">{{ doc.latitude or "-" }}, {{ doc.longitude or "-" }}</div></div>
 				<div class="cell"><div class="label">MGRS</div><div class="value">{{ doc.mgrs or "-" }}</div></div>
-				<div class="cell"><div class="label">Governorate</div><div class="value">{{ doc.governorate or "-" }}</div></div>
-				<div class="cell"><div class="label">Directorate</div><div class="value">{{ doc.directorate or "-" }}</div></div>
+				<div class="cell"><div class="label">Intel Source</div><div class="value">{{ doc.intel_source or "-" }}</div></div>
+				<div class="cell"><div class="label">Workflow State</div><div class="value">{{ doc.workflow_state or "-" }}</div></div>
 			</div>
 
 			<h2>CARVER Analysis</h2>
@@ -179,30 +181,36 @@ PRINT_FORMATS = [
 ]
 
 
+def _module_of(doctype: str) -> str:
+	"""Module that owns *doctype* (falls back to Evaluation when the DocType is elsewhere)."""
+	module = getattr(frappe.get_meta(doctype), "module", None)
+	return module or "Evaluation"
+
+
 def build_print_formats():
-	created = 0
+	"""Create or refresh every print format shipped with the app."""
+	created, updated = 0, 0
 	for spec in PRINT_FORMATS:
-		if frappe.db.exists("Print Format", spec["name"]):
-			continue
-		try:
-			html = BASE_STYLE + spec["html"].replace(
-				"{{ classification_bar }}",
-				'<div class="classification">HANDLE VIA SECURE CHANNELS</div>',
-			)
-			frappe.get_doc(
-				{
-					"doctype": "Print Format",
-					"name": spec["name"],
-					"doc_type": spec["doc_type"],
-					"module": "Evaluation",
-					"standard": "Yes",
-					"print_format_type": "Jinja",
-					"html": html,
-					"custom_format": 0,
-				}
-			).insert(ignore_permissions=True, set_name=spec["name"])
+		html = BASE_STYLE + spec["html"].replace(
+			"{{ classification_bar }}",
+			'<div class="classification">HANDLE VIA SECURE CHANNELS</div>',
+		)
+		values = {
+			"doc_type": spec["doc_type"],
+			# the module of the DocType it prints, so the desk files it where a user looks
+			"module": _module_of(spec["doc_type"]),
+			# not standard: standard records are exported into the app tree in developer mode
+			"standard": "No",
+			"print_format_type": "Jinja",
+			"html": html,
+			"custom_format": 0,
+		}
+
+		result = save_standard_doc("Print Format", spec["name"], values)
+		if result == "created":
 			created += 1
-		except Exception as exc:  # noqa: BLE001
-			frappe.log_error(title=f"Evaluation print format {spec['name']}", message=str(exc))
+		else:
+			updated += 1
 	frappe.db.commit()
+	print(_("Print formats: {0} created, {1} updated").format(created, updated))
 	return created

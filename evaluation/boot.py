@@ -15,8 +15,7 @@ def boot_session(bootinfo):
 	bootinfo.evaluation = {
 		"units": units,
 		"can_view_coordinates": can_view_precise_coordinates(),
-		"default_unit": frappe.defaults.get_user_default("evaluation_unit")
-		or (units[0] if units else None),
+		"default_unit": frappe.defaults.get_user_default("evaluation_unit") or (units[0] if units else None),
 		"postures": frappe.get_all(
 			"Combat Posture",
 			filters={"is_active": 1},

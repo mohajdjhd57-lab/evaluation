@@ -1,12 +1,16 @@
 {
   "name": "evaluation",
   "version": "0.1.0",
-  "description": "Enemy reconnaissance: order of battle, daily observations, targets, and situation",
+  "description": "Enemy reconnaissance: order of battle, daily observations, targets and situation (Frappe v15)",
   "private": true,
   "scripts": {
     "build": "cd ../frappe && node esbuild --production --apps evaluation",
     "watch": "cd ../frappe && node esbuild --watch --apps evaluation"
   },
   "dependencies": {},
-  "devDependencies": {}
+  "devDependencies": {},
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
 }

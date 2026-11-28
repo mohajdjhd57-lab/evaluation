@@ -51,9 +51,7 @@ def validate_criteria(doc, method=None):
 		},
 	)
 	if duplicate:
-		frappe.throw(
-			_("Criterion {0} already exists for {1}").format(doc.criterion_name, doc.applies_to)
-		)
+		frappe.throw(_("Criterion {0} already exists for {1}").format(doc.criterion_name, doc.applies_to))
 
 
 def invalidate_criteria_cache():
@@ -67,16 +65,20 @@ def get_criteria_for(applies_to: str) -> list[dict]:
 		"Evaluation Criteria",
 		filters={"applies_to": applies_to, "is_active": 1},
 		fields=[
-			"name", "criterion_name", "criterion_type", "weight",
-			"max_value", "formula_expression", "description",
+			"name",
+			"criterion_name",
+			"criterion_type",
+			"weight",
+			"max_value",
+			"formula_expression",
+			"description",
 		],
 		order_by="weight desc",
 	)
 
 
 @frappe.whitelist()
-def test_expression(expression: str, value: float = 0, max_value: float = 100,
-					weight: float = 1):
+def test_expression(expression: str, value: float = 0, max_value: float = 100, weight: float = 1):
 	"""Evaluate a formula criterion without saving it (used by the desk editor).
 
 	Returns the normalised ratio (0-1) plus the intermediate values so the user

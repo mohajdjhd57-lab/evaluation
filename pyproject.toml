@@ -3,12 +3,22 @@ name = "evaluation"
 authors = [
     { name = "Aljahmi", email = "gihadalgahmi@gmail.com" }
 ]
-description = "Enemy reconnaissance: order of battle, daily observations, targets, and situation"
-requires-python = ">=3.14,<3.15"
+description = "Enemy reconnaissance: order of battle, daily observations, targets and situation awareness (Frappe v15)"
 readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11,<3.15"
 dynamic = ["version"]
+classifiers = [
+    "Framework :: Frappe",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: POSIX",
+]
 dependencies = [
-    # Frappe is provided by the bench framework, not installed from PyPI here.
+    # Frappe itself is provided by the bench, never installed from PyPI here.
 ]
 
 [build-system]
@@ -18,8 +28,43 @@ build-backend = "flit_core.buildapi"
 [tool.flit.module]
 name = "evaluation"
 
+# ---------------------------------------------------------------------------
+# bench: which framework version this app is written against
+# ---------------------------------------------------------------------------
 [tool.bench.frappe-dependencies]
-frappe = ">=16.0.0,<17.0.0"
+frappe = ">=15.0.0,<16.0.0"
 
 [tool.bench.dev-dependencies]
 # package_name = "~=1.1.0"
+
+# ---------------------------------------------------------------------------
+# linting: correctness rules only, on purpose (see docs/OVERHAUL-PLAN.md)
+# ---------------------------------------------------------------------------
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = [
+    "evaluation/public",
+    "evaluation/translations",
+    "*.json",
+]
+
+[tool.ruff.lint]
+select = [
+    "E4",  # import style
+    "E7",  # statements
+    "E9",  # syntax / runtime errors
+    "F",   # pyflakes (undefined names, unused imports, ...)
+]
+ignore = [
+    "E501",  # line length is the formatter's job
+]
+
+[tool.ruff.lint.per-file-ignores]
+"evaluation/tests/*" = ["F401"]
+"evaluation/**/test_*.py" = ["F401", "F811"]
+
+[tool.ruff.format]
+indent-style = "tab"
+quote-style = "double"
+docstring-code-format = false

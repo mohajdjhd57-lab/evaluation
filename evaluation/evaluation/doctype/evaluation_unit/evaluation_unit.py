@@ -11,10 +11,12 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
+from frappe.utils.nestedset import NestedSet
+
 from evaluation.evaluation.mixins import MasterRecord
 
 
-class EvaluationUnit(MasterRecord):
+class EvaluationUnit(MasterRecord, NestedSet):
 	title_field = "unit_name"
 	active_field = "is_default"
 	prevent_delete_if_linked = True
@@ -29,8 +31,7 @@ class EvaluationUnit(MasterRecord):
 				pluck="name",
 			)
 			for other in others:
-				frappe.db.set_value("Evaluation Unit", other, "is_default", 0,
-									update_modified=False)
+				frappe.db.set_value("Evaluation Unit", other, "is_default", 0, update_modified=False)
 
 		if self.abbreviation:
 			self.abbreviation = self.abbreviation.strip().upper()[:10]
@@ -40,9 +41,7 @@ class EvaluationUnit(MasterRecord):
 			)
 			if duplicate:
 				frappe.throw(
-					_("Abbreviation {0} is already used by {1}").format(
-						self.abbreviation, duplicate
-					)
+					_("Abbreviation {0} is already used by {1}").format(self.abbreviation, duplicate)
 				)
 
 

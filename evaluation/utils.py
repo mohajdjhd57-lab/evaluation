@@ -15,14 +15,11 @@ from typing import Iterable
 import frappe
 from frappe import _
 from frappe.utils import (
-	add_days,
 	cint,
 	cstr,
 	flt,
 	get_datetime,
 	getdate,
-	now_datetime,
-	time_diff_in_seconds,
 )
 
 # ---------------------------------------------------------------------------
@@ -39,6 +36,19 @@ PRIORITY_SCORE_RANGE = {"Critical": (90, 100), "High": (70, 89), "Medium": (40, 
 
 CHILD_TABLE_FIELDS = {"Table", "Table MultiSelect"}
 
+#: modules owned by this app - ``validate_common_rules`` is registered on ``"*"``
+#: in hooks.py, so it must ignore documents that belong to other apps.
+APP_MODULES = (
+	"Evaluation",
+	"Reconnaissance",
+	"Order Of Battle",
+	"Targeting",
+	"Operations",
+	"Personnel",
+	"Activity Processing Engine",
+	"Data Review Center",
+)
+
 
 # ---------------------------------------------------------------------------
 # Generic hooks (attached to "*" in hooks.py)
@@ -49,7 +59,14 @@ def validate_common_rules(doc, method=None):
 	* strips trailing spaces from text fields so joins stay reliable
 	* rejects dates in the impossible future (data entry mistakes)
 	* keeps ``is_active`` style flags sane
+
+	``hooks.py`` lists it as the first ``validate`` handler of every DocType this app
+	ships (``_build_doc_events``), so it does not run for other apps' documents. The
+	module guard is kept as a second line of defence.
 	"""
+	if getattr(doc.meta, "module", None) not in APP_MODULES:
+		return
+
 	for df in doc.meta.fields:
 		if df.fieldtype in ("Data", "Small Text") and isinstance(doc.get(df.fieldname), str):
 			value = doc.get(df.fieldname)
@@ -74,9 +91,7 @@ def get_force_display_name(force_arrangement: str | None) -> str:
 	"""Return ``Unit Name (echelon)`` for a Force Arrangement record."""
 	if not force_arrangement:
 		return ""
-	row = frappe.db.get_value(
-		"Force Arrangement", force_arrangement, ["name_div", "size_div"], as_dict=True
-	)
+	row = frappe.db.get_value("Force Arrangement", force_arrangement, ["name_div", "size_div"], as_dict=True)
 	if not row:
 		return force_arrangement
 	return f"{row.name_div}" + (f" ({row.size_div})" if row.size_div else "")
@@ -94,9 +109,7 @@ def get_readiness_color(value: float | None) -> str:
 
 def get_unit_strength(force_arrangement: str, as_of: str | None = None) -> float:
 	"""Current strength percentage of an observed enemy unit."""
-	return flt(
-		frappe.db.get_value("Force Arrangement", force_arrangement, "strength_pct") or 0
-	)
+	return flt(frappe.db.get_value("Force Arrangement", force_arrangement, "strength_pct") or 0)
 
 
 def mask_coordinates(value, precision: int = 3) -> str:
@@ -156,30 +169,16 @@ def weighted_average(pairs: Iterable[tuple[float, float]]) -> float:
 	return round(total / total_weight, 2) if total_weight else 0.0
 
 
-def days_between(later, earlier) -> int:
-	if not later or not earlier:
-		return 0
-	delta = get_datetime(later) - get_datetime(earlier)
-	return int(delta.total_seconds() // 86400)
+def fill_missing_filters(filters: dict, fieldnames) -> dict:
+	"""Give every declared report filter a value, defaulting to ``None``.
 
-
-def is_stale(last_seen, max_age_hours: int = 48) -> bool:
-	"""True when a record has not been refreshed within ``max_age_hours``."""
-	if not last_seen:
-		return True
-	return time_diff_in_seconds(now_datetime(), get_datetime(last_seen)) > max_age_hours * 3600
-
-
-def freshness_label(last_seen) -> str:
-	"""Human label used on lists / dashboards."""
-	if not last_seen:
-		return _("Never observed")
-	hours = int(time_diff_in_seconds(now_datetime(), get_datetime(last_seen)) // 3600)
-	if hours < 1:
-		return _("Fresh (under 1 hour)")
-	if hours < 24:
-		return _("{0} hours ago").format(hours)
-	return _("{0} days ago").format(hours // 24)
+	The desk only sends filters the user actually filled in (``query_report.js``), and
+	Frappe runs ``frappe.db.sql(self.query, filters)`` verbatim - a missing key is a
+	``KeyError`` and a 500 on the report page. Our queries read ``None`` as "not filtered".
+	"""
+	for fieldname in fieldnames:
+		filters.setdefault(fieldname, None)
+	return filters
 
 
 def haversine_km(lat1, lon1, lat2, lon2) -> float:
@@ -238,10 +237,17 @@ def get_dashboard_stats(evaluation_unit: str | None = None):
 		filters["evaluation_unit"] = evaluation_unit
 
 	unit_filter = {"evaluation_unit": evaluation_unit} if evaluation_unit else {}
+	# Target is not unit scoped on every site (the targeting board is global by
+	# design), so never add the filter unless the column exists
+	target_scope = (
+		{"evaluation_unit": evaluation_unit}
+		if evaluation_unit and frappe.db.has_column("Target", "evaluation_unit")
+		else {}
+	)
 
 	# Targets are driven by the Target Approval workflow, so "active" means an
 	# approved or submitted record rather than a plain ``status`` column.
-	active_target_filters = {**filters}
+	active_target_filters = {**target_scope, "docstatus": ("<", 2)}
 	if frappe.db.has_column("Target", "status"):
 		active_target_filters["status"] = "Active"
 	else:
@@ -251,7 +257,7 @@ def get_dashboard_stats(evaluation_unit: str | None = None):
 	live = {**unit_filter, "docstatus": ("<", 2)}
 
 	return {
-		"targets": frappe.db.count("Target", live),
+		"targets": frappe.db.count("Target", {**target_scope, "docstatus": ("<", 2)}),
 		"active_targets": frappe.db.count("Target", active_target_filters),
 		"daily_activities": frappe.db.count("Daily Activities", filters),
 		"open_intel": frappe.db.count("Intel Report", {**unit_filter, "docstatus": 0}),
@@ -263,7 +269,7 @@ def get_dashboard_stats(evaluation_unit: str | None = None):
 			"Threat Assessment", {**unit_filter, "overall_threat_level": "Critical"}
 		),
 		"critical_targets": frappe.db.count(
-			"Target", {**unit_filter, "priority": "Critical", "docstatus": ("<", 2)}
+			"Target", {**target_scope, "priority_range": "Critical", "docstatus": ("<", 2)}
 		),
 	}
 

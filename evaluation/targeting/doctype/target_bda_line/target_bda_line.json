@@ -37,7 +37,7 @@
    "fieldname": "linked_activity",
    "fieldtype": "Link",
    "label": "Linked Activity",
-   "options": "Linked Activities",
+   "options": "Daily Activities",
    "search_index": 1
   },
   {
