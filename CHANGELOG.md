@@ -28,6 +28,11 @@ project uses [Semantic Versioning](https://semver.org/).
 - `docs/AUDIT.md`, `docs/PROJECT_STATUS.md`, `docs/TECHNICAL_DEBT.md`, `docs/TESTING.md`.
 
 ### Fixed
+- Both report fixtures stored `filters` - a child table - as a JSON string, which made
+  `install-app` import 93% of the DocTypes and then fail with `TypeError: 'str' object
+  does not support item assignment`. They now carry a list of rows, and preflight gained
+  `check_fixture_shapes` (plus two fixture tests) so a string-encoded child table cannot
+  reach a bench again.
 - `patches.txt` moved from the repository root to `evaluation/patches.txt`. Bench's
   `is_frappe_app()` globs `<app>/*/patches.txt` one level deep, so the root-level file made
   `bench get-app` clone the app but drop it from `sites/apps.txt`; `bench build` then failed

@@ -15,7 +15,7 @@ Last updated: 2026-11-28.
 | WS | Scope | Status | Evidence / blocker |
 |---|---|---|---|
 | WS-0 | Repository baseline audit | **Verified** | `docs/AUDIT.md`: 19 findings, each with file, consequence, fix and verification |
-| WS-1 | Install / migrate / test on a real bench | **In progress - first run failed, cause found and fixed, re-run pending** | owner's bench (bench 5.31.0, site `frappe.com`, ERPNext + HRMS installed): `get-app` cloned, `bench build` failed and `install-app` said "App evaluation not in apps.txt" - root cause was `patches.txt` at the repo root, fixed in `evaluation/patches.txt` (AUDIT #21). Nothing has been installed yet; `migrate`, `run-tests` and `health_gate` are still unrun |
+| WS-1 | Install / migrate / test on a real bench | **In progress - three runs, three app-side blockers found and fixed, install not yet complete** | owner's bench (bench 5.31.0, site `frappe.com`, ERPNext + HRMS installed): `get-app` cloned, `bench build` failed and `install-app` said "App evaluation not in apps.txt" - root cause was `patches.txt` at the repo root, fixed in `evaluation/patches.txt` (AUDIT #21). Nothing has been installed yet; `migrate`, `run-tests` and `health_gate` are still unrun |
 | WS-2 | Install tooling & documentation | **Implemented + Tested** | `docs/INSTALL.md` (7 scenarios), `setup.py` idempotent hooks, `health.run_checks`, `scripts/preflight.py`, CI workflow (never executed) |
 | WS-3 | Architecture | **Implemented** | `docs/ARCHITECTURE.md`; engine / controllers / permissions / builders separated; single source of truth for desk surfaces |
 | WS-4 | Database & DocType integrity | **Implemented + Tested (static)**; one data-model defect resolved (`Army Chief`) | preflight: controller names, `NestedSet`, links, child tables, roles, field references, seed data, folders, patches. Runtime schema sync **unverified** |
@@ -113,6 +113,26 @@ agreed with the sandbox - `scripts/preflight.py` -> `79 DocTypes, 0 errors, 1 wa
 `scripts/run_offline_tests.py` -> `96 tests, OK`. That upgrades WS-8's static layer from
 "tested in the sandbox" to "verified on a v15 bench interpreter"; it says nothing about
 install/migrate, which had not run yet.
+
+### Third run: `install-app` reached the DocTypes and failed on a fixture shape
+
+With the bench healthy (`list-apps` clean, `apps.txt` repaired, 9 apps), `install-app
+evaluation` began syncing and failed at 93%:
+
+```
+Updating DocTypes for evaluation : [====93%]
+An error occurred while installing evaluation: 'str' object does not support item assignment
+```
+
+Cause: `Activity Intelligence Report` (and later `Data Review Queue Report`) stored
+`filters` - a **child table** (`Report Filter`) - as a JSON string. The importer does
+`doc.update(row)` → `extend(field, value)` → `append('[')`, so it walked the string
+character by character. Both fixtures now carry a list of rows; preflight's new
+`check_fixture_shapes` checks every shipped fixture's child tables, and two tests pin it
+(one fails on the real files if the string form returns, one on a synthetic fixture).
+
+The site is left with the app's DocTypes partially imported and **no** `evaluation` entry in
+`installed_apps`, so `install-app` has to be re-run after this fix.
 
 ### Second run (same day): the repair instruction was wrong
 

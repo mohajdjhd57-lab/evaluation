@@ -16,4 +16,5 @@ Last updated: 2026-11-28. Ordered by risk, not by effort.
 | 10 | `entity_extractor` uses spaces, the rest of the app tabs | hygiene | Low | cosmetic | include in the format pass |
 | 11 | Docs missing: `DATABASE.md`, `API.md`, `MODULES.md`, `DEPLOYMENT.md`, `TROUBLESHOOTING.md`, `MAINTENANCE.md`, `SECURITY.md` | documentation | Medium | must reflect verified behaviour, not intentions | write each after the corresponding workstream is verified |
 | 12 | No performance baseline | operations | Low | needs a seeded site | measure list views and reports on a site with ~50k observations |
+| 14 | `setup.insert_if_missing()` swallows `ValidationError` | robustness | Medium | seed rows are pre-validated by preflight, but a row that still fails at install is dropped with no trace | log each failure with `frappe.log_error` and print a summary at the end of `after_install`, then make it a hard failure once the bench run is green |
 | 13 | Portuguese/other locale catalogues absent | i18n | Low | only English + Arabic required today | add when a third locale is requested |

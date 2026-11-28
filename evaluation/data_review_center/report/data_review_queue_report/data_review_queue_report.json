@@ -5,7 +5,11 @@
  "disable_prepared_report": 1,
  "docstatus": 0,
  "doctype": "Report",
- "filters": "[{\"fieldname\": \"status\", \"label\": \"Status\", \"fieldtype\": \"Select\", \"options\": \"\\nPending Review\\nApproved\\nRejected\\nMerged\\nArchived\", \"width\": 120}, {\"fieldname\": \"item_type\", \"label\": \"Entity Type\", \"fieldtype\": \"Select\", \"options\": \"\\nPersonality\\nLocation\\nForce Unit\\nOrganization\\nEvent\\nOther\", \"width\": 120}, {\"fieldname\": \"from_date\", \"label\": \"Created After\", \"fieldtype\": \"Date\", \"width\": 100}]",
+ "filters": [
+  {"fieldname": "status", "label": "Status", "fieldtype": "Select", "options": "\nPending Review\nApproved\nRejected\nMerged\nArchived", "width": 120},
+  {"fieldname": "item_type", "label": "Entity Type", "fieldtype": "Select", "options": "\nPersonality\nLocation\nForce Unit\nOrganization\nEvent\nOther", "width": 120},
+  {"fieldname": "from_date", "label": "Created After", "fieldtype": "Date", "width": 100}
+ ],
  "idx": 0,
  "is_standard": "Yes",
  "module": "Data Review Center",

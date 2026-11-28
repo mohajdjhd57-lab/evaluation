@@ -71,6 +71,7 @@ class TestRepositoryIsClean(unittest.TestCase):
             ("check_hooks", (result,)),
             ("check_locale_files", (result,)),
             ("check_report_queries", (result, self.doctypes)),
+            ("check_fixture_shapes", (result, self.doctypes)),
             ("check_field_references", (result, self.doctypes)),
             ("check_seed_data", (result, self.doctypes)),
             ("check_record_folders", (result,)),
@@ -88,6 +89,17 @@ class TestRepositoryIsClean(unittest.TestCase):
 
     def test_expected_number_of_doctypes(self):
         self.assertGreaterEqual(len(self.doctypes), 79)
+
+    def test_report_fixtures_encode_child_tables_as_lists(self):
+        """A string ``filters`` makes install-app die at "'str' object ..."."""
+        paths = sorted((APP_ROOT / "evaluation").rglob("report/*/*.json"))
+        self.assertTrue(paths, "no report fixtures found")
+        for path in paths:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            self.assertIsInstance(data.get("filters"), list, path)
+            self.assertIsInstance(data.get("roles"), list, path)
+            for row in data["filters"]:
+                self.assertIsInstance(row, dict, path)
 
     def test_patches_txt_lives_inside_the_package(self):
         """bench only sees an app whose ``*/patches.txt`` is one level deep."""
@@ -217,6 +229,36 @@ class TestCheckersDetectDrift(unittest.TestCase):
         result = preflight.Result()
         preflight.check_patches(result, root=self.tmp)
         self.assertTrue(any("is missing" in error for error in result.errors), result.errors)
+
+    def test_string_encoded_child_table_is_reported(self):
+        folder = self.tmp / "probe" / "report" / "probe_report"
+        folder.mkdir(parents=True)
+        payload = {
+            "doctype": "Report",
+            "name": "Probe Report",
+            "report_type": "Script Report",
+            "filters": '[{"fieldname": "from_date"}]',
+            "roles": [{"role": "System Manager"}],
+        }
+        (folder / "probe_report.json").write_text(json.dumps(payload), encoding="utf-8")
+        result = preflight.Result()
+        preflight.check_fixture_shapes(result, {}, app_root=self.tmp)
+        self.assertTrue(any("child table" in error for error in result.errors), result.errors)
+
+    def test_list_encoded_child_table_passes(self):
+        folder = self.tmp / "probe" / "report" / "probe_report"
+        folder.mkdir(parents=True)
+        payload = {
+            "doctype": "Report",
+            "name": "Probe Report",
+            "report_type": "Script Report",
+            "filters": [{"fieldname": "from_date"}],
+            "roles": [{"role": "System Manager"}],
+        }
+        (folder / "probe_report.json").write_text(json.dumps(payload), encoding="utf-8")
+        result = preflight.Result()
+        preflight.check_fixture_shapes(result, {}, app_root=self.tmp)
+        self.assertEqual(result.errors, [])
 
     def test_js_field_reference_is_reported(self):
         js_path = self.tmp / "probe.js"

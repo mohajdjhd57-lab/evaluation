@@ -27,6 +27,7 @@ No bench, no database, ~0.3 s. It verifies what breaks at *install* time:
 | bundles | `app_include_js/css` bundle files ship with the app |
 | locales | `ar.csv` / `en.csv` are well formed |
 | report SQL | every `alias.column` exists, every `%(placeholder)s` has a filter, `ref_doctype` exists |
+| fixture shapes | every shipped fixture encodes child tables as lists, not JSON strings (`install-app` dies with `'str' object does not support item assignment` otherwise) |
 | field references | every field touched by Python (`self.x`, `doc.get("x")`, `self.append("x"`) or JS (`frm.doc.x`, `set_value`) exists in the DocType JSON |
 | seed data | every key in `setup_data.BOOTSTRAP_DOCS` exists; every workflow state role exists |
 | record folders | standard records sit in `<module>/<type>/<scrubbed name>/` |
@@ -42,7 +43,7 @@ Exit code is non-zero when a check fails, so CI blocks the merge.
 ## 2. Offline unit tests — `scripts/run_offline_tests.py`
 
 ```bash
-python scripts/run_offline_tests.py        # 109 tests
+python scripts/run_offline_tests.py        # 112 tests
 python scripts/run_offline_tests.py -v
 python scripts/run_offline_tests.py --pattern test_coordinates.py
 ```

@@ -17,7 +17,9 @@ mistakes that otherwise only show up at install time:
 7. dotted paths in ``hooks.py`` / ``scheduler_events`` that do not resolve;
 8. ``doctype_js`` / ``doctype_list_js`` files that do not exist;
 9. hooks that are registered on ``"*"`` and therefore run for every app.
-10. ``patches.txt`` at the repository root, which makes bench treat the app as
+10. fixtures whose child tables are encoded as JSON strings instead of lists
+    (the importer dies with "'str' object does not support item assignment");
+11. ``patches.txt`` at the repository root, which makes bench treat the app as
     not-an-app (``is_frappe_app`` globs ``<app>/*/patches.txt``).
 
 Usage::
@@ -46,6 +48,18 @@ APP_NAME = "evaluation"
 APP = ROOT / APP_NAME
 
 TEXT_SUFFIXES = {".py", ".js", ".json", ".md", ".css", ".html", ".txt", ".csv"}
+
+#: Child tables of core DocTypes this app ships fixtures for.  A fixture must
+#: carry them as a list of rows; a JSON string makes frappe's importer iterate
+#: characters and die with "'str' object does not support item assignment".
+CORE_CHILD_TABLES = {
+    "Report": {"filters", "columns", "roles"},
+    "Dashboard": {"charts", "cards"},
+    "Dashboard Chart": {"y_axis"},
+    "Workspace": {"links", "shortcuts", "charts", "cards", "number_cards", "custom_blocks", "quick_lists", "roles"},
+    "Module Onboarding": {"steps", "allow_roles"},
+    "Notification": {"recipients"},
+}
 
 #: DocTypes shipped by Frappe itself that this app is allowed to link to.
 CORE_DOCTYPES = {
@@ -398,6 +412,54 @@ QUERY_REPORT_STANDARD_FIELDS = {
     "name", "docstatus", "owner", "creation", "modified", "modified_by", "idx",
     "parent", "parenttype", "parentfield",
 }
+
+
+def check_fixture_shapes(result: Result, doctypes: dict[str, dict], app_root: Path | None = None) -> None:
+    """Shipped fixtures must encode child tables as lists, not JSON strings.
+
+    ``import_file`` builds the document with ``doc.update(row)``; for a Table
+    field Frappe calls ``extend``/``append`` on the value, so a string is walked
+    character by character and the install dies with
+    ``TypeError: 'str' object does not support item assignment``.  This is a
+    silent data-shape mistake that only ever appears during ``install-app``.
+    """
+    root = app_root or APP
+    for path in sorted(root.rglob("*.json")):
+        if "doctype" in path.parts:
+            continue  # DocType definitions have their own checks
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue  # check_encoding / check_syntax report these
+        if not isinstance(data, dict):
+            continue
+        doctype = data.get("doctype")
+        if not doctype or doctype == "DocType":
+            continue
+
+        if doctype in doctypes:
+            tables = {
+                field["fieldname"]
+                for field in doctypes[doctype].get("fields", [])
+                if field.get("fieldtype") in ("Table", "TableMultiSelect")
+            }
+        else:
+            tables = CORE_CHILD_TABLES.get(doctype, set())
+        if not tables:
+            continue
+
+        for fieldname in sorted(tables):
+            if fieldname not in data:
+                continue
+            value = data[fieldname]
+            if not isinstance(value, list):
+                result.error(
+                    f"{rel(path)}: {fieldname} is a child table of {doctype} but is a "
+                    f"{type(value).__name__}, not a list - the importer fails with "
+                    "'str' object does not support item assignment"
+                )
+            elif any(not isinstance(row, dict) for row in value):
+                result.error(f"{rel(path)}: {fieldname} rows must be objects")
 
 
 def check_report_queries(result: Result, doctypes: dict[str, dict]) -> None:
@@ -765,6 +827,7 @@ def main() -> int:
     check_hooks(result)
     check_locale_files(result)
     check_report_queries(result, doctypes)
+    check_fixture_shapes(result, doctypes)
     check_field_references(result, doctypes)
     check_seed_data(result, doctypes)
     check_record_folders(result)
