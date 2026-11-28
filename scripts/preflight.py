@@ -98,7 +98,10 @@ class Result:
 # helpers
 # ---------------------------------------------------------------------------
 def rel(path: Path) -> str:
-    return str(path.relative_to(ROOT))
+    try:
+        return str(Path(path).relative_to(ROOT))
+    except ValueError:  # a path outside the repository (used by the tests)
+        return str(path)
 
 
 def iter_text_files():
@@ -222,6 +225,25 @@ def check_controllers(result: Result, doctypes: dict[str, dict]) -> None:
             )
 
 
+def check_tree_metadata(result: Result, doctypes: dict[str, dict]) -> None:
+    """``lft``/``rgt`` only make sense for a tree DocType that is not a child table."""
+    for name, meta in doctypes.items():
+        fieldnames = {df.get("fieldname") for df in meta.get("fields", [])}
+        has_tree_columns = {"lft", "rgt"} <= fieldnames
+
+        if meta.get("is_tree") and not has_tree_columns:
+            result.error(
+                f"{name}: is_tree is set but the DocType does not declare lft/rgt - "
+                "NestedSet needs both columns"
+            )
+        if has_tree_columns and not meta.get("is_tree"):
+            kind = "child table" if meta.get("istable") else "DocType"
+            result.warn(
+                f"{name}: {kind} declares lft/rgt but is_tree is not set - the columns are "
+                "never maintained and confuse the tree rebuild command"
+            )
+
+
 def check_links(result: Result, doctypes: dict[str, dict]) -> None:
     known = set(doctypes) | CORE_DOCTYPES
     for name, meta in doctypes.items():
@@ -241,6 +263,14 @@ def check_links(result: Result, doctypes: dict[str, dict]) -> None:
                     result.error(
                         f"{name}.{df.get('fieldname')}: table target {option!r} is not a child table"
                     )
+            elif df["fieldtype"] == "Link" and doctypes.get(option, {}).get("istable"):
+                # a Link to a child table resolves to a row that has no permissions,
+                # no workflow and no autoname of its own - Frappe loads it as a document
+                # and fails.  This is how `Evaluation Score Card.army_chief` was broken.
+                result.error(
+                    f"{name}.{df.get('fieldname')}: Link target {option!r} is a child table, "
+                    "not a document DocType"
+                )
 
 
 def check_roles(result: Result, doctypes: dict[str, dict]) -> None:
@@ -405,6 +435,150 @@ def check_report_queries(result: Result, doctypes: dict[str, dict]) -> None:
             result.warn(f"report {label!r}: filter {unused!r} is not used in the query")
 
 
+#: fields Frappe adds to every DocType table (they never appear in the JSON)
+BASE_FIELDS = {
+    "name", "owner", "creation", "modified", "modified_by", "docstatus", "idx",
+    "parent", "parenttype", "parentfield", "amended_from", "doctype", "workflow_state",
+    "_user_tags", "_comments", "_assign", "_liked_by", "lft", "rgt", "old_parent",
+}
+
+#: Document methods/properties that look like field access when scanned naively
+DOCUMENT_MEMBERS = {
+    "flags", "meta", "_meta", "fields", "get", "set", "db_set", "append", "extend",
+    "save", "insert", "submit", "cancel", "delete", "reload", "run_method", "get_doc",
+    "check_permission", "has_permission", "notify_update", "get_title", "set_title_field",
+    "is_new", "load_doc", "get_parent", "parent_doc", "changed", "get_formatted",
+    "set_new_name", "add_child", "is_dirty", "document_type", "as_dict", "get_valid_dict",
+    "get_doc_before_save", "get_full_name", "add_comment", "add_seen", "add_viewed",
+    "has_value_changed", "get", "_action", "_original_values", "db_insert", "update",
+    "validate", "before_validate", "on_update", "after_insert", "on_submit", "on_cancel",
+    "on_trash", "before_save", "after_save", "before_insert", "after_delete", "name",
+}
+
+
+def _mixin_members() -> set[str]:
+    """Methods/properties provided by the shared mixins (inherited, not declared)."""
+    path = APP / "evaluation" / "mixins.py"
+    if not path.exists():
+        return set()
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, SyntaxError):
+        return set()
+    members: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            members.add(node.name)
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    members.add(target.id)
+    return members
+
+
+def _js_field_references(source: str) -> set[str]:
+    """``frm.doc.x``, ``frm.set_value("x", ...)``, ``frm.set_df_property("x", ...)``."""
+    found = set(re.findall(r"\b(?:frm|cur_frm)\.doc\.([A-Za-z_][A-Za-z0-9_]*)", source))
+    found |= set(re.findall(r"\bset_value\(\s*[\"']([A-Za-z_][A-Za-z0-9_]*)[\"']", source))
+    found |= set(re.findall(r"\bset_df_property\(\s*[\"']([A-Za-z_][A-Za-z0-9_]*)[\"']", source))
+    return found
+
+
+MIXIN_MEMBERS = _mixin_members()
+
+
+def check_field_references(result: Result, doctypes: dict[str, dict]) -> None:
+    """Cross-check every field the code touches against the DocType schema.
+
+    This is the contract that breaks silently in the other direction: Frappe
+    accepts ``doc.some_missing_field = x`` (the value is simply dropped) and only
+    fails much later, usually in a scheduled job nobody is watching.
+    """
+    # ------------------------------------------------------------------ python
+    for name, meta in doctypes.items():
+        json_path = meta["_path"]
+        py_path = json_path.with_suffix(".py")
+        if not py_path.exists():
+            continue
+        try:
+            source = py_path.read_text(encoding="utf-8")
+            tree = ast.parse(source)
+        except (UnicodeDecodeError, SyntaxError):
+            continue  # reported by check_syntax
+
+        fields = {df.get("fieldname") for df in meta.get("fields", [])} | BASE_FIELDS
+        inherited = DOCUMENT_MEMBERS | MIXIN_MEMBERS
+        local: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                local.add(node.name)
+                local |= {arg.arg for arg in node.args.args + node.args.kwonlyargs}
+            elif isinstance(node, ast.ClassDef):
+                local.add(node.name)
+            elif isinstance(node, ast.Assign):
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        local.add(target.id)
+
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Attribute):
+                continue
+            if not isinstance(node.value, ast.Name) or node.value.id not in ("self", "doc"):
+                continue
+            field = node.attr
+            if field in fields or field in local or field in inherited:
+                continue
+            if field.startswith("__"):
+                continue
+            result.error(
+                f"{rel(py_path)}:{node.lineno}: field {name}.{field} is not declared "
+                "in the DocType JSON"
+            )
+
+        # doc.get("x") / doc.set("x", ...) / doc.db_set("x", ...) / self.append("x", ...)
+        for pattern in (
+            r"\b(?:self|doc)\.get\(\s*[\"']([a-z_][a-z0-9_]*)[\"']",
+            r"\b(?:self|doc)\.set\(\s*[\"']([a-z_][a-z0-9_]*)[\"']",
+            r"\b(?:self|doc)\.db_set\(\s*[\"']([a-z_][a-z0-9_]*)[\"']",
+            r"\bself\.append\(\s*[\"']([a-z_][a-z0-9_]*)[\"']",
+        ):
+            for match in re.finditer(pattern, source):
+                field = match.group(1)
+                if field not in fields:
+                    line = source[: match.start()].count("\n") + 1
+                    result.error(
+                        f"{rel(py_path)}:{line}: field {name}.{field} is used but not declared"
+                    )
+
+    # ---------------------------------------------------------------------- js
+    hooks_path = APP / "hooks.py"
+    if not hooks_path.exists():
+        return
+    hooks_source = hooks_path.read_text(encoding="utf-8")
+    for doctype_js, doctype_list_js in (
+        ("doctype_js", "doctype_list_js"),
+    ):
+        match = re.search(
+            rf"{doctype_js}\s*=\s*{{(.*?)}}", hooks_source, re.DOTALL
+        )
+        if not match:
+            continue
+        for doctype, asset in re.findall(r'["\']([^"\']+)["\']\s*:\s*["\']([^"\']+)["\']', match.group(1)):
+            path = APP / asset
+            if not path.exists():
+                result.error(f"hooks.py: asset {asset!r} does not exist")
+                continue
+            meta = doctypes.get(doctype)
+            if meta is None:
+                result.error(f"hooks.py: {doctype_js} refers to unknown DocType {doctype!r}")
+                continue
+            fields = {df.get("fieldname") for df in meta.get("fields", [])} | BASE_FIELDS
+            source = path.read_text(encoding="utf-8")
+            for field in _js_field_references(source):
+                if field not in fields:
+                    result.error(f"{rel(path)}: field {doctype}.{field} is not declared")
+
+
 def scrub(name: str) -> str:
     """Frappe's folder scrubbing: lower case, non alphanumerics to underscores."""
     return re.sub(r"[^a-z0-9]+", "_", (name or "").lower()).strip("_")
@@ -565,10 +739,12 @@ def main() -> int:
     check_syntax(result)
     check_controllers(result, doctypes)
     check_links(result, doctypes)
+    check_tree_metadata(result, doctypes)
     check_roles(result, doctypes)
     check_hooks(result)
     check_locale_files(result)
     check_report_queries(result, doctypes)
+    check_field_references(result, doctypes)
     check_seed_data(result, doctypes)
     check_record_folders(result)
     check_patches(result)

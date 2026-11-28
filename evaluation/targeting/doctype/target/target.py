@@ -50,8 +50,10 @@ PRIORITY_BANDS = ((90.0, "Critical"), (70.0, "High"), (40.0, "Medium"), (0.0, "L
 #: a time sensitive target stops being actionable after this many hours
 TST_VALIDITY_HOURS = 6
 
-#: workflow states that mean "still live and actionable"
-LIVE_STATES = ("Approved", "Active")
+#: workflow states that mean "still live and actionable" - these are the only
+#: states the Target Approval workflow reaches before it is closed.  Keep this
+#: tuple in sync with ``setup_data.WORKFLOWS`` (a test enforces it).
+LIVE_STATES = ("Validated", "Approved")
 
 
 class Target(Document):
@@ -182,9 +184,9 @@ def _validate_required_for_approval(doc):
 def expire_targets() -> int:
 	"""Close time sensitive targets whose validity window has passed.
 
-	Only documents in a live workflow state are touched, so approved and
-	active targets are closed while drafts are left alone.  Returns the number
-	of targets that were closed.
+	Only documents in a live workflow state (validated or approved) are
+	touched, so drafts and already closed targets are left alone.  Returns the
+	number of targets that were closed.
 	"""
 	rows = frappe.get_all(
 		"Target",
@@ -208,7 +210,7 @@ def expire_targets() -> int:
 				"changed_on": now_datetime(),
 				"from_status": doc.workflow_state or "",
 				"to_status": "Closed",
-				"changed_by": "Administrator",
+				"changed_by": frappe.session.user or "Administrator",
 				"remarks": _("Closed automatically after {0}h as a time sensitive target").format(
 					TST_VALIDITY_HOURS
 				),

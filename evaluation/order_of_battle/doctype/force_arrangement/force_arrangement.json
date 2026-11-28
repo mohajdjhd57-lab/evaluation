@@ -330,9 +330,10 @@
   },
   {
    "fieldname": "army_chief",
-   "fieldtype": "Table",
-   "label": "Observed Commanders",
-   "options": "Army Chief"
+   "fieldtype": "Link",
+   "label": "Commanding Officer",
+   "options": "Army Chief",
+   "description": "Commander of the observed unit (Army Chief record)"
   },
   {
    "fieldname": "column_break_vvpr",

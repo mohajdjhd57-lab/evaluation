@@ -17,6 +17,9 @@ COORD_PRECISION = 5
 
 DEFAULT_SYSTEM = "degrees"
 
+#: how many readable name suffixes to try before falling back to a hash
+MAX_NAME_ATTEMPTS = 100
+
 
 def normalize_and_store(
 	raw_text: str,
@@ -138,8 +141,13 @@ def _make_display_name(
 	if not frappe.db.exists("Geolocation", label):
 		return label
 
-	# keep the label readable but make it unique
-	suffix = 2
-	while frappe.db.exists("Geolocation", f"{label} ({suffix})"):
-		suffix += 1
-	return f"{label} ({suffix})"
+	# keep the label readable but make it unique.  The search is bounded: a
+	# background job must never hang because every candidate name happens to be
+	# taken (e.g. after a bad import).
+	for suffix in range(2, MAX_NAME_ATTEMPTS + 2):
+		candidate = f"{label} ({suffix})"
+		if not frappe.db.exists("Geolocation", candidate):
+			return candidate
+
+	# exhausted the readable range: fall back to a random suffix
+	return f"{label} ({frappe.generate_hash(length=6)})"

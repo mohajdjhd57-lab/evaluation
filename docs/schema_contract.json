@@ -1,0 +1,5338 @@
+{
+ "Activity Reporter": {
+  "autoname": "field:the_employee_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "the_employee_name": "Data"
+  },
+  "fields": {
+   "the_employee_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Reconnaissance",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Activity Side": {
+  "autoname": "field:side_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "is_group": "Check",
+   "lft": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "old_parent": "Data",
+   "owner": "Data",
+   "parent_activity_side": "Link",
+   "rgt": "Int",
+   "side_name": "Data"
+  },
+  "fields": {
+   "is_group": {
+    "fieldtype": "Check"
+   },
+   "lft": {
+    "fieldtype": "Int"
+   },
+   "old_parent": {
+    "fieldtype": "Link",
+    "options": "Activity Side"
+   },
+   "parent_activity_side": {
+    "fieldtype": "Link",
+    "options": "Activity Side"
+   },
+   "rgt": {
+    "fieldtype": "Int"
+   },
+   "side_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 1,
+  "istable": 0,
+  "links": {
+   "old_parent": "Activity Side",
+   "parent_activity_side": "Activity Side"
+  },
+  "module": "Reconnaissance",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Activity Worker": {
+  "autoname": "field:worker_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "worker_name": "Data"
+  },
+  "fields": {
+   "worker_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Reconnaissance",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Ammunition Line": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "critical_level": "Float",
+   "daily_consumption": "Float",
+   "days_of_supply": "Float",
+   "docstatus": "Int",
+   "fire_support_unit_type": "Link",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Small Text",
+   "on_hand": "Float",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data"
+  },
+  "fields": {
+   "critical_level": {
+    "fieldtype": "Float"
+   },
+   "daily_consumption": {
+    "fieldtype": "Float"
+   },
+   "days_of_supply": {
+    "fieldtype": "Float"
+   },
+   "fire_support_unit_type": {
+    "fieldtype": "Link",
+    "options": "Fire Support Unit Type"
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "on_hand": {
+    "fieldtype": "Float"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "fire_support_unit_type": "Fire Support Unit Type"
+  },
+  "module": "Order Of Battle",
+  "roles": [],
+  "tables": {}
+ },
+ "Army Chief": {
+  "autoname": "hash",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "army_commander": "Link",
+   "bio": "Text Editor",
+   "branch": "Link",
+   "contract_end_date": "Date",
+   "creation": "Datetime",
+   "date_of_birth": "Date",
+   "date_of_issue": "Date",
+   "date_of_joining": "Date",
+   "date_of_retirement": "Date",
+   "designation": "Link",
+   "docstatus": "Int",
+   "employee": "Data",
+   "employee_name": "Data",
+   "employee_number": "Data",
+   "evaluation_unit": "Link",
+   "feedback": "Small Text",
+   "final_confirmation_date": "Date",
+   "first_name": "Data",
+   "gender": "Link",
+   "held_on": "Date",
+   "idx": "Int",
+   "image": "Attach Image",
+   "last_name": "Data",
+   "middle_name": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "new_workplace": "Data",
+   "notice_number_of_days": "Int",
+   "owner": "Data",
+   "place_of_issue": "Data",
+   "reason_for_leaving": "Small Text",
+   "relieving_date": "Date",
+   "reports_to": "Link",
+   "resignation_letter_date": "Date",
+   "scheduled_confirmation_date": "Date",
+   "status": "Select",
+   "valid_upto": "Date"
+  },
+  "fields": {
+   "army_commander": {
+    "fieldtype": "Link",
+    "options": "Force Arrangement"
+   },
+   "bio": {
+    "fieldtype": "Text Editor"
+   },
+   "branch": {
+    "fieldtype": "Link",
+    "options": "Evaluation Branch"
+   },
+   "contract_end_date": {
+    "fieldtype": "Date"
+   },
+   "date_of_birth": {
+    "fieldtype": "Date"
+   },
+   "date_of_issue": {
+    "fieldtype": "Date"
+   },
+   "date_of_joining": {
+    "fieldtype": "Date"
+   },
+   "date_of_retirement": {
+    "fieldtype": "Date"
+   },
+   "designation": {
+    "fieldtype": "Link",
+    "options": "Evaluation Designation"
+   },
+   "employee": {
+    "fieldtype": "Data"
+   },
+   "employee_name": {
+    "fieldtype": "Data"
+   },
+   "employee_number": {
+    "fieldtype": "Data"
+   },
+   "evaluation_unit": {
+    "fieldtype": "Link",
+    "options": "Evaluation Unit",
+    "reqd": 1
+   },
+   "feedback": {
+    "fieldtype": "Small Text"
+   },
+   "final_confirmation_date": {
+    "fieldtype": "Date"
+   },
+   "first_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   },
+   "gender": {
+    "fieldtype": "Link",
+    "options": "Gender"
+   },
+   "held_on": {
+    "fieldtype": "Date"
+   },
+   "image": {
+    "fieldtype": "Attach Image"
+   },
+   "last_name": {
+    "fieldtype": "Data"
+   },
+   "middle_name": {
+    "fieldtype": "Data"
+   },
+   "new_workplace": {
+    "fieldtype": "Data"
+   },
+   "notice_number_of_days": {
+    "fieldtype": "Int"
+   },
+   "place_of_issue": {
+    "fieldtype": "Data"
+   },
+   "reason_for_leaving": {
+    "fieldtype": "Small Text"
+   },
+   "relieving_date": {
+    "fieldtype": "Date"
+   },
+   "reports_to": {
+    "fieldtype": "Link",
+    "options": "Personality"
+   },
+   "resignation_letter_date": {
+    "fieldtype": "Date"
+   },
+   "scheduled_confirmation_date": {
+    "fieldtype": "Date"
+   },
+   "status": {
+    "fieldtype": "Select",
+    "options": "Active\nInactive\nSuspended\nLeft",
+    "reqd": 1
+   },
+   "valid_upto": {
+    "fieldtype": "Date"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "army_commander": "Force Arrangement",
+   "branch": "Evaluation Branch",
+   "designation": "Evaluation Designation",
+   "evaluation_unit": "Evaluation Unit",
+   "gender": "Gender",
+   "reports_to": "Personality"
+  },
+  "module": "Personnel",
+  "roles": [
+   "Evaluation Commander",
+   "Evaluation Intel Officer",
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Casualty Equipment Line": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "item_name": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Small Text",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "quantity_lost": "Float",
+   "readiness_metric": "Link"
+  },
+  "fields": {
+   "item_name": {
+    "fieldtype": "Data",
+    "reqd": 1
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "quantity_lost": {
+    "fieldtype": "Float",
+    "reqd": 1
+   },
+   "readiness_metric": {
+    "fieldtype": "Link",
+    "options": "Readiness Metric"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "readiness_metric": "Readiness Metric"
+  },
+  "module": "Operations",
+  "roles": [],
+  "tables": {}
+ },
+ "Casualty Personnel Line": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "casualty_type": "Select",
+   "count": "Int",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Small Text",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "personality": "Link"
+  },
+  "fields": {
+   "casualty_type": {
+    "fieldtype": "Select",
+    "options": "\nKIA\nWIA\nMIA\nPOW",
+    "reqd": 1
+   },
+   "count": {
+    "fieldtype": "Int",
+    "reqd": 1
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "personality": {
+    "fieldtype": "Link",
+    "options": "Personality"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "personality": "Personality"
+  },
+  "module": "Operations",
+  "roles": [],
+  "tables": {}
+ },
+ "Casualty Report": {
+  "autoname": "naming_series:",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "amended_from": "Link",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "evaluation_unit": "Link",
+   "force_arrangement": "Link",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "naming_series": "Select",
+   "notes": "Text Editor",
+   "owner": "Data",
+   "report_datetime": "Datetime",
+   "strength_pct_after": "Percent",
+   "total_kia": "Int",
+   "total_wia": "Int",
+   "workflow_state": "Link"
+  },
+  "fields": {
+   "amended_from": {
+    "fieldtype": "Link",
+    "options": "Casualty Report"
+   },
+   "evaluation_unit": {
+    "fieldtype": "Link",
+    "options": "Evaluation Unit",
+    "reqd": 1
+   },
+   "force_arrangement": {
+    "fieldtype": "Link",
+    "options": "Force Arrangement",
+    "reqd": 1
+   },
+   "naming_series": {
+    "fieldtype": "Select",
+    "options": "CAS-.YYYY.#####"
+   },
+   "notes": {
+    "fieldtype": "Text Editor"
+   },
+   "report_datetime": {
+    "fieldtype": "Datetime",
+    "reqd": 1
+   },
+   "strength_pct_after": {
+    "fieldtype": "Percent"
+   },
+   "total_kia": {
+    "fieldtype": "Int"
+   },
+   "total_wia": {
+    "fieldtype": "Int"
+   },
+   "workflow_state": {
+    "fieldtype": "Link",
+    "options": "Workflow State"
+   }
+  },
+  "is_submittable": 1,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "amended_from": "Casualty Report",
+   "evaluation_unit": "Evaluation Unit",
+   "force_arrangement": "Force Arrangement",
+   "workflow_state": "Workflow State"
+  },
+  "module": "Operations",
+  "roles": [
+   "Evaluation Commander",
+   "Evaluation Logistics Officer",
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {
+   "equipment_lines": "Casualty Equipment Line",
+   "personnel_lines": "Casualty Personnel Line"
+  }
+ },
+ "Combat Effectiveness Line": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "combat_effectiveness_type": "Link",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "factor_group": "Select",
+   "factor_name": "Data",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Small Text",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "value": "Small Text"
+  },
+  "fields": {
+   "combat_effectiveness_type": {
+    "fieldtype": "Link",
+    "options": "Combat Effectiveness Type"
+   },
+   "factor_group": {
+    "fieldtype": "Select",
+    "options": "\nCombat\nSpiritual\nOther",
+    "reqd": 1
+   },
+   "factor_name": {
+    "fieldtype": "Data",
+    "reqd": 1
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "value": {
+    "fieldtype": "Small Text"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "combat_effectiveness_type": "Combat Effectiveness Type"
+  },
+  "module": "Evaluation",
+  "roles": [],
+  "tables": {}
+ },
+ "Combat Effectiveness Type": {
+  "autoname": "field:type_combat_effectiveness",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "add_to_transit": "Check",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "factor_group": "Select",
+   "idx": "Int",
+   "is_active": "Check",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "sort_order": "Int",
+   "type_combat_effectiveness": "Data"
+  },
+  "fields": {
+   "add_to_transit": {
+    "fieldtype": "Check"
+   },
+   "factor_group": {
+    "fieldtype": "Select",
+    "options": "\nCombat\nSpiritual\nOther",
+    "reqd": 1
+   },
+   "is_active": {
+    "fieldtype": "Check"
+   },
+   "sort_order": {
+    "fieldtype": "Int"
+   },
+   "type_combat_effectiveness": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Evaluation",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Combat Posture": {
+  "autoname": "field:posture_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "affects_readiness": "Check",
+   "creation": "Datetime",
+   "default_spread_type": "Select",
+   "description": "Small Text",
+   "docstatus": "Int",
+   "idx": "Int",
+   "is_active": "Check",
+   "map_color": "Color",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "posture_name": "Data",
+   "posture_name_ar": "Data",
+   "readiness_modifier": "Percent",
+   "sort_order": "Int",
+   "symbol_code": "Data"
+  },
+  "fields": {
+   "affects_readiness": {
+    "fieldtype": "Check"
+   },
+   "default_spread_type": {
+    "fieldtype": "Select",
+    "options": "\nGeographic\nTactic\nManagement"
+   },
+   "description": {
+    "fieldtype": "Small Text"
+   },
+   "is_active": {
+    "fieldtype": "Check"
+   },
+   "map_color": {
+    "fieldtype": "Color"
+   },
+   "posture_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   },
+   "posture_name_ar": {
+    "fieldtype": "Data"
+   },
+   "readiness_modifier": {
+    "fieldtype": "Percent"
+   },
+   "sort_order": {
+    "fieldtype": "Int"
+   },
+   "symbol_code": {
+    "fieldtype": "Data"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Order Of Battle",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation Ops Officer",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Combat Power Weight": {
+  "autoname": "field:factor",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "description": "Small Text",
+   "docstatus": "Int",
+   "factor": "Select",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "weight": "Float"
+  },
+  "fields": {
+   "description": {
+    "fieldtype": "Small Text"
+   },
+   "factor": {
+    "fieldtype": "Select",
+    "options": "\nreadiness\nlogistics\nammunition\nstrength",
+    "reqd": 1,
+    "unique": 1
+   },
+   "weight": {
+    "fieldtype": "Float",
+    "reqd": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Evaluation",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Daily Activities": {
+  "autoname": "naming_series:",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "activity_reporter": "Link",
+   "activity_side": "Link",
+   "activity_worker": "Link",
+   "amended_from": "Link",
+   "augmentation_and_reduction_div": "Select",
+   "auto_intel_report": "Link",
+   "creation": "Datetime",
+   "creator_of_the_report": "Data",
+   "date": "Datetime",
+   "directorate_name": "Link",
+   "docstatus": "Int",
+   "entity_extraction_done": "Check",
+   "evaluation_unit": "Link",
+   "extraction_summary": "Small Text",
+   "generates_intel": "Check",
+   "generates_target": "Check",
+   "governorate_name": "Link",
+   "idx": "Int",
+   "inferred_posture": "Link",
+   "insulation": "Link",
+   "insulation_name": "Data",
+   "linked_target": "Data",
+   "military_division": "Link",
+   "military_divisions_name": "Link",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "naming_series": "Select",
+   "notes": "Small Text",
+   "operation_order": "Link",
+   "operation_task": "Data",
+   "owner": "Data",
+   "public_activity": "Link",
+   "situation_report": "Link",
+   "spread_map": "Geolocation",
+   "start_of_event": "Date",
+   "text": "Small Text",
+   "text_summary": "Small Text",
+   "the_topic": "Small Text",
+   "today": "Select",
+   "workflow_state": "Link"
+  },
+  "fields": {
+   "activity_reporter": {
+    "fieldtype": "Link",
+    "options": "Activity Reporter"
+   },
+   "activity_side": {
+    "fieldtype": "Link",
+    "options": "Activity Side",
+    "reqd": 1
+   },
+   "activity_worker": {
+    "fieldtype": "Link",
+    "options": "Activity Worker"
+   },
+   "amended_from": {
+    "fieldtype": "Link",
+    "options": "Daily Activities"
+   },
+   "augmentation_and_reduction_div": {
+    "fieldtype": "Select",
+    "options": "\nEnhanced\nReduced\nNormal"
+   },
+   "auto_intel_report": {
+    "fieldtype": "Link",
+    "options": "Intel Report"
+   },
+   "creator_of_the_report": {
+    "fieldtype": "Data"
+   },
+   "date": {
+    "fieldtype": "Datetime"
+   },
+   "directorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate Directorate"
+   },
+   "entity_extraction_done": {
+    "fieldtype": "Check"
+   },
+   "evaluation_unit": {
+    "fieldtype": "Link",
+    "options": "Evaluation Unit",
+    "reqd": 1
+   },
+   "extraction_summary": {
+    "fieldtype": "Small Text"
+   },
+   "generates_intel": {
+    "fieldtype": "Check"
+   },
+   "generates_target": {
+    "fieldtype": "Check"
+   },
+   "governorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate"
+   },
+   "inferred_posture": {
+    "fieldtype": "Link",
+    "options": "Combat Posture"
+   },
+   "insulation": {
+    "fieldtype": "Link",
+    "options": "Insulation"
+   },
+   "insulation_name": {
+    "fieldtype": "Data"
+   },
+   "linked_target": {
+    "fieldtype": "Data"
+   },
+   "military_division": {
+    "fieldtype": "Link",
+    "options": "Force Arrangement",
+    "reqd": 1
+   },
+   "military_divisions_name": {
+    "fieldtype": "Link",
+    "options": "Military Divisions"
+   },
+   "naming_series": {
+    "fieldtype": "Select",
+    "options": "DA-ACTIV.-.#####"
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "operation_order": {
+    "fieldtype": "Link",
+    "options": "Operation Order"
+   },
+   "operation_task": {
+    "fieldtype": "Data"
+   },
+   "public_activity": {
+    "fieldtype": "Link",
+    "options": "Public Activity"
+   },
+   "situation_report": {
+    "fieldtype": "Link",
+    "options": "Situation Report"
+   },
+   "spread_map": {
+    "fieldtype": "Geolocation"
+   },
+   "start_of_event": {
+    "fieldtype": "Date"
+   },
+   "text": {
+    "fieldtype": "Small Text"
+   },
+   "text_summary": {
+    "fieldtype": "Small Text"
+   },
+   "the_topic": {
+    "fieldtype": "Small Text",
+    "reqd": 1
+   },
+   "today": {
+    "fieldtype": "Select",
+    "options": "Saturday\nSunday\nMonday\nTuesday\nWednesday\nThursday\nFriday"
+   },
+   "workflow_state": {
+    "fieldtype": "Link",
+    "options": "Workflow State"
+   }
+  },
+  "is_submittable": 1,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "activity_reporter": "Activity Reporter",
+   "activity_side": "Activity Side",
+   "activity_worker": "Activity Worker",
+   "amended_from": "Daily Activities",
+   "auto_intel_report": "Intel Report",
+   "directorate_name": "Governorate Directorate",
+   "evaluation_unit": "Evaluation Unit",
+   "governorate_name": "Governorate",
+   "inferred_posture": "Combat Posture",
+   "insulation": "Insulation",
+   "military_division": "Force Arrangement",
+   "military_divisions_name": "Military Divisions",
+   "operation_order": "Operation Order",
+   "public_activity": "Public Activity",
+   "situation_report": "Situation Report",
+   "workflow_state": "Workflow State"
+  },
+  "module": "Reconnaissance",
+  "roles": [
+   "Evaluation Intel Officer",
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {
+   "operation_task_links": "Daily Activity Task Link",
+   "readiness_changes": "Daily Activity Readiness Line",
+   "spread_changes": "Daily Activity Spread Line"
+  }
+ },
+ "Daily Activity Readiness Line": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "adjustment": "Float",
+   "baseline": "Float",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "item_group": "Select",
+   "item_name": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Small Text",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "readiness_metric": "Link",
+   "resulting": "Float"
+  },
+  "fields": {
+   "adjustment": {
+    "fieldtype": "Float"
+   },
+   "baseline": {
+    "fieldtype": "Float"
+   },
+   "item_group": {
+    "fieldtype": "Select",
+    "options": "\nPersonnel\nEquipment\nGeneral"
+   },
+   "item_name": {
+    "fieldtype": "Data",
+    "reqd": 1
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "readiness_metric": {
+    "fieldtype": "Link",
+    "options": "Readiness Metric"
+   },
+   "resulting": {
+    "fieldtype": "Float"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "readiness_metric": "Readiness Metric"
+  },
+  "module": "Reconnaissance",
+  "roles": [],
+  "tables": {}
+ },
+ "Daily Activity Spread Line": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "category": "Data",
+   "creation": "Datetime",
+   "directorate_name": "Link",
+   "docstatus": "Int",
+   "governorate_name": "Link",
+   "idx": "Int",
+   "latitude": "Data",
+   "longitude": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Small Text",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "spread_type": "Select"
+  },
+  "fields": {
+   "category": {
+    "fieldtype": "Data"
+   },
+   "directorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate Directorate"
+   },
+   "governorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate"
+   },
+   "latitude": {
+    "fieldtype": "Data"
+   },
+   "longitude": {
+    "fieldtype": "Data"
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "spread_type": {
+    "fieldtype": "Select",
+    "options": "\nGeographic\nTactic\nManagement",
+    "reqd": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "directorate_name": "Governorate Directorate",
+   "governorate_name": "Governorate"
+  },
+  "module": "Reconnaissance",
+  "roles": [],
+  "tables": {}
+ },
+ "Daily Activity Task Link": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "contribution_pct": "Percent",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "operation_task_row": "Data",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "task_code": "Data",
+   "task_description": "Small Text"
+  },
+  "fields": {
+   "contribution_pct": {
+    "fieldtype": "Percent"
+   },
+   "operation_task_row": {
+    "fieldtype": "Data"
+   },
+   "task_code": {
+    "fieldtype": "Data"
+   },
+   "task_description": {
+    "fieldtype": "Small Text"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {},
+  "module": "Reconnaissance",
+  "roles": [],
+  "tables": {}
+ },
+ "Data Change Log": {
+  "autoname": "DCL-.YYYY.#####",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "action": "Select",
+   "changed_by": "Link",
+   "creation": "Datetime",
+   "decision": "Select",
+   "docstatus": "Int",
+   "entity_name": "Data",
+   "entity_type": "Select",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "new_value": "Small Text",
+   "notes": "Small Text",
+   "old_value": "Small Text",
+   "owner": "Data",
+   "source_activity": "Link",
+   "source_doctype": "Data",
+   "source_name": "Data",
+   "timestamp": "Datetime"
+  },
+  "fields": {
+   "action": {
+    "fieldtype": "Select",
+    "options": "\ncreated_pending\nlinked\nqueued_for_review\nreview_approved\nreview_rejected\nreview_merged\nreview_archived\nupdated",
+    "reqd": 1
+   },
+   "changed_by": {
+    "fieldtype": "Link",
+    "options": "User"
+   },
+   "decision": {
+    "fieldtype": "Select",
+    "options": "\nApproved\nRejected\nMerged\nArchived\nPending"
+   },
+   "entity_name": {
+    "fieldtype": "Data",
+    "reqd": 1
+   },
+   "entity_type": {
+    "fieldtype": "Select",
+    "options": "\nPersonality\nLocation\nForce Unit\nOrganization\nEvent\nOther",
+    "reqd": 1
+   },
+   "new_value": {
+    "fieldtype": "Small Text"
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "old_value": {
+    "fieldtype": "Small Text"
+   },
+   "source_activity": {
+    "fieldtype": "Link",
+    "options": "Daily Activities"
+   },
+   "source_doctype": {
+    "fieldtype": "Data"
+   },
+   "source_name": {
+    "fieldtype": "Data"
+   },
+   "timestamp": {
+    "fieldtype": "Datetime"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "changed_by": "User",
+   "source_activity": "Daily Activities"
+  },
+  "module": "Data Review Center",
+  "roles": [
+   "Evaluation Commander",
+   "Evaluation Intel Officer",
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Data Review Decision": {
+  "autoname": "DRD-.YYYY.#####",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "decided_by": "Link",
+   "decided_on": "Datetime",
+   "decision": "Select",
+   "docstatus": "Int",
+   "entity_name": "Data",
+   "final_value": "Small Text",
+   "idx": "Int",
+   "item_type": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Small Text",
+   "owner": "Data",
+   "proposed_value": "Small Text",
+   "review_queue": "Link",
+   "source_activity": "Link"
+  },
+  "fields": {
+   "decided_by": {
+    "fieldtype": "Link",
+    "options": "User"
+   },
+   "decided_on": {
+    "fieldtype": "Datetime"
+   },
+   "decision": {
+    "fieldtype": "Select",
+    "options": "\nApproved\nRejected\nMerged\nArchived",
+    "reqd": 1
+   },
+   "entity_name": {
+    "fieldtype": "Data"
+   },
+   "final_value": {
+    "fieldtype": "Small Text"
+   },
+   "item_type": {
+    "fieldtype": "Data"
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "proposed_value": {
+    "fieldtype": "Small Text"
+   },
+   "review_queue": {
+    "fieldtype": "Link",
+    "options": "Data Review Queue",
+    "reqd": 1
+   },
+   "source_activity": {
+    "fieldtype": "Link",
+    "options": "Daily Activities"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "decided_by": "User",
+   "review_queue": "Data Review Queue",
+   "source_activity": "Daily Activities"
+  },
+  "module": "Data Review Center",
+  "roles": [
+   "Evaluation Commander",
+   "Evaluation Intel Officer",
+   "Evaluation Manager",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Data Review Queue": {
+  "autoname": "DRQ-.YYYY.#####",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "confidence": "Percent",
+   "created_on": "Datetime",
+   "creation": "Datetime",
+   "decided_by": "Link",
+   "decided_on": "Datetime",
+   "docstatus": "Int",
+   "entity_name": "Data",
+   "final_value": "Small Text",
+   "idx": "Int",
+   "item_type": "Select",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Small Text",
+   "owner": "Data",
+   "proposed_value": "Small Text",
+   "review_decision": "Link",
+   "source_activity": "Link",
+   "status": "Select"
+  },
+  "fields": {
+   "confidence": {
+    "fieldtype": "Percent"
+   },
+   "created_on": {
+    "fieldtype": "Datetime"
+   },
+   "decided_by": {
+    "fieldtype": "Link",
+    "options": "User"
+   },
+   "decided_on": {
+    "fieldtype": "Datetime"
+   },
+   "entity_name": {
+    "fieldtype": "Data",
+    "reqd": 1
+   },
+   "final_value": {
+    "fieldtype": "Small Text"
+   },
+   "item_type": {
+    "fieldtype": "Select",
+    "options": "\nPersonality\nLocation\nForce Unit\nOrganization\nEvent\nOther",
+    "reqd": 1
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "proposed_value": {
+    "fieldtype": "Small Text",
+    "reqd": 1
+   },
+   "review_decision": {
+    "fieldtype": "Link",
+    "options": "Data Review Decision"
+   },
+   "source_activity": {
+    "fieldtype": "Link",
+    "options": "Daily Activities",
+    "reqd": 1
+   },
+   "status": {
+    "fieldtype": "Select",
+    "options": "\nPending Review\nApproved\nRejected\nMerged\nArchived",
+    "reqd": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "decided_by": "User",
+   "review_decision": "Data Review Decision",
+   "source_activity": "Daily Activities"
+  },
+  "module": "Data Review Center",
+  "roles": [
+   "Evaluation Commander",
+   "Evaluation Intel Officer",
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Division Size": {
+  "autoname": "field:size_div",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "size_div": "Data",
+   "sort_order": "Int"
+  },
+  "fields": {
+   "size_div": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   },
+   "sort_order": {
+    "fieldtype": "Int"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Order Of Battle",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Division Type": {
+  "autoname": "field:type_div",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "type_div": "Data"
+  },
+  "fields": {
+   "type_div": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Order Of Battle",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Division Type Row": {
+  "autoname": "hash",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "type_div_name": "Link"
+  },
+  "fields": {
+   "type_div_name": {
+    "fieldtype": "Link",
+    "options": "Division Type",
+    "reqd": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "type_div_name": "Division Type"
+  },
+  "module": "Order Of Battle",
+  "roles": [],
+  "tables": {}
+ },
+ "Employee Education": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "class_per": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "level": "Select",
+   "maj_opt_subj": "Text",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "qualification": "Data",
+   "school_univ": "Small Text",
+   "year_of_passing": "Int"
+  },
+  "fields": {
+   "class_per": {
+    "fieldtype": "Data"
+   },
+   "level": {
+    "fieldtype": "Select",
+    "options": "Graduate\nPost Graduate\nUnder Graduate"
+   },
+   "maj_opt_subj": {
+    "fieldtype": "Text"
+   },
+   "qualification": {
+    "fieldtype": "Data"
+   },
+   "school_univ": {
+    "fieldtype": "Small Text"
+   },
+   "year_of_passing": {
+    "fieldtype": "Int"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {},
+  "module": "Personnel",
+  "roles": [],
+  "tables": {}
+ },
+ "Employee External Work History": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "address": "Small Text",
+   "company_name": "Data",
+   "contact": "Data",
+   "creation": "Datetime",
+   "designation": "Data",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "salary": "Currency",
+   "total_experience": "Data"
+  },
+  "fields": {
+   "address": {
+    "fieldtype": "Small Text"
+   },
+   "company_name": {
+    "fieldtype": "Data"
+   },
+   "contact": {
+    "fieldtype": "Data"
+   },
+   "designation": {
+    "fieldtype": "Data"
+   },
+   "salary": {
+    "fieldtype": "Currency"
+   },
+   "total_experience": {
+    "fieldtype": "Data"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {},
+  "module": "Personnel",
+  "roles": [],
+  "tables": {}
+ },
+ "Enemy Order of Battle": {
+  "autoname": "field:unit_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "capability_status": "Select",
+   "confidence_level": "Select",
+   "creation": "Datetime",
+   "directorate": "Link",
+   "docstatus": "Int",
+   "estimated_size": "Data",
+   "estimated_strength": "Int",
+   "evaluation_unit": "Link",
+   "governorate": "Link",
+   "idx": "Int",
+   "is_group": "Check",
+   "last_daily_activity": "Link",
+   "last_observed": "Datetime",
+   "latitude": "Float",
+   "lft": "Int",
+   "linked_force_arrangement": "Link",
+   "location": "Geolocation",
+   "longitude": "Float",
+   "mgrs": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "old_parent": "Data",
+   "owner": "Data",
+   "parent_enemy_ob": "Link",
+   "rgt": "Int",
+   "unit_name": "Data",
+   "unit_type": "Data"
+  },
+  "fields": {
+   "capability_status": {
+    "fieldtype": "Select",
+    "options": "\nFull\nDegraded\nDestroyed"
+   },
+   "confidence_level": {
+    "fieldtype": "Select",
+    "options": "\nConfirmed\nProbable\nDoubtful"
+   },
+   "directorate": {
+    "fieldtype": "Link",
+    "options": "Governorate Directorate"
+   },
+   "estimated_size": {
+    "fieldtype": "Data"
+   },
+   "estimated_strength": {
+    "fieldtype": "Int"
+   },
+   "evaluation_unit": {
+    "fieldtype": "Link",
+    "options": "Evaluation Unit",
+    "reqd": 1
+   },
+   "governorate": {
+    "fieldtype": "Link",
+    "options": "Governorate"
+   },
+   "is_group": {
+    "fieldtype": "Check"
+   },
+   "last_daily_activity": {
+    "fieldtype": "Link",
+    "options": "Daily Activities"
+   },
+   "last_observed": {
+    "fieldtype": "Datetime"
+   },
+   "latitude": {
+    "fieldtype": "Float"
+   },
+   "lft": {
+    "fieldtype": "Int"
+   },
+   "linked_force_arrangement": {
+    "fieldtype": "Link",
+    "options": "Force Arrangement"
+   },
+   "location": {
+    "fieldtype": "Geolocation"
+   },
+   "longitude": {
+    "fieldtype": "Float"
+   },
+   "mgrs": {
+    "fieldtype": "Data"
+   },
+   "old_parent": {
+    "fieldtype": "Link",
+    "options": "Enemy Order of Battle"
+   },
+   "parent_enemy_ob": {
+    "fieldtype": "Link",
+    "options": "Enemy Order of Battle"
+   },
+   "rgt": {
+    "fieldtype": "Int"
+   },
+   "unit_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   },
+   "unit_type": {
+    "fieldtype": "Data"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 1,
+  "istable": 0,
+  "links": {
+   "directorate": "Governorate Directorate",
+   "evaluation_unit": "Evaluation Unit",
+   "governorate": "Governorate",
+   "last_daily_activity": "Daily Activities",
+   "linked_force_arrangement": "Force Arrangement",
+   "old_parent": "Enemy Order of Battle",
+   "parent_enemy_ob": "Enemy Order of Battle"
+  },
+  "module": "Order Of Battle",
+  "roles": [
+   "Evaluation Commander",
+   "Evaluation Intel Officer",
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Engagement Force": {
+  "autoname": "field:engagement_forces_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "engagement_forces_name": "Data",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data"
+  },
+  "fields": {
+   "engagement_forces_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Order Of Battle",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Engagement Force Row": {
+  "autoname": "hash",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "engagement_forces_name": "Link",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data"
+  },
+  "fields": {
+   "engagement_forces_name": {
+    "fieldtype": "Link",
+    "options": "Engagement Force",
+    "reqd": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "engagement_forces_name": "Engagement Force"
+  },
+  "module": "Order Of Battle",
+  "roles": [],
+  "tables": {}
+ },
+ "Entity Match Candidate": {
+  "autoname": "EMC-.YYYY.#####",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "entity_type": "Select",
+   "extracted_value": "Data",
+   "idx": "Int",
+   "matched_doctype": "Data",
+   "matched_name": "Dynamic Link",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "reviewed_by": "Link",
+   "reviewed_on": "Datetime",
+   "score": "Percent",
+   "source_activity": "Link",
+   "status": "Select"
+  },
+  "fields": {
+   "entity_type": {
+    "fieldtype": "Select",
+    "options": "\nPersonality\nLocation\nForce Unit\nOrganization",
+    "reqd": 1
+   },
+   "extracted_value": {
+    "fieldtype": "Data",
+    "reqd": 1
+   },
+   "matched_doctype": {
+    "fieldtype": "Data"
+   },
+   "matched_name": {
+    "fieldtype": "Dynamic Link",
+    "options": "matched_doctype"
+   },
+   "reviewed_by": {
+    "fieldtype": "Link",
+    "options": "User"
+   },
+   "reviewed_on": {
+    "fieldtype": "Datetime"
+   },
+   "score": {
+    "fieldtype": "Percent"
+   },
+   "source_activity": {
+    "fieldtype": "Link",
+    "options": "Daily Activities",
+    "reqd": 1
+   },
+   "status": {
+    "fieldtype": "Select",
+    "options": "\nPending\nAccepted\nRejected\nNo Match"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "reviewed_by": "User",
+   "source_activity": "Daily Activities"
+  },
+  "module": "Data Review Center",
+  "roles": [
+   "Evaluation Intel Officer",
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Evaluation Branch": {
+  "autoname": "field:branch",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "branch": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data"
+  },
+  "fields": {
+   "branch": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Personnel",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Evaluation Criteria": {
+  "autoname": "field:criterion_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "applies_to": "Select",
+   "creation": "Datetime",
+   "criterion_name": "Data",
+   "criterion_type": "Select",
+   "description": "Small Text",
+   "docstatus": "Int",
+   "formula_expression": "Data",
+   "idx": "Int",
+   "is_active": "Check",
+   "max_value": "Float",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "weight": "Float"
+  },
+  "fields": {
+   "applies_to": {
+    "fieldtype": "Select",
+    "options": "Personality\nEvaluation Unit\nArmy Chief\nForce Arrangement\nDaily Activities",
+    "reqd": 1
+   },
+   "criterion_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   },
+   "criterion_type": {
+    "fieldtype": "Select",
+    "options": "Numeric\nBoolean\nPercentage\nFormula",
+    "reqd": 1
+   },
+   "description": {
+    "fieldtype": "Small Text"
+   },
+   "formula_expression": {
+    "fieldtype": "Data"
+   },
+   "is_active": {
+    "fieldtype": "Check"
+   },
+   "max_value": {
+    "fieldtype": "Float"
+   },
+   "weight": {
+    "fieldtype": "Float",
+    "reqd": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Evaluation",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Evaluation Criteria Group": {
+  "autoname": "field:group_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "applies_to": "Select",
+   "creation": "Datetime",
+   "description": "Small Text",
+   "docstatus": "Int",
+   "group_name": "Data",
+   "idx": "Int",
+   "is_active": "Check",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data"
+  },
+  "fields": {
+   "applies_to": {
+    "fieldtype": "Select",
+    "options": "Personality\nEvaluation Unit\nArmy Chief\nForce Arrangement\nDaily Activities",
+    "reqd": 1
+   },
+   "description": {
+    "fieldtype": "Small Text"
+   },
+   "group_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   },
+   "is_active": {
+    "fieldtype": "Check"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Evaluation",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {
+   "criteria_lines": "Evaluation Criteria Group Line"
+  }
+ },
+ "Evaluation Criteria Group Line": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "criterion": "Link",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Small Text",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "weight_override": "Float"
+  },
+  "fields": {
+   "criterion": {
+    "fieldtype": "Link",
+    "options": "Evaluation Criteria",
+    "reqd": 1
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "weight_override": {
+    "fieldtype": "Float"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "criterion": "Evaluation Criteria"
+  },
+  "module": "Evaluation",
+  "roles": [],
+  "tables": {}
+ },
+ "Evaluation Designation": {
+  "autoname": "field:designation_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "designation_name": "Data",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data"
+  },
+  "fields": {
+   "designation_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Personnel",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Evaluation Salutation": {
+  "autoname": "field:salutation",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "salutation": "Data"
+  },
+  "fields": {
+   "salutation": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Personnel",
+  "roles": [
+   "Administrator",
+   "All",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Evaluation Score Card": {
+  "autoname": "format:ESC-{#####}",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "army_chief": "Link",
+   "creation": "Datetime",
+   "criteria_group": "Link",
+   "docstatus": "Int",
+   "evaluation_unit": "Link",
+   "force_arrangement": "Link",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Text Editor",
+   "owner": "Data",
+   "period_from": "Date",
+   "period_to": "Date",
+   "personality": "Link",
+   "rank": "Int",
+   "score_card_title": "Data",
+   "status": "Select",
+   "subject_type": "Select",
+   "total_score": "Float"
+  },
+  "fields": {
+   "army_chief": {
+    "fieldtype": "Link",
+    "options": "Army Chief"
+   },
+   "criteria_group": {
+    "fieldtype": "Link",
+    "options": "Evaluation Criteria Group"
+   },
+   "evaluation_unit": {
+    "fieldtype": "Link",
+    "options": "Evaluation Unit",
+    "reqd": 1
+   },
+   "force_arrangement": {
+    "fieldtype": "Link",
+    "options": "Force Arrangement"
+   },
+   "notes": {
+    "fieldtype": "Text Editor"
+   },
+   "period_from": {
+    "fieldtype": "Date"
+   },
+   "period_to": {
+    "fieldtype": "Date"
+   },
+   "personality": {
+    "fieldtype": "Link",
+    "options": "Personality"
+   },
+   "rank": {
+    "fieldtype": "Int"
+   },
+   "score_card_title": {
+    "fieldtype": "Data",
+    "reqd": 1
+   },
+   "status": {
+    "fieldtype": "Select",
+    "options": "Draft\nReviewed\nApproved"
+   },
+   "subject_type": {
+    "fieldtype": "Select",
+    "options": "Personality\nEvaluation Unit\nArmy Chief\nForce Arrangement",
+    "reqd": 1
+   },
+   "total_score": {
+    "fieldtype": "Float"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "army_chief": "Army Chief",
+   "criteria_group": "Evaluation Criteria Group",
+   "evaluation_unit": "Evaluation Unit",
+   "force_arrangement": "Force Arrangement",
+   "personality": "Personality"
+  },
+  "module": "Evaluation",
+  "roles": [
+   "Evaluation Commander",
+   "Evaluation Intel Officer",
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {
+   "score_lines": "Evaluation Score Line"
+  }
+ },
+ "Evaluation Score Line": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "criterion": "Link",
+   "criterion_weight": "Float",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Small Text",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "value": "Float",
+   "weighted_score": "Float"
+  },
+  "fields": {
+   "criterion": {
+    "fieldtype": "Link",
+    "options": "Evaluation Criteria",
+    "reqd": 1
+   },
+   "criterion_weight": {
+    "fieldtype": "Float"
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "value": {
+    "fieldtype": "Float",
+    "reqd": 1
+   },
+   "weighted_score": {
+    "fieldtype": "Float"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "criterion": "Evaluation Criteria"
+  },
+  "module": "Evaluation",
+  "roles": [],
+  "tables": {}
+ },
+ "Evaluation Unit": {
+  "autoname": "field:unit_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "abbreviation": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "is_default": "Check",
+   "is_group": "Check",
+   "lft": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "old_parent": "Data",
+   "owner": "Data",
+   "parent_evaluation_unit": "Link",
+   "rgt": "Int",
+   "unit_name": "Data"
+  },
+  "fields": {
+   "abbreviation": {
+    "fieldtype": "Data"
+   },
+   "is_default": {
+    "fieldtype": "Check"
+   },
+   "is_group": {
+    "fieldtype": "Check"
+   },
+   "lft": {
+    "fieldtype": "Int"
+   },
+   "old_parent": {
+    "fieldtype": "Link",
+    "options": "Evaluation Unit"
+   },
+   "parent_evaluation_unit": {
+    "fieldtype": "Link",
+    "options": "Evaluation Unit"
+   },
+   "rgt": {
+    "fieldtype": "Int"
+   },
+   "unit_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 1,
+  "istable": 0,
+  "links": {
+   "old_parent": "Evaluation Unit",
+   "parent_evaluation_unit": "Evaluation Unit"
+  },
+  "module": "Evaluation",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Fire Support Unit": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "fire_support_unit_type": "Link",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Small Text",
+   "number": "Float",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "standby_type": "Select",
+   "unit_name": "Data"
+  },
+  "fields": {
+   "fire_support_unit_type": {
+    "fieldtype": "Link",
+    "options": "Fire Support Unit Type"
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "number": {
+    "fieldtype": "Float"
+   },
+   "standby_type": {
+    "fieldtype": "Select",
+    "options": "\nTank\nTrucks\nTroop Carriers\nRadar\nLaunchers\nMissile Platforms\nSelf-Propelled Guns\nGuided Missile Fists"
+   },
+   "unit_name": {
+    "fieldtype": "Data",
+    "reqd": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "fire_support_unit_type": "Fire Support Unit Type"
+  },
+  "module": "Order Of Battle",
+  "roles": [],
+  "tables": {}
+ },
+ "Fire Support Unit Type": {
+  "autoname": "field:unit_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "is_active": "Check",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "sort_order": "Int",
+   "unit_name": "Data"
+  },
+  "fields": {
+   "is_active": {
+    "fieldtype": "Check"
+   },
+   "sort_order": {
+    "fieldtype": "Int"
+   },
+   "unit_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Order Of Battle",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Force Arrangement": {
+  "autoname": "field:name_div",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "army_chief": "Link",
+   "augmentation_and_reduction_div": "Select",
+   "combat_power_index": "Percent",
+   "committed_pct": "Percent",
+   "creation": "Datetime",
+   "current_posture": "Link",
+   "date": "Date",
+   "dependency_size_div": "Link",
+   "dependency_type_div": "Select",
+   "directorate_name": "Link",
+   "docstatus": "Int",
+   "evaluation_unit": "Link",
+   "governorate_name": "Link",
+   "idx": "Int",
+   "insulation": "Link",
+   "is_group": "Check",
+   "last_daily_activity": "Link",
+   "last_observed": "Datetime",
+   "last_sitrep": "Link",
+   "latitude": "Float",
+   "lft": "Int",
+   "linked_enemy_ob": "Link",
+   "location": "Geolocation",
+   "longitude": "Float",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "name_div": "Data",
+   "naming_series": "Select",
+   "notes_div": "Small Text",
+   "observation_confidence": "Select",
+   "old_parent": "Data",
+   "owner": "Data",
+   "parent_force_arrangement": "Link",
+   "rgt": "Int",
+   "size_div": "Link",
+   "strength_pct": "Percent",
+   "unit_image": "Attach Image"
+  },
+  "fields": {
+   "army_chief": {
+    "fieldtype": "Link",
+    "options": "Army Chief"
+   },
+   "augmentation_and_reduction_div": {
+    "fieldtype": "Select",
+    "options": "\nEnhanced\nReduced\nNormal"
+   },
+   "combat_power_index": {
+    "fieldtype": "Percent"
+   },
+   "committed_pct": {
+    "fieldtype": "Percent"
+   },
+   "current_posture": {
+    "fieldtype": "Link",
+    "options": "Combat Posture"
+   },
+   "date": {
+    "fieldtype": "Date"
+   },
+   "dependency_size_div": {
+    "fieldtype": "Link",
+    "options": "Division Size"
+   },
+   "dependency_type_div": {
+    "fieldtype": "Select",
+    "options": "\nOperational\nAdministrative"
+   },
+   "directorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate Directorate"
+   },
+   "evaluation_unit": {
+    "fieldtype": "Link",
+    "options": "Evaluation Unit",
+    "reqd": 1
+   },
+   "governorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate"
+   },
+   "insulation": {
+    "fieldtype": "Link",
+    "options": "Insulation"
+   },
+   "is_group": {
+    "fieldtype": "Check"
+   },
+   "last_daily_activity": {
+    "fieldtype": "Link",
+    "options": "Daily Activities"
+   },
+   "last_observed": {
+    "fieldtype": "Datetime"
+   },
+   "last_sitrep": {
+    "fieldtype": "Link",
+    "options": "Situation Report"
+   },
+   "latitude": {
+    "fieldtype": "Float"
+   },
+   "lft": {
+    "fieldtype": "Int"
+   },
+   "linked_enemy_ob": {
+    "fieldtype": "Link",
+    "options": "Enemy Order of Battle"
+   },
+   "location": {
+    "fieldtype": "Geolocation"
+   },
+   "longitude": {
+    "fieldtype": "Float"
+   },
+   "name_div": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   },
+   "naming_series": {
+    "fieldtype": "Select",
+    "options": "EV-AOF-"
+   },
+   "notes_div": {
+    "fieldtype": "Small Text"
+   },
+   "observation_confidence": {
+    "fieldtype": "Select",
+    "options": "\nConfirmed\nProbable\nDoubtful"
+   },
+   "old_parent": {
+    "fieldtype": "Data"
+   },
+   "parent_force_arrangement": {
+    "fieldtype": "Link",
+    "options": "Force Arrangement"
+   },
+   "rgt": {
+    "fieldtype": "Int"
+   },
+   "size_div": {
+    "fieldtype": "Link",
+    "options": "Division Size"
+   },
+   "strength_pct": {
+    "fieldtype": "Percent"
+   },
+   "unit_image": {
+    "fieldtype": "Attach Image"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 1,
+  "istable": 0,
+  "links": {
+   "army_chief": "Army Chief",
+   "current_posture": "Combat Posture",
+   "dependency_size_div": "Division Size",
+   "directorate_name": "Governorate Directorate",
+   "evaluation_unit": "Evaluation Unit",
+   "governorate_name": "Governorate",
+   "insulation": "Insulation",
+   "last_daily_activity": "Daily Activities",
+   "last_sitrep": "Situation Report",
+   "linked_enemy_ob": "Enemy Order of Battle",
+   "parent_force_arrangement": "Force Arrangement",
+   "size_div": "Division Size"
+  },
+  "module": "Order Of Battle",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {
+   "ammunition_lines": "Ammunition Line",
+   "combat_effectiveness_lines": "Combat Effectiveness Line",
+   "engagement_forces": "Engagement Force Row",
+   "fire_support_units": "Fire Support Unit",
+   "geographice_spread": "Geographic Spread",
+   "logistics_lines": "Logistics Line",
+   "management_spread": "Management spread",
+   "moves_methods_used": "Movement Method",
+   "readiness_lines": "Readiness Line",
+   "reinforcement_forces": "Reinforcement Force Row",
+   "tactic_spread": "Tactic spread",
+   "training": "Training",
+   "type_div": "Division Type Row"
+  }
+ },
+ "Gender": {
+  "autoname": "field:gender",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "gender": "Data",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data"
+  },
+  "fields": {
+   "gender": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Personnel",
+  "roles": [
+   "All",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Geographic Spread": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "category": "Data",
+   "creation": "Datetime",
+   "directorate_name": "Link",
+   "docstatus": "Int",
+   "governorate_name": "Link",
+   "idx": "Int",
+   "latitude": "Data",
+   "longitude": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data"
+  },
+  "fields": {
+   "category": {
+    "fieldtype": "Data"
+   },
+   "directorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate Directorate"
+   },
+   "governorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate"
+   },
+   "latitude": {
+    "fieldtype": "Data"
+   },
+   "longitude": {
+    "fieldtype": "Data"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "directorate_name": "Governorate Directorate",
+   "governorate_name": "Governorate"
+  },
+  "module": "Reconnaissance",
+  "roles": [],
+  "tables": {}
+ },
+ "Geolocation": {
+  "autoname": "field:name1",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "address": "Data",
+   "coordinate_system": "Select",
+   "creation": "Datetime",
+   "date": "Date",
+   "docstatus": "Int",
+   "idx": "Int",
+   "latitude": "Float",
+   "longitude": "Float",
+   "map": "Geolocation",
+   "mgrs": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "name1": "Data",
+   "owner": "Data",
+   "raw_text": "Small Text",
+   "source_activities": "Small Text",
+   "source_activity": "Link",
+   "verification_status": "Select"
+  },
+  "fields": {
+   "address": {
+    "fieldtype": "Data"
+   },
+   "coordinate_system": {
+    "fieldtype": "Select",
+    "options": "degrees\nMGRS\nUTM\ntext"
+   },
+   "date": {
+    "fieldtype": "Date"
+   },
+   "latitude": {
+    "fieldtype": "Float"
+   },
+   "longitude": {
+    "fieldtype": "Float"
+   },
+   "map": {
+    "fieldtype": "Geolocation"
+   },
+   "mgrs": {
+    "fieldtype": "Data"
+   },
+   "name1": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   },
+   "raw_text": {
+    "fieldtype": "Small Text"
+   },
+   "source_activities": {
+    "fieldtype": "Small Text"
+   },
+   "source_activity": {
+    "fieldtype": "Link",
+    "options": "Daily Activities"
+   },
+   "verification_status": {
+    "fieldtype": "Select",
+    "options": "\nUnverified\nUnder Review\nVerified"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "source_activity": "Daily Activities"
+  },
+  "module": "Reconnaissance",
+  "roles": [
+   "Evaluation Commander",
+   "Evaluation Intel Officer",
+   "Evaluation Manager",
+   "Evaluation Ops Officer",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Governorate": {
+  "autoname": "field:governorate_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "governorate_name": "Data",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data"
+  },
+  "fields": {
+   "governorate_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Reconnaissance",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Governorate Directorate": {
+  "autoname": "field:directorate_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "directorate_name": "Data",
+   "docstatus": "Int",
+   "governorate_name": "Link",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data"
+  },
+  "fields": {
+   "directorate_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   },
+   "governorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate",
+    "reqd": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "governorate_name": "Governorate"
+  },
+  "module": "Reconnaissance",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Insulation": {
+  "autoname": "naming_series:",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "directorate_name": "Link",
+   "docstatus": "Int",
+   "governorate_name": "Data",
+   "idx": "Int",
+   "insulation": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "naming_series": "Select",
+   "owner": "Data"
+  },
+  "fields": {
+   "directorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate Directorate"
+   },
+   "governorate_name": {
+    "fieldtype": "Data"
+   },
+   "insulation": {
+    "fieldtype": "Data",
+    "reqd": 1
+   },
+   "naming_series": {
+    "fieldtype": "Select",
+    "options": "GDI.-.#####"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "directorate_name": "Governorate Directorate"
+  },
+  "module": "Reconnaissance",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Intel Report": {
+  "autoname": "naming_series:",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "amended_from": "Link",
+   "confidence_score": "Percent",
+   "creation": "Datetime",
+   "credibility": "Select",
+   "details": "Text Editor",
+   "directorate": "Link",
+   "docstatus": "Int",
+   "enemy_unit": "Link",
+   "evaluation_unit": "Link",
+   "generates_target": "Check",
+   "governorate": "Link",
+   "idx": "Int",
+   "insulation": "Link",
+   "latitude": "Float",
+   "linked_target": "Link",
+   "location": "Geolocation",
+   "longitude": "Float",
+   "mgrs": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "naming_series": "Select",
+   "observed_force": "Link",
+   "owner": "Data",
+   "reliability": "Select",
+   "report_datetime": "Datetime",
+   "source_daily_activity": "Link",
+   "source_type": "Select",
+   "subject": "Data",
+   "workflow_state": "Link"
+  },
+  "fields": {
+   "amended_from": {
+    "fieldtype": "Link",
+    "options": "Intel Report"
+   },
+   "confidence_score": {
+    "fieldtype": "Percent"
+   },
+   "credibility": {
+    "fieldtype": "Select",
+    "options": "\n1\n2\n3\n4\n5\n6"
+   },
+   "details": {
+    "fieldtype": "Text Editor"
+   },
+   "directorate": {
+    "fieldtype": "Link",
+    "options": "Governorate Directorate"
+   },
+   "enemy_unit": {
+    "fieldtype": "Link",
+    "options": "Enemy Order of Battle"
+   },
+   "evaluation_unit": {
+    "fieldtype": "Link",
+    "options": "Evaluation Unit",
+    "reqd": 1
+   },
+   "generates_target": {
+    "fieldtype": "Check"
+   },
+   "governorate": {
+    "fieldtype": "Link",
+    "options": "Governorate"
+   },
+   "insulation": {
+    "fieldtype": "Link",
+    "options": "Insulation"
+   },
+   "latitude": {
+    "fieldtype": "Float"
+   },
+   "linked_target": {
+    "fieldtype": "Link",
+    "options": "Target"
+   },
+   "location": {
+    "fieldtype": "Geolocation"
+   },
+   "longitude": {
+    "fieldtype": "Float"
+   },
+   "mgrs": {
+    "fieldtype": "Data"
+   },
+   "naming_series": {
+    "fieldtype": "Select",
+    "options": "INT-.YYYY.#####"
+   },
+   "observed_force": {
+    "fieldtype": "Link",
+    "options": "Force Arrangement"
+   },
+   "reliability": {
+    "fieldtype": "Select",
+    "options": "\nA\nB\nC\nD\nE\nF"
+   },
+   "report_datetime": {
+    "fieldtype": "Datetime",
+    "reqd": 1
+   },
+   "source_daily_activity": {
+    "fieldtype": "Link",
+    "options": "Daily Activities"
+   },
+   "source_type": {
+    "fieldtype": "Select",
+    "options": "\nHUMINT\nSIGINT\nIMINT\nOSINT\nField Recon",
+    "reqd": 1
+   },
+   "subject": {
+    "fieldtype": "Data",
+    "reqd": 1
+   },
+   "workflow_state": {
+    "fieldtype": "Link",
+    "options": "Workflow State"
+   }
+  },
+  "is_submittable": 1,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "amended_from": "Intel Report",
+   "directorate": "Governorate Directorate",
+   "enemy_unit": "Enemy Order of Battle",
+   "evaluation_unit": "Evaluation Unit",
+   "governorate": "Governorate",
+   "insulation": "Insulation",
+   "linked_target": "Target",
+   "observed_force": "Force Arrangement",
+   "source_daily_activity": "Daily Activities",
+   "workflow_state": "Workflow State"
+  },
+  "module": "Operations",
+  "roles": [
+   "Evaluation Commander",
+   "Evaluation Intel Officer",
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Logistics Line": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "critical_level": "Float",
+   "days_of_supply": "Float",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Small Text",
+   "on_hand": "Float",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "status": "Select",
+   "supply_class": "Link"
+  },
+  "fields": {
+   "critical_level": {
+    "fieldtype": "Float"
+   },
+   "days_of_supply": {
+    "fieldtype": "Float"
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "on_hand": {
+    "fieldtype": "Float"
+   },
+   "status": {
+    "fieldtype": "Select",
+    "options": "\nGreen\nYellow\nRed"
+   },
+   "supply_class": {
+    "fieldtype": "Link",
+    "options": "Supply Class"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "supply_class": "Supply Class"
+  },
+  "module": "Order Of Battle",
+  "roles": [],
+  "tables": {}
+ },
+ "Management spread": {
+  "autoname": "hash",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "category": "Data",
+   "creation": "Datetime",
+   "directorate_name": "Link",
+   "docstatus": "Int",
+   "governorate_name": "Link",
+   "idx": "Int",
+   "latitude": "Data",
+   "longitude": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data"
+  },
+  "fields": {
+   "category": {
+    "fieldtype": "Data"
+   },
+   "directorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate Directorate"
+   },
+   "governorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate"
+   },
+   "latitude": {
+    "fieldtype": "Data"
+   },
+   "longitude": {
+    "fieldtype": "Data"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "directorate_name": "Governorate Directorate",
+   "governorate_name": "Governorate"
+  },
+  "module": "Reconnaissance",
+  "roles": [],
+  "tables": {}
+ },
+ "Military Divisions": {
+  "autoname": "field:military_divisions_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "is_group": "Check",
+   "lft": "Int",
+   "military_divisions_name": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "old_parent": "Data",
+   "owner": "Data",
+   "parent_military_divisions": "Link",
+   "rgt": "Int"
+  },
+  "fields": {
+   "is_group": {
+    "fieldtype": "Check"
+   },
+   "lft": {
+    "fieldtype": "Int"
+   },
+   "military_divisions_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   },
+   "old_parent": {
+    "fieldtype": "Link",
+    "options": "Military Divisions"
+   },
+   "parent_military_divisions": {
+    "fieldtype": "Link",
+    "options": "Military Divisions"
+   },
+   "rgt": {
+    "fieldtype": "Int"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 1,
+  "istable": 0,
+  "links": {
+   "old_parent": "Military Divisions",
+   "parent_military_divisions": "Military Divisions"
+  },
+  "module": "Order Of Battle",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Military Rank": {
+  "autoname": "field:rank_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "rank_name": "Data"
+  },
+  "fields": {
+   "rank_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Personnel",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Movement Method": {
+  "autoname": "hash",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "category": "Data",
+   "creation": "Datetime",
+   "directorate_name": "Link",
+   "docstatus": "Int",
+   "governorate_name": "Link",
+   "idx": "Int",
+   "latitude": "Data",
+   "longitude": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "name_road": "Data",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data"
+  },
+  "fields": {
+   "category": {
+    "fieldtype": "Data"
+   },
+   "directorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate Directorate"
+   },
+   "governorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate"
+   },
+   "latitude": {
+    "fieldtype": "Data"
+   },
+   "longitude": {
+    "fieldtype": "Data"
+   },
+   "name_road": {
+    "fieldtype": "Data"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "directorate_name": "Governorate Directorate",
+   "governorate_name": "Governorate"
+  },
+  "module": "Reconnaissance",
+  "roles": [],
+  "tables": {}
+ },
+ "Operation Force Assignment": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "command_relationship": "Select",
+   "commitment_pct": "Percent",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "force_arrangement": "Link",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "role": "Select"
+  },
+  "fields": {
+   "command_relationship": {
+    "fieldtype": "Select",
+    "options": "\nOPCON\nTACON\nSupport"
+   },
+   "commitment_pct": {
+    "fieldtype": "Percent"
+   },
+   "force_arrangement": {
+    "fieldtype": "Link",
+    "options": "Force Arrangement",
+    "reqd": 1
+   },
+   "role": {
+    "fieldtype": "Select",
+    "options": "\nMain\nSupport\nReserve"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "force_arrangement": "Force Arrangement"
+  },
+  "module": "Operations",
+  "roles": [],
+  "tables": {}
+ },
+ "Operation Order": {
+  "autoname": "naming_series:",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "amended_from": "Link",
+   "commander_intent": "Text Editor",
+   "commanding_unit": "Link",
+   "concept_of_ops": "Text Editor",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "end_datetime": "Datetime",
+   "evaluation_unit": "Link",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "naming_series": "Select",
+   "objective": "Text Editor",
+   "operation_name": "Data",
+   "operation_type": "Select",
+   "owner": "Data",
+   "start_datetime": "Datetime",
+   "status": "Select",
+   "workflow_state": "Link"
+  },
+  "fields": {
+   "amended_from": {
+    "fieldtype": "Link",
+    "options": "Operation Order"
+   },
+   "commander_intent": {
+    "fieldtype": "Text Editor"
+   },
+   "commanding_unit": {
+    "fieldtype": "Link",
+    "options": "Force Arrangement",
+    "reqd": 1
+   },
+   "concept_of_ops": {
+    "fieldtype": "Text Editor"
+   },
+   "end_datetime": {
+    "fieldtype": "Datetime"
+   },
+   "evaluation_unit": {
+    "fieldtype": "Link",
+    "options": "Evaluation Unit",
+    "reqd": 1
+   },
+   "naming_series": {
+    "fieldtype": "Select",
+    "options": "OPORD-.YYYY.#####"
+   },
+   "objective": {
+    "fieldtype": "Text Editor"
+   },
+   "operation_name": {
+    "fieldtype": "Data",
+    "reqd": 1
+   },
+   "operation_type": {
+    "fieldtype": "Select",
+    "options": "\nOffensive\nDefensive\nTransition\nStabilization\nReconnaissance"
+   },
+   "start_datetime": {
+    "fieldtype": "Datetime"
+   },
+   "status": {
+    "fieldtype": "Select",
+    "options": "\nPlanned\nApproved\nActive\nCompleted\nCancelled\nDeferred"
+   },
+   "workflow_state": {
+    "fieldtype": "Link",
+    "options": "Workflow State"
+   }
+  },
+  "is_submittable": 1,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "amended_from": "Operation Order",
+   "commanding_unit": "Force Arrangement",
+   "evaluation_unit": "Evaluation Unit",
+   "workflow_state": "Workflow State"
+  },
+  "module": "Operations",
+  "roles": [
+   "Evaluation Commander",
+   "Evaluation Manager",
+   "Evaluation Ops Officer",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {
+   "assigned_forces": "Operation Force Assignment",
+   "linked_targets": "Operation Target Link",
+   "phases": "Operation Phase",
+   "tasks": "Operation Task"
+  }
+ },
+ "Operation Phase": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "end_datetime": "Datetime",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "objective": "Small Text",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "phase_name": "Data",
+   "phase_order": "Int",
+   "start_datetime": "Datetime",
+   "trigger_condition": "Small Text"
+  },
+  "fields": {
+   "end_datetime": {
+    "fieldtype": "Datetime"
+   },
+   "objective": {
+    "fieldtype": "Small Text"
+   },
+   "phase_name": {
+    "fieldtype": "Data",
+    "reqd": 1
+   },
+   "phase_order": {
+    "fieldtype": "Int"
+   },
+   "start_datetime": {
+    "fieldtype": "Datetime"
+   },
+   "trigger_condition": {
+    "fieldtype": "Small Text"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {},
+  "module": "Operations",
+  "roles": [],
+  "tables": {}
+ },
+ "Operation Target Link": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "desired_effect": "Select",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "priority": "Select",
+   "target": "Link"
+  },
+  "fields": {
+   "desired_effect": {
+    "fieldtype": "Select",
+    "options": "\nDestroy\nNeutralize\nDisrupt\nDeceive"
+   },
+   "priority": {
+    "fieldtype": "Select",
+    "options": "\nCritical\nHigh\nMedium\nLow"
+   },
+   "target": {
+    "fieldtype": "Link",
+    "options": "Target",
+    "reqd": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "target": "Target"
+  },
+  "module": "Operations",
+  "roles": [],
+  "tables": {}
+ },
+ "Operation Task": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "assigned_unit": "Link",
+   "creation": "Datetime",
+   "depends_on": "Data",
+   "docstatus": "Int",
+   "due_datetime": "Datetime",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "priority": "Select",
+   "progress": "Percent",
+   "start_datetime": "Datetime",
+   "status": "Select",
+   "task_code": "Data",
+   "task_description": "Small Text",
+   "task_type": "Select"
+  },
+  "fields": {
+   "assigned_unit": {
+    "fieldtype": "Link",
+    "options": "Force Arrangement"
+   },
+   "depends_on": {
+    "fieldtype": "Data"
+   },
+   "due_datetime": {
+    "fieldtype": "Datetime"
+   },
+   "priority": {
+    "fieldtype": "Select",
+    "options": "\nCritical\nHigh\nMedium\nLow"
+   },
+   "progress": {
+    "fieldtype": "Percent"
+   },
+   "start_datetime": {
+    "fieldtype": "Datetime"
+   },
+   "status": {
+    "fieldtype": "Select",
+    "options": "\nNot Started\nIn Progress\nCompleted\nStalled\nCancelled"
+   },
+   "task_code": {
+    "fieldtype": "Data"
+   },
+   "task_description": {
+    "fieldtype": "Small Text",
+    "reqd": 1
+   },
+   "task_type": {
+    "fieldtype": "Select",
+    "options": "\nAttack\nSeize\nSupport\nSecure\nReserve\nReconnaissance"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "assigned_unit": "Force Arrangement"
+  },
+  "module": "Operations",
+  "roles": [],
+  "tables": {}
+ },
+ "Personality": {
+  "autoname": "naming_series:",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "bank_ac_no": "Data",
+   "bank_name": "Data",
+   "bio": "Text Editor",
+   "blood_group": "Select",
+   "branch": "Link",
+   "cell_number": "Data",
+   "contract_end_date": "Date",
+   "creation": "Datetime",
+   "ctc": "Currency",
+   "current_accommodation_type": "Select",
+   "current_address": "Small Text",
+   "date_of_birth": "Date",
+   "date_of_issue": "Date",
+   "date_of_joining": "Date",
+   "date_of_retirement": "Date",
+   "directorate_name": "Link",
+   "directorates_name": "Link",
+   "docstatus": "Int",
+   "emergency_phone_number": "Data",
+   "evaluation_unit": "Link",
+   "extraction_confidence": "Percent",
+   "family_background": "Small Text",
+   "feedback": "Small Text",
+   "final_confirmation_date": "Date",
+   "financial_number": "Data",
+   "first_name": "Data",
+   "gender": "Link",
+   "governorate_name": "Link",
+   "governorates_name": "Link",
+   "health_details": "Small Text",
+   "held_on": "Date",
+   "iban": "Data",
+   "idx": "Int",
+   "image": "Attach Image",
+   "insulation": "Link",
+   "insulation_name": "Data",
+   "insulations": "Link",
+   "insulations_name": "Data",
+   "last_name": "Data",
+   "lft": "Int",
+   "marital_status": "Select",
+   "middle_name": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "naming_series": "Select",
+   "new_workplace": "Link",
+   "normalized_name": "Data",
+   "notice_number_of_days": "Int",
+   "old_parent": "Data",
+   "owner": "Data",
+   "passport_number": "Data",
+   "permanent_accommodation_type": "Select",
+   "permanent_address": "Small Text",
+   "person_to_be_contacted": "Data",
+   "personal_email": "Data",
+   "personality": "Data",
+   "personality_name": "Data",
+   "personality_number": "Data",
+   "place_of_issue": "Data",
+   "rank_name": "Link",
+   "reason_for_leaving": "Small Text",
+   "relation": "Data",
+   "relieving_date": "Date",
+   "reports_to": "Link",
+   "resignation_letter_date": "Date",
+   "rgt": "Int",
+   "salary_currency": "Link",
+   "salary_mode": "Select",
+   "salutation": "Link",
+   "scheduled_confirmation_date": "Date",
+   "status": "Select",
+   "valid_upto": "Date",
+   "verification_status": "Select"
+  },
+  "fields": {
+   "bank_ac_no": {
+    "fieldtype": "Data"
+   },
+   "bank_name": {
+    "fieldtype": "Data"
+   },
+   "bio": {
+    "fieldtype": "Text Editor"
+   },
+   "blood_group": {
+    "fieldtype": "Select",
+    "options": "\nA+\nA-\nB+\nB-\nAB+\nAB-\nO+\nO-"
+   },
+   "branch": {
+    "fieldtype": "Link",
+    "options": "Force Arrangement"
+   },
+   "cell_number": {
+    "fieldtype": "Data",
+    "options": "Phone"
+   },
+   "contract_end_date": {
+    "fieldtype": "Date"
+   },
+   "ctc": {
+    "fieldtype": "Currency",
+    "options": "salary_currency"
+   },
+   "current_accommodation_type": {
+    "fieldtype": "Select",
+    "options": "\nRented\nOwned"
+   },
+   "current_address": {
+    "fieldtype": "Small Text"
+   },
+   "date_of_birth": {
+    "fieldtype": "Date"
+   },
+   "date_of_issue": {
+    "fieldtype": "Date"
+   },
+   "date_of_joining": {
+    "fieldtype": "Date"
+   },
+   "date_of_retirement": {
+    "fieldtype": "Date"
+   },
+   "directorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate Directorate"
+   },
+   "directorates_name": {
+    "fieldtype": "Link",
+    "options": "Governorate Directorate"
+   },
+   "emergency_phone_number": {
+    "fieldtype": "Data",
+    "options": "Phone"
+   },
+   "evaluation_unit": {
+    "fieldtype": "Link",
+    "options": "Evaluation Unit",
+    "reqd": 1
+   },
+   "extraction_confidence": {
+    "fieldtype": "Percent"
+   },
+   "family_background": {
+    "fieldtype": "Small Text"
+   },
+   "feedback": {
+    "fieldtype": "Small Text"
+   },
+   "final_confirmation_date": {
+    "fieldtype": "Date"
+   },
+   "financial_number": {
+    "fieldtype": "Data"
+   },
+   "first_name": {
+    "fieldtype": "Data",
+    "reqd": 1
+   },
+   "gender": {
+    "fieldtype": "Link",
+    "options": "Gender"
+   },
+   "governorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate"
+   },
+   "governorates_name": {
+    "fieldtype": "Link",
+    "options": "Governorate"
+   },
+   "health_details": {
+    "fieldtype": "Small Text"
+   },
+   "held_on": {
+    "fieldtype": "Date"
+   },
+   "iban": {
+    "fieldtype": "Data"
+   },
+   "image": {
+    "fieldtype": "Attach Image"
+   },
+   "insulation": {
+    "fieldtype": "Link",
+    "options": "Insulation"
+   },
+   "insulation_name": {
+    "fieldtype": "Data",
+    "options": "Insulation"
+   },
+   "insulations": {
+    "fieldtype": "Link",
+    "options": "Insulation"
+   },
+   "insulations_name": {
+    "fieldtype": "Data"
+   },
+   "last_name": {
+    "fieldtype": "Data"
+   },
+   "lft": {
+    "fieldtype": "Int"
+   },
+   "marital_status": {
+    "fieldtype": "Select",
+    "options": "\nSingle\nMarried\nDivorced\nWidowed"
+   },
+   "middle_name": {
+    "fieldtype": "Data"
+   },
+   "naming_series": {
+    "fieldtype": "Select",
+    "options": "HR-EMP.-.#####"
+   },
+   "new_workplace": {
+    "fieldtype": "Link",
+    "options": "Force Arrangement"
+   },
+   "normalized_name": {
+    "fieldtype": "Data"
+   },
+   "notice_number_of_days": {
+    "fieldtype": "Int"
+   },
+   "old_parent": {
+    "fieldtype": "Data"
+   },
+   "passport_number": {
+    "fieldtype": "Data"
+   },
+   "permanent_accommodation_type": {
+    "fieldtype": "Select",
+    "options": "\nRented\nOwned"
+   },
+   "permanent_address": {
+    "fieldtype": "Small Text"
+   },
+   "person_to_be_contacted": {
+    "fieldtype": "Data"
+   },
+   "personal_email": {
+    "fieldtype": "Data",
+    "options": "Email"
+   },
+   "personality": {
+    "fieldtype": "Data"
+   },
+   "personality_name": {
+    "fieldtype": "Data"
+   },
+   "personality_number": {
+    "fieldtype": "Data"
+   },
+   "place_of_issue": {
+    "fieldtype": "Data"
+   },
+   "rank_name": {
+    "fieldtype": "Link",
+    "options": "Military Rank"
+   },
+   "reason_for_leaving": {
+    "fieldtype": "Small Text"
+   },
+   "relation": {
+    "fieldtype": "Data"
+   },
+   "relieving_date": {
+    "fieldtype": "Date"
+   },
+   "reports_to": {
+    "fieldtype": "Link",
+    "options": "Personality"
+   },
+   "resignation_letter_date": {
+    "fieldtype": "Date"
+   },
+   "rgt": {
+    "fieldtype": "Int"
+   },
+   "salary_currency": {
+    "fieldtype": "Link",
+    "options": "Currency"
+   },
+   "salary_mode": {
+    "fieldtype": "Select",
+    "options": "\nBank\nCash\nCheque"
+   },
+   "salutation": {
+    "fieldtype": "Link",
+    "options": "Evaluation Salutation"
+   },
+   "scheduled_confirmation_date": {
+    "fieldtype": "Date"
+   },
+   "status": {
+    "fieldtype": "Select",
+    "options": "Active\nInactive\nSuspended\nLeft",
+    "reqd": 1
+   },
+   "valid_upto": {
+    "fieldtype": "Date"
+   },
+   "verification_status": {
+    "fieldtype": "Select",
+    "options": "Unverified\nUnder Review\nVerified"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 1,
+  "istable": 0,
+  "links": {
+   "branch": "Force Arrangement",
+   "directorate_name": "Governorate Directorate",
+   "directorates_name": "Governorate Directorate",
+   "evaluation_unit": "Evaluation Unit",
+   "gender": "Gender",
+   "governorate_name": "Governorate",
+   "governorates_name": "Governorate",
+   "insulation": "Insulation",
+   "insulations": "Insulation",
+   "new_workplace": "Force Arrangement",
+   "rank_name": "Military Rank",
+   "reports_to": "Personality",
+   "salary_currency": "Currency",
+   "salutation": "Evaluation Salutation"
+  },
+  "module": "Personnel",
+  "roles": [
+   "Evaluation Commander",
+   "Evaluation Intel Officer",
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {
+   "boys_personality": "Personality Dependent",
+   "education": "Employee Education",
+   "external_work_history": "Employee External Work History"
+  }
+ },
+ "Personality Dependent": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "date_of_birth": "Date",
+   "docstatus": "Int",
+   "idx": "Int",
+   "means_of_transport": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "name1": "Data",
+   "note": "Data",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "school_location": "Data",
+   "the_line": "Data",
+   "workplace": "Data"
+  },
+  "fields": {
+   "date_of_birth": {
+    "fieldtype": "Date"
+   },
+   "means_of_transport": {
+    "fieldtype": "Data"
+   },
+   "name1": {
+    "fieldtype": "Data"
+   },
+   "note": {
+    "fieldtype": "Data"
+   },
+   "school_location": {
+    "fieldtype": "Data"
+   },
+   "the_line": {
+    "fieldtype": "Data"
+   },
+   "workplace": {
+    "fieldtype": "Data"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {},
+  "module": "Personnel",
+  "roles": [],
+  "tables": {}
+ },
+ "Public Activity": {
+  "autoname": "field:activity_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "activity_name": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "generates_intel": "Check",
+   "generates_target": "Check",
+   "idx": "Int",
+   "infers_posture": "Link",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data"
+  },
+  "fields": {
+   "activity_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   },
+   "generates_intel": {
+    "fieldtype": "Check"
+   },
+   "generates_target": {
+    "fieldtype": "Check"
+   },
+   "infers_posture": {
+    "fieldtype": "Link",
+    "options": "Combat Posture"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "infers_posture": "Combat Posture"
+  },
+  "module": "Reconnaissance",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Readiness Line": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "detective": "Float",
+   "detective_rate": "Percent",
+   "docstatus": "Int",
+   "idx": "Int",
+   "influencer": "Float",
+   "influencer_rate": "Percent",
+   "item_group": "Select",
+   "item_name": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Small Text",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "readiness_metric": "Link",
+   "realist": "Float",
+   "realist_rate": "Percent",
+   "typical": "Float"
+  },
+  "fields": {
+   "detective": {
+    "fieldtype": "Float"
+   },
+   "detective_rate": {
+    "fieldtype": "Percent"
+   },
+   "influencer": {
+    "fieldtype": "Float"
+   },
+   "influencer_rate": {
+    "fieldtype": "Percent"
+   },
+   "item_group": {
+    "fieldtype": "Select",
+    "options": "\nPersonnel\nEquipment\nGeneral",
+    "reqd": 1
+   },
+   "item_name": {
+    "fieldtype": "Data",
+    "reqd": 1
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "readiness_metric": {
+    "fieldtype": "Link",
+    "options": "Readiness Metric"
+   },
+   "realist": {
+    "fieldtype": "Float"
+   },
+   "realist_rate": {
+    "fieldtype": "Percent"
+   },
+   "typical": {
+    "fieldtype": "Float"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "readiness_metric": "Readiness Metric"
+  },
+  "module": "Evaluation",
+  "roles": [],
+  "tables": {}
+ },
+ "Readiness Metric": {
+  "autoname": "field:metric_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "is_active": "Check",
+   "item_group": "Select",
+   "metric_name": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "sort_order": "Int"
+  },
+  "fields": {
+   "is_active": {
+    "fieldtype": "Check"
+   },
+   "item_group": {
+    "fieldtype": "Select",
+    "options": "\nPersonnel\nEquipment\nGeneral",
+    "reqd": 1
+   },
+   "metric_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   },
+   "sort_order": {
+    "fieldtype": "Int"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Evaluation",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Reinforcement Force": {
+  "autoname": "field:reinforcement_forces_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "reinforcement_forces_name": "Data"
+  },
+  "fields": {
+   "reinforcement_forces_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Order Of Battle",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Reinforcement Force Row": {
+  "autoname": "hash",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "reinforcement_forces_name": "Link"
+  },
+  "fields": {
+   "reinforcement_forces_name": {
+    "fieldtype": "Link",
+    "options": "Reinforcement Force",
+    "reqd": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "reinforcement_forces_name": "Reinforcement Force"
+  },
+  "module": "Order Of Battle",
+  "roles": [],
+  "tables": {}
+ },
+ "Situation Activity Link": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "activity_side": "Link",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "linked_activity": "Link",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "the_topic": "Data"
+  },
+  "fields": {
+   "activity_side": {
+    "fieldtype": "Link",
+    "options": "Activity Side"
+   },
+   "linked_activity": {
+    "fieldtype": "Link",
+    "options": "Daily Activities",
+    "reqd": 1
+   },
+   "the_topic": {
+    "fieldtype": "Data"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "activity_side": "Activity Side",
+   "linked_activity": "Daily Activities"
+  },
+  "module": "Operations",
+  "roles": [],
+  "tables": {}
+ },
+ "Situation Layer": {
+  "autoname": "field:layer_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "color": "Color",
+   "creation": "Datetime",
+   "default_visible": "Check",
+   "docstatus": "Int",
+   "icon": "Data",
+   "idx": "Int",
+   "is_active": "Check",
+   "layer_key": "Data",
+   "layer_name": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "sort_order": "Int",
+   "z_index": "Int"
+  },
+  "fields": {
+   "color": {
+    "fieldtype": "Color"
+   },
+   "default_visible": {
+    "fieldtype": "Check"
+   },
+   "icon": {
+    "fieldtype": "Data"
+   },
+   "is_active": {
+    "fieldtype": "Check"
+   },
+   "layer_key": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   },
+   "layer_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   },
+   "sort_order": {
+    "fieldtype": "Int"
+   },
+   "z_index": {
+    "fieldtype": "Int"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Operations",
+  "roles": [
+   "Evaluation Manager",
+   "Evaluation Ops Officer",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Situation Report": {
+  "autoname": "naming_series:",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "amended_from": "Link",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "enemy_summary": "Text Editor",
+   "evaluation_unit": "Link",
+   "friendly_summary": "Text Editor",
+   "idx": "Int",
+   "map_snapshot_hash": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "naming_series": "Select",
+   "overall_status": "Select",
+   "owner": "Data",
+   "report_datetime": "Datetime",
+   "sector": "Link",
+   "weather": "Small Text",
+   "workflow_state": "Link"
+  },
+  "fields": {
+   "amended_from": {
+    "fieldtype": "Link",
+    "options": "Situation Report"
+   },
+   "enemy_summary": {
+    "fieldtype": "Text Editor"
+   },
+   "evaluation_unit": {
+    "fieldtype": "Link",
+    "options": "Evaluation Unit",
+    "reqd": 1
+   },
+   "friendly_summary": {
+    "fieldtype": "Text Editor"
+   },
+   "map_snapshot_hash": {
+    "fieldtype": "Data"
+   },
+   "naming_series": {
+    "fieldtype": "Select",
+    "options": "SITREP-.YYYY.#####"
+   },
+   "overall_status": {
+    "fieldtype": "Select",
+    "options": "\nQuiet\nLimited Contact\nHeavy Contact\nCritical"
+   },
+   "report_datetime": {
+    "fieldtype": "Datetime",
+    "reqd": 1
+   },
+   "sector": {
+    "fieldtype": "Link",
+    "options": "Force Arrangement",
+    "reqd": 1
+   },
+   "weather": {
+    "fieldtype": "Small Text"
+   },
+   "workflow_state": {
+    "fieldtype": "Link",
+    "options": "Workflow State"
+   }
+  },
+  "is_submittable": 1,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "amended_from": "Situation Report",
+   "evaluation_unit": "Evaluation Unit",
+   "sector": "Force Arrangement",
+   "workflow_state": "Workflow State"
+  },
+  "module": "Operations",
+  "roles": [
+   "Evaluation Commander",
+   "Evaluation Manager",
+   "Evaluation Ops Officer",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {
+   "linked_activities": "Situation Activity Link",
+   "snapshot_lines": "Situation Snapshot Line"
+  }
+ },
+ "Situation Snapshot Line": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "contact_status": "Select",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "force_arrangement": "Link",
+   "idx": "Int",
+   "latitude": "Float",
+   "longitude": "Float",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Small Text",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "posture": "Link",
+   "previous_posture": "Link",
+   "readiness_snapshot": "Percent",
+   "strength_pct": "Percent"
+  },
+  "fields": {
+   "contact_status": {
+    "fieldtype": "Select",
+    "options": "\nOut of Contact\nIn Contact\nEncircled\nSurrounded"
+   },
+   "force_arrangement": {
+    "fieldtype": "Link",
+    "options": "Force Arrangement",
+    "reqd": 1
+   },
+   "latitude": {
+    "fieldtype": "Float"
+   },
+   "longitude": {
+    "fieldtype": "Float"
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "posture": {
+    "fieldtype": "Link",
+    "options": "Combat Posture"
+   },
+   "previous_posture": {
+    "fieldtype": "Link",
+    "options": "Combat Posture"
+   },
+   "readiness_snapshot": {
+    "fieldtype": "Percent"
+   },
+   "strength_pct": {
+    "fieldtype": "Percent"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "force_arrangement": "Force Arrangement",
+   "posture": "Combat Posture",
+   "previous_posture": "Combat Posture"
+  },
+  "module": "Operations",
+  "roles": [],
+  "tables": {}
+ },
+ "Supply Class": {
+  "autoname": "field:class_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "class_code": "Data",
+   "class_name": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "is_active": "Check",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "sort_order": "Int"
+  },
+  "fields": {
+   "class_code": {
+    "fieldtype": "Data"
+   },
+   "class_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   },
+   "is_active": {
+    "fieldtype": "Check"
+   },
+   "sort_order": {
+    "fieldtype": "Int"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Order Of Battle",
+  "roles": [
+   "Evaluation Logistics Officer",
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Tactic spread": {
+  "autoname": "hash",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "category": "Data",
+   "creation": "Datetime",
+   "directorate_name": "Link",
+   "docstatus": "Int",
+   "governorate_name": "Link",
+   "idx": "Int",
+   "latitude": "Data",
+   "longitude": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "note": "Small Text",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data"
+  },
+  "fields": {
+   "category": {
+    "fieldtype": "Data"
+   },
+   "directorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate Directorate"
+   },
+   "governorate_name": {
+    "fieldtype": "Link",
+    "options": "Governorate"
+   },
+   "latitude": {
+    "fieldtype": "Data"
+   },
+   "longitude": {
+    "fieldtype": "Data"
+   },
+   "note": {
+    "fieldtype": "Small Text"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "directorate_name": "Governorate Directorate",
+   "governorate_name": "Governorate"
+  },
+  "module": "Reconnaissance",
+  "roles": [],
+  "tables": {}
+ },
+ "Target": {
+  "autoname": "naming_series:",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "amended_from": "Link",
+   "confidence": "Select",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "geolocation": "Link",
+   "idx": "Int",
+   "intel_source": "Link",
+   "is_tst": "Check",
+   "latitude": "Data",
+   "longitude": "Data",
+   "mgrs": "Data",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "naming_series": "Select",
+   "operation_order": "Link",
+   "owner": "Data",
+   "priority_range": "Select",
+   "priority_score": "Float",
+   "source_reliability": "Select",
+   "target_category": "Link",
+   "target_name": "Data",
+   "target_type": "Link",
+   "workflow_state": "Link"
+  },
+  "fields": {
+   "amended_from": {
+    "fieldtype": "Link",
+    "options": "Target"
+   },
+   "confidence": {
+    "fieldtype": "Select",
+    "options": "\nHigh\nMedium\nLow"
+   },
+   "geolocation": {
+    "fieldtype": "Link",
+    "options": "Geolocation"
+   },
+   "intel_source": {
+    "fieldtype": "Link",
+    "options": "Intel Report"
+   },
+   "is_tst": {
+    "fieldtype": "Check"
+   },
+   "latitude": {
+    "fieldtype": "Data"
+   },
+   "longitude": {
+    "fieldtype": "Data"
+   },
+   "mgrs": {
+    "fieldtype": "Data"
+   },
+   "naming_series": {
+    "fieldtype": "Select",
+    "options": "TGT-.YYYY.#####"
+   },
+   "operation_order": {
+    "fieldtype": "Link",
+    "options": "Operation Order"
+   },
+   "priority_range": {
+    "fieldtype": "Select",
+    "options": "\nLow\nMedium\nHigh\nCritical"
+   },
+   "priority_score": {
+    "fieldtype": "Float"
+   },
+   "source_reliability": {
+    "fieldtype": "Select",
+    "options": "\nA\nB\nC\nD\nE\nF"
+   },
+   "target_category": {
+    "fieldtype": "Link",
+    "options": "Target Category",
+    "reqd": 1
+   },
+   "target_name": {
+    "fieldtype": "Data",
+    "reqd": 1
+   },
+   "target_type": {
+    "fieldtype": "Link",
+    "options": "Target Type",
+    "reqd": 1
+   },
+   "workflow_state": {
+    "fieldtype": "Link",
+    "options": "Workflow State"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "amended_from": "Target",
+   "geolocation": "Geolocation",
+   "intel_source": "Intel Report",
+   "operation_order": "Operation Order",
+   "target_category": "Target Category",
+   "target_type": "Target Type",
+   "workflow_state": "Workflow State"
+  },
+  "module": "Targeting",
+  "roles": [
+   "Evaluation Commander",
+   "Evaluation Fires Officer",
+   "Evaluation Intel Officer",
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {
+   "bda_lines": "Target Bda Line",
+   "carver_lines": "Target Carver Line",
+   "status_log": "Target Status Log"
+  }
+ },
+ "Target Bda Line": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "assessed_by": "Link",
+   "assessment_datetime": "Datetime",
+   "creation": "Datetime",
+   "damage_level": "Select",
+   "docstatus": "Int",
+   "idx": "Int",
+   "linked_activity": "Link",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Small Text",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "restrike_needed": "Check"
+  },
+  "fields": {
+   "assessed_by": {
+    "fieldtype": "Link",
+    "options": "Personality"
+   },
+   "assessment_datetime": {
+    "fieldtype": "Datetime"
+   },
+   "damage_level": {
+    "fieldtype": "Select",
+    "options": "\nNo Damage\nLight\nModerate\nSevere\nDestroyed"
+   },
+   "linked_activity": {
+    "fieldtype": "Link",
+    "options": "Daily Activities"
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "restrike_needed": {
+    "fieldtype": "Check"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "assessed_by": "Personality",
+   "linked_activity": "Daily Activities"
+  },
+  "module": "Targeting",
+  "roles": [],
+  "tables": {}
+ },
+ "Target Carver Line": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "criterion": "Select",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "notes": "Small Text",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "score": "Int"
+  },
+  "fields": {
+   "criterion": {
+    "fieldtype": "Select",
+    "options": "\nCriticality\nAccessibility\nRecuperability\nVulnerability\nEffect\nRecognizability",
+    "reqd": 1
+   },
+   "notes": {
+    "fieldtype": "Small Text"
+   },
+   "score": {
+    "fieldtype": "Int",
+    "reqd": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {},
+  "module": "Targeting",
+  "roles": [],
+  "tables": {}
+ },
+ "Target Category": {
+  "autoname": "field:category_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "category_name": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "is_group": "Check",
+   "lft": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "old_parent": "Data",
+   "owner": "Data",
+   "parent_target_category": "Link",
+   "rgt": "Int"
+  },
+  "fields": {
+   "category_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   },
+   "is_group": {
+    "fieldtype": "Check"
+   },
+   "lft": {
+    "fieldtype": "Int"
+   },
+   "old_parent": {
+    "fieldtype": "Link",
+    "options": "Target Category"
+   },
+   "parent_target_category": {
+    "fieldtype": "Link",
+    "options": "Target Category"
+   },
+   "rgt": {
+    "fieldtype": "Int"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 1,
+  "istable": 0,
+  "links": {
+   "old_parent": "Target Category",
+   "parent_target_category": "Target Category"
+  },
+  "module": "Targeting",
+  "roles": [
+   "Evaluation Fires Officer",
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Target Status Log": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "changed_by": "Link",
+   "changed_on": "Datetime",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "from_status": "Data",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "remarks": "Small Text",
+   "to_status": "Data"
+  },
+  "fields": {
+   "changed_by": {
+    "fieldtype": "Link",
+    "options": "User"
+   },
+   "changed_on": {
+    "fieldtype": "Datetime"
+   },
+   "from_status": {
+    "fieldtype": "Data"
+   },
+   "remarks": {
+    "fieldtype": "Small Text"
+   },
+   "to_status": {
+    "fieldtype": "Data"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "changed_by": "User"
+  },
+  "module": "Targeting",
+  "roles": [],
+  "tables": {}
+ },
+ "Target Type": {
+  "autoname": "field:type_name",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "description": "Small Text",
+   "docstatus": "Int",
+   "idx": "Int",
+   "is_active": "Check",
+   "is_tst": "Check",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "owner": "Data",
+   "sort_order": "Int",
+   "type_name": "Data"
+  },
+  "fields": {
+   "description": {
+    "fieldtype": "Small Text"
+   },
+   "is_active": {
+    "fieldtype": "Check"
+   },
+   "is_tst": {
+    "fieldtype": "Check"
+   },
+   "sort_order": {
+    "fieldtype": "Int"
+   },
+   "type_name": {
+    "fieldtype": "Data",
+    "reqd": 1,
+    "unique": 1
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {},
+  "module": "Targeting",
+  "roles": [
+   "Evaluation Fires Officer",
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {}
+ },
+ "Threat Assessment": {
+  "autoname": "naming_series:",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "amended_from": "Link",
+   "assessment_date": "Date",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "evaluation_unit": "Link",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "most_dangerous_coa": "Text Editor",
+   "most_likely_coa": "Text Editor",
+   "name": "Data",
+   "naming_series": "Select",
+   "overall_threat_level": "Select",
+   "owner": "Data",
+   "sector": "Link",
+   "workflow_state": "Link"
+  },
+  "fields": {
+   "amended_from": {
+    "fieldtype": "Link",
+    "options": "Threat Assessment"
+   },
+   "assessment_date": {
+    "fieldtype": "Date",
+    "reqd": 1
+   },
+   "evaluation_unit": {
+    "fieldtype": "Link",
+    "options": "Evaluation Unit",
+    "reqd": 1
+   },
+   "most_dangerous_coa": {
+    "fieldtype": "Text Editor"
+   },
+   "most_likely_coa": {
+    "fieldtype": "Text Editor"
+   },
+   "naming_series": {
+    "fieldtype": "Select",
+    "options": "THR-.YYYY.#####"
+   },
+   "overall_threat_level": {
+    "fieldtype": "Select",
+    "options": "\nLow\nMedium\nHigh\nCritical"
+   },
+   "sector": {
+    "fieldtype": "Link",
+    "options": "Force Arrangement",
+    "reqd": 1
+   },
+   "workflow_state": {
+    "fieldtype": "Link",
+    "options": "Workflow State"
+   }
+  },
+  "is_submittable": 1,
+  "is_tree": 0,
+  "istable": 0,
+  "links": {
+   "amended_from": "Threat Assessment",
+   "evaluation_unit": "Evaluation Unit",
+   "sector": "Force Arrangement",
+   "workflow_state": "Workflow State"
+  },
+  "module": "Operations",
+  "roles": [
+   "Evaluation Commander",
+   "Evaluation Intel Officer",
+   "Evaluation Manager",
+   "Evaluation User",
+   "System Manager"
+  ],
+  "tables": {
+   "threat_lines": "Threat Assessment Line"
+  }
+ },
+ "Threat Assessment Line": {
+  "autoname": "",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "affected_unit": "Link",
+   "capability": "Int",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "intent": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "opportunity": "Int",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "threat_factor": "Data",
+   "threat_score": "Int"
+  },
+  "fields": {
+   "affected_unit": {
+    "fieldtype": "Link",
+    "options": "Force Arrangement"
+   },
+   "capability": {
+    "fieldtype": "Int"
+   },
+   "intent": {
+    "fieldtype": "Int"
+   },
+   "opportunity": {
+    "fieldtype": "Int"
+   },
+   "threat_factor": {
+    "fieldtype": "Data",
+    "reqd": 1
+   },
+   "threat_score": {
+    "fieldtype": "Int"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {
+   "affected_unit": "Force Arrangement"
+  },
+  "module": "Operations",
+  "roles": [],
+  "tables": {}
+ },
+ "Training": {
+  "autoname": "hash",
+  "columns": {
+   "_assign": "Small Text",
+   "_comments": "Small Text",
+   "_liked_by": "Small Text",
+   "_user_tags": "Data",
+   "creation": "Datetime",
+   "docstatus": "Int",
+   "idx": "Int",
+   "modified": "Datetime",
+   "modified_by": "Data",
+   "name": "Data",
+   "note": "Data",
+   "owner": "Data",
+   "parent": "Data",
+   "parentfield": "Data",
+   "parenttype": "Data",
+   "type_train": "Select"
+  },
+  "fields": {
+   "note": {
+    "fieldtype": "Data"
+   },
+   "type_train": {
+    "fieldtype": "Select",
+    "options": "\nIndividual\nUnit-based\nSpecial\nSpecialized\nMoral and Political Guidance"
+   }
+  },
+  "is_submittable": 0,
+  "is_tree": 0,
+  "istable": 1,
+  "links": {},
+  "module": "Order Of Battle",
+  "roles": [],
+  "tables": {}
+ }
+}
