@@ -657,6 +657,29 @@
    "report_hide": 1
   },
   {
+   "fieldname": "normalized_name",
+   "fieldtype": "Data",
+   "label": "Normalised Name",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Arabic-normalised form used by the entity matcher"
+  },
+  {
+   "fieldname": "extraction_confidence",
+   "fieldtype": "Percent",
+   "label": "Extraction Confidence",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "default": "Unverified",
+   "fieldname": "verification_status",
+   "fieldtype": "Select",
+   "label": "Verification Status",
+   "options": "Unverified\nUnder Review\nVerified",
+   "no_copy": 1
+  },
+  {
    "fieldname": "personality_number",
    "fieldtype": "Data",
    "in_global_search": 1,

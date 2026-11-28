@@ -1,717 +1,445 @@
-# تطبيق التقييم — Evaluation
+# Evaluation
 
-> **استطلاع العدو: ترتيب المعركة، الأنشطة اليومية، الأهداف، والموقف**
-> تطبيق متكامل مبني على **Frappe Framework v16**
+**Enemy reconnaissance and force evaluation for Frappe Framework v15** — order of battle,
+daily observations, targets, and the operational picture in one app.
 
-[![Frappe](https://img.shields.io/badge/Frappe-v16.55-blue)]()
-[![Python](https://img.shields.io/badge/Python-3.14-blue)]()
-[![Node](https://img.shields.io/badge/Node-24-green)]()
-[![License](https://img.shields.io/badge/License-MIT-yellow)]()
-
----
-
-## فهرس المحتويات
-
-1. [نظرة عامة](#نظرة-عامة)
-2. [المتطلبات](#المتطلبات)
-3. [التثبيت السريع](#التثبيت-السريع)
-4. [بنية التطبيق](#بنية-التطبيق)
-5. [الوحدات الست](#الوحدات-الست)
-6. [الوحدات الفنية (DocTypes)](#الوحدات-الفنية-doctypes)
-7. [منطق العمل](#منطق-العمل)
-8. [الأمان والصلاحيات](#الأمان-والصلاحيات)
-9. [سير العمل (Workflows)](#سير-العمل-workflows)
-10. [التقارير واللوحات](#التقارير-واللوحات)
-11. [واجهة برمجة التطبيقات](#واجهة-برمجة-التطبيقات)
-12. [المهام المجدولة](#المهام-المجدولة)
-13. [التطوير](#التطوير)
-14. [الاختبارات](#الاختبارات)
+[![Frappe](https://img.shields.io/badge/Frappe-v15-0089FF)](https://github.com/frappe/frappe/tree/version-15)
+[![Python](https://img.shields.io/badge/Python-3.11%20|%203.12%20|%203.13-3776AB)](https://www.python.org/)
+[![Node](https://img.shields.io/badge/Node-18%20|%2020-339933)](https://nodejs.org/)
+[![License](https://img.shields.io/badge/License-MIT-yellow)](license.txt)
 
 ---
 
-## نظرة عامة
+## Table of contents
 
-التطبيق يحوّل الرصد الميداني الخام إلى صورة عملياتية متكاملة:
+1. [What the app does](#1-what-the-app-does)
+2. [Requirements](#2-requirements)
+3. [Installation](#3-installation)
+4. [First run checklist](#4-first-run-checklist)
+5. [Architecture](#5-architecture)
+6. [The eight modules](#6-the-eight-modules)
+7. [Business logic](#7-business-logic)
+8. [Security and permissions](#8-security-and-permissions)
+9. [Workflows](#9-workflows)
+10. [Reports, dashboards, print formats](#10-reports-dashboards-print-formats)
+11. [Scheduled jobs](#11-scheduled-jobs)
+12. [API](#12-api)
+13. [Development](#13-development)
+14. [Troubleshooting](#14-troubleshooting)
+15. [License](#15-license)
+
+---
+
+## 1. What the app does
+
+The app turns raw field reporting into a coherent operational picture:
 
 ```
-الرصد الميداني (Daily Activities)
+Field observation (Daily Activities)
+        │  submit
+        ▼
+Activity Processing Engine ── entity extraction ──┐
+        │                                          ├─► Personality (persons)
+        │                                          ├─► Geolocation (coordinates)
+        │                                          ├─► Force Arrangement (units)
+        │                                          └─► Data Review Queue (uncertain matches)
+        ▼
+Intel Report ──► Target ──► Operation Order ──► Battle Damage Assessment
         │
-        ├──► تقرير استخباري (Intel Report)  ──► هدف (Target) ──► أمر عمليات (Operation Order)
-        │
-        ├──► تحديث تشكيل القوات (Force Arrangement)
-        │         │
-        │         ├── الجاهزية (Readiness Lines)
-        │         ├── الإمداد (Logistics Lines)
-        │         ├── الذخيرة (Ammunition Lines)
-        │         └── مؤشر القوة القتالية (Combat Power Index)
-        │
-        └──► لقطة الموقف (Situation Report) ──► تقييم التهديد (Threat Assessment)
-                    │
-                    └──► بطاقة تقييم (Evaluation Score Card) ──► ترتيب الوحدات
+        └──► Situation Report / Threat Assessment ──► dashboards and reports
 ```
 
-### ما الذي يقدّمه التطبيق؟
-
-| القدرة | الوصف |
-| --- | --- |
-| **رصد ميداني منظّم** | كل نشاط يومي مع الجهة، المراقب، الوحدة المرصودة، الجغرافيا، والجاهزية |
-| **ترتيب معركة حيّ** | شجرة وحدات العدو مع الوضع القتالي والقوة ومؤشر القوة القتالية |
-| **تقييم الوحدات** | معايير مرجّحة (أرقام، نسب، منطقي، معادلات) وبطاقات تقييم مع ترتيب تلقائي |
-| **دورة الاستهداف** | من الرصد ← الاستخبارات ← الهدف ← تحليل CARVER ← تقييم الأضرار (BDA) |
-| **العمليات** | أوامر العمليات، المراحل، المهام، إسناد القوات، وربط الأهداف |
-| **الموقف والتهديد** | تقارير الموقف، لقطات الحالة، تقييم التهديد بقدرة×نية×فرصة |
-| **الحوكمة** | صلاحيات على مستوى الوحدة، تصنيف أمني، سير عمل بموافقات، سجل تغييرات كامل |
-| **التحليل** | 17 تقرير جاهز + 11 رسم بياني + 19 بطاقة رقم + 4 لوحات معلومات |
+Everything is traceable: every automated decision (auto-link, pending record, review
+verdict) is written to the **Data Change Log** with the source document, the actor and
+the confidence that produced it.
 
 ---
 
-## المتطلبات
+## 2. Requirements
 
-| المكوّن | الإصدار |
-| --- | --- |
-| Frappe Framework | **v16** (تم التحقق على 16.55.2) |
-| Python | **3.14** (`>=3.14,<3.15`) |
-| Node.js | **24** |
-| MariaDB | 11.x |
-| Redis | 7.x أو أحدث |
-| bench | 5.x |
+| Component | Version | Notes |
+|---|---|---|
+| Frappe Framework | **v15** (`>=15.0.0,<16.0.0`) | declared in `pyproject.toml` under `[tool.bench.frappe-dependencies]` |
+| Python | 3.11 – 3.13 | same range as Frappe v15 (`>=3.11,<3.15`) |
+| Node | 18 or 20 | only needed to build assets |
+| MariaDB | 10.6+ | `utf8mb4` required |
+| Redis | 6+ | cache + queue |
+| wkhtmltopdf | 0.12.6 | optional, for PDF print formats |
+
+The app has **no third-party Python dependencies**. It installs with the bench's own
+virtualenv.
 
 ---
 
-## التثبيت السريع
+## 3. Installation
 
-### 1. إعداد بيئة Frappe v16
+### 3.1 Standard bench (recommended)
 
 ```bash
-# تثبيت bench
-pip install --upgrade frappe-bench
-
-# إنشاء bench مع إصدار 16
-bench init frappe-bench --frappe-branch version-16
+# 1. a v15 bench
+bench init --frappe-branch version-15 frappe-bench
 cd frappe-bench
+
+# 2. fetch this app
+bench get-app /path/to/evaluation      # local checkout
+# or: bench get-app https://github.com/<owner>/evaluation.git
+
+# 3. create and prepare the site
+bench new-site eval.localhost --db-root-password <root-password> --admin-password <admin>
+bench --site eval.localhost install-app evaluation
+
+# 4. build assets and restart
+bench build --app evaluation
+bench --site eval.localhost migrate
+bench restart
 ```
 
-### 2. جلب التطبيق
+Open `http://eval.localhost:8000` and log in as `Administrator`.
+
+### 3.2 What `install-app` does
+
+`evaluation.setup.after_install` runs once and is idempotent:
+
+| Step | Created |
+|---|---|
+| `create_roles()` | 7 `Evaluation *` roles and their hierarchy |
+| `create_custom_fields()` | `User.evaluation_units`, `Target.intel_source`, … |
+| `create_workflows()` | 6 workflows on the submittable DocTypes |
+| `seed_reference_data()` | units, division sizes/types, postures, ranks, target types, … |
+| `create_workspaces()` | 6 desk workspaces with charts and shortcuts |
+| `create_reports()` | 17 query reports |
+| `create_dashboards()` | 4 dashboards (`Recon Overview`, `Targeting Board`, …) |
+| `create_notifications()` | 4 notifications + 2 email templates |
+| `create_print_formats()` | 5 print formats |
+
+The same functions are exposed through `bench --site <site> execute evaluation.setup.*`
+so a partially failed install can be repaired without rebuilding the site:
 
 ```bash
-# من GitHub
-bench get-app https://github.com/gihadalgahmi2025/evaluation.git
-
-# أو من مجلد محلي
-bench get-app /path/to/evaluation
+bench --site eval.localhost execute evaluation.setup.after_migrate
+bench --site eval.localhost execute evaluation.health.run_checks --kwargs '{"full": true}'
 ```
 
-### 3. إنشاء موقع وتثبيت التطبيق
+### 3.3 Development install
 
 ```bash
-bench new-site mysite.local --db-root-password <pwd> --admin-password <pwd>
-bench --site mysite.local install-app evaluation
+bench --site eval.localhost set-config developer_mode 1
+bench --site eval.localhost clear-cache
+bench --site eval.localhost console           # interactive shell
 ```
 
-### 4. تهيئة البيانات الأساسية
+With `developer_mode` enabled, DocType JSON changes are exported back to the app
+directory, and `bench watch` rebuilds assets on change.
 
-```bash
-bench --site mysite.local execute evaluation.bootstrap.bootstrap
-```
+### 3.4 Docker
 
-هذا الأمر يُنشئ تلقائياً:
+The app uses only standard Frappe services, so the
+[frappe_docker](https://github.com/frappe/frappe_docker) `version-15` images work
+unchanged — mount this directory as an app in `apps.json` and add
+`"evaluation"` to `$INSTALL_APPS`.
 
-- ✅ 7 أدوار ومستويات الصلاحيات
-- ✅ الحقول المخصصة (نطاق الوحدة، التصنيف الأمني)
-- ✅ 6 سير عمل مع الحالات والانتقالات
-- ✅ البيانات المرجعية: 12 تشكيلاً، 15 نوع وحدة، 11 وضعاً قتالياً، 10 أصناف تموين، 16 رتبة، 18 نوع هدف...
-- ✅ 6 مساحات عمل (Workspaces)
-- ✅ 17 تقريراً
-- ✅ 4 لوحات معلومات + 11 رسماً بيانياً + 19 بطاقة رقم
-- ✅ 5 قوالب طباعة
-- ✅ 4 إشعارات + قالبا بريد
-
-### 5. بيانات تجريبية (اختياري)
-
-```bash
-bench --site mysite.local execute evaluation.bootstrap.install_demo_data
-```
-
-### 6. التشغيل
-
-```bash
-bench start
-# أو للتطوير
-bench --site mysite.local serve --port 8000
-```
-
-ثم افتح `http://mysite.local:8000` وسجّل الدخول.
+Full walkthrough, including a fully offline install and upgrade notes:
+[`docs/INSTALL.md`](docs/INSTALL.md).
 
 ---
 
-## بنية التطبيق
+## 4. First run checklist
+
+```bash
+# 1. is the environment sane? (framework, python, db, tables, reference data, surfaces)
+bench --site eval.localhost execute evaluation.health.run_checks --kwargs '{"full": true}'
+
+# 2. optional: realistic demo data in a scratch site
+bench --site eval.localhost execute evaluation.demo_data.create_demo_data
+bench --site eval.localhost execute evaluation.demo_data.clear_demo_data
+```
+
+Expected: `0 failed`. Every check prints a readable line, for example
+
+```
+  ✔ frappe version 15.x or 16.x                 15.53.1
+  ✔ evaluation doctypes installed               79 doctypes
+  ✔ all controllers importable                  ok
+  ✔ desk surface: Workflows                     6
+```
+
+Then create at least one **Evaluation Unit** and one **Force Arrangement** before
+entering observations — every other record is scoped to a unit.
+
+---
+
+## 5. Architecture
+
+### 5.1 Repository layout
 
 ```
 evaluation/
-├── evaluation/                      # حزمة التطبيق
-│   ├── hooks.py                     # الإعدادات والـ hooks
-│   ├── setup.py                     # دورة حياة التثبيت
-│   ├── setup_data.py                # البيانات المرجعية الثابتة
-│   ├── bootstrap.py                 # أمر التهيئة الشامل
-│   ├── demo_data.py                 # البيانات التجريبية
-│   ├── utils.py                     # دوال مشتركة
-│   ├── permissions.py               # الصلاحيات على مستوى الصف
-│   ├── mixins.py                    # MasterRecord / CodeMixin
-│   ├── tasks.py                     # المهام المجدولة
-│   ├── boot.py                      # بيانات boot للواجهة
-│   ├── workspace_builder.py         # بناء المساحات واللوحات
-│   ├── report_builder.py            # بناء التقارير (17)
-│   ├── dashboard_builder.py         # واجهة للوحات
-│   ├── notification_builder.py      # الإشعارات وقوالب البريد
-│   ├── print_builder.py             # قوالب الطباعة
-│   ├── patches/                     # ترقيات المخطط
-│   │   └── v0_1/
-│   ├── tests/                       # اختبارات الوحدة
-│   ├── evaluation/                  # وحدة التقييم
-│   ├── reconnaissance/              # وحدة الاستطلاع
-│   ├── order_of_battle/             # وحدة ترتيب المعركة
-│   ├── targeting/                   # وحدة الأهداف
-│   ├── operations/                  # وحدة العمليات
-│   ├── personnel/                   # وحدة الأفراد
-│   ├── public/js/                   # جافاسكربت الواجهة
-│   └── translations/                # ar.csv / en.csv
-├── patches.txt
-├── pyproject.toml
-└── README.md
+├── activity_processing_engine/   # event driven engine (no DocTypes)
+│   ├── __init__.py               # process_activity(), reprocess_activity()
+│   ├── entity_extractor.py       # persons, units, places, coordinates from free text
+│   ├── entity_matcher.py         # Arabic aware similarity + candidate lookup
+│   ├── coordinate_normalizer.py  # decimal degrees / MGRS normalisation
+│   ├── personality_integrator.py # person records and links
+│   ├── force_integrator.py       # unit links
+│   ├── review_center.py          # human-in-the-loop decisions
+│   ├── audit_trail.py            # Data Change Log writer (best effort)
+│   └── report/activity_intelligence/
+├── data_review_center/           # review DocTypes, dashboard, report
+├── evaluation/                   # units, criteria, score cards, readiness
+├── reconnaissance/               # daily observations, geography, geolocation
+├── order_of_battle/              # EOB tree, force arrangement, logistics
+├── targeting/                    # targets, CARVER, BDA
+├── operations/                   # orders, intel, situation, threat, casualties
+├── personnel/                    # persons, ranks, branches, designations
+├── public/js/                    # desk form scripts, list views, bundles
+├── translations/                 # ar.csv / en.csv catalogues
+├── hooks.py
+├── setup.py / setup_data.py      # installation, roles, workflows, seed data
+├── permissions.py                # row level security
+├── health.py                     # environment / schema verification
+├── tasks.py                      # scheduled jobs
+└── utils.py, mixins.py, boot.py
+scripts/preflight.py              # static checks (no bench required)
+docs/                             # INSTALL, ARCHITECTURE, PERMISSIONS, ROADMAP
 ```
+
+Rules that the code base follows:
+
+* **One controller per DocType**, class name derived exactly as Frappe does
+  (`"Enemy Order of Battle"` → `EnemyOrderofBattle`; see
+  `docs/ARCHITECTURE.md#controller-names`).
+* **Business rules live in the DocType controller**; `hooks.py` only wires
+  `validate` / `on_submit` to a module level function of that controller.
+* **No `frappe.db.commit()`** outside `setup.py`, `demo_data.py` and the CLI-only
+  helpers. Web requests and background jobs stay inside the request transaction.
+* **Cross-doc writes go through `frappe.db.set_value(..., update_modified=False)`**
+  for submitted documents; a submitted document is never re-saved to add a link.
+* **Row level access is enforced in SQL** (`permission_query_conditions`) *and* per
+  document (`has_permission`), never only in the UI.
+
+### 5.2 Request flow for an observation
+
+1. **Daily Activities** is created and submitted.
+2. `after_submit_activity` calls `activity_processing_engine.process_activity(doc)`.
+3. The engine extracts entities, normalises coordinates, scores candidate matches and
+   then, per entity:
+   * `score ≥ 0.90` → link to the existing record,
+   * `score ≥ 0.80` → create and link automatically,
+   * otherwise → create a **Data Review Queue** item (never a silent drop).
+4. Each step appends a **Data Change Log** row (source, target, action, confidence).
+5. Reviewers work the queue; `review_center.decide_review()` applies the verdict and
+   writes a **Data Review Decision**.
+6. `Daily Activities.create_intel_report()` and `nominate_target()` produce the
+   operational documents; targets get a priority score and enter the targeting board.
 
 ---
 
-## الوحدات الست
+## 6. The eight modules
 
-### 1️⃣ Evaluation — التقييم (11 DocType)
+| Module | DocTypes | Highlights |
+|---|---|---|
+| **Evaluation** | 7 (1 tree) | Evaluation Unit tree, criteria + groups, score cards with weighted totals, readiness metrics, combat power weights |
+| **Reconnaissance** | 9 (1 tree) | Daily Activities (submittable), Geolocation with lat/lon **and** MGRS, activity sides/workers/reporters, governorates |
+| **Order Of Battle** | 10 (3 trees) | Enemy Order of Battle, Force Arrangement, Military Divisions, posture/size/type/reinforcement/supply masters |
+| **Targeting** | 3 (1 tree) | Target with CARVER + BDA lines, 5-dimension priority model, target categories/types, TST handling |
+| **Operations** | 6 | Intel Report, Operation Order, Situation Report (snapshot diff), Threat Assessment, Casualty Report, Situation Layer |
+| **Personnel** | 6 (1 tree) | Personality tree, ranks, branches, designations, salutations, gender |
+| **Activity Processing Engine** | – | The extraction/matching engine and its Activity Intelligence report |
+| **Data Review Center** | 4 | Review queue, decisions, change log, entity match candidates, pending-review dashboard |
 
-وحدة القياس والترتيب.
-
-| DocType | النوع | الوصف |
-| --- | --- | --- |
-| Evaluation Unit | شجرة | هيكل الوحدات الصديقة — يتحكم بالصلاحيات |
-| Evaluation Criteria | رئيسي | معيار واحد (رقمي/نسبة/منطقي/معادلة) بوزن |
-| Evaluation Criteria Group | رئيسي | مجموعة معايير قابلة لإعادة الاستخدام |
-| Evaluation Score Card | معاملات | بطاقة تقييم بدرجات موزونة وترتيب تلقائي |
-| Evaluation Score Line | جدول فرعي | سطر درجة داخل البطاقة |
-| Combat Power Weight | رئيسي | أوزان مؤشر القوة القتالية |
-| Combat Effectiveness Type | رئيسي | أنواع الفعالية القتالية |
-| Combat Effectiveness Line | جدول فرعي | قياس فعالية داخل التشكيل |
-| Readiness Metric | رئيسي | مقياس جاهزية |
-| Readiness Line | جدول فرعي | سطر جاهزية داخل التشكيل |
-| Evaluation Branch / Designation / Salutation | رئيسي | جداول مرجعية |
-
-**نموذج التقييم:**
-
-```
-الدرجة الموزونة = تطبيع(القيمة) × الوزن
-الدرجة الكلية = (Σ الدرجات الموزونة ÷ Σ الأوزان) × 100
-```
-
-- **رقمي**: `القيمة ÷ القيمة القصوى` (محدودة بـ 1)
-- **نسبة**: `القيمة ÷ 100`
-- **منطقي**: `1` أو `0`
-- **معادلة**: تُقيَّم في بيئة معزولة (بدون `eval` — AST آمن فقط)
+DocType level map, field-by-field intent and the link graph:
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ---
 
-### 2️⃣ Reconnaissance — الاستطلاع (16 DocType)
+## 7. Business logic
 
-وحدة جمع المعلومات الميدانية.
+### 7.1 Target priority
 
-| DocType | النوع | الوصف |
-| --- | --- | --- |
-| Daily Activities | معاملات | **قلب التطبيق** — رصد ميداني واحد |
-| Activity Side | شجرة | جهة الرصد (بري، جوي، تقني...) |
-| Activity Worker | رئيسي | المراقب الميداني |
-| Activity Reporter | رئيسي | مصدر التقرير |
-| Public Activity | رئيسي | نوع النشاط المرصود (يستنتج الوضع القتالي) |
-| Daily Activity Readiness Line | جدول فرعي | تغيّر الجاهزية |
-| Daily Activity Spread Line | جدول فرعي | تغيّر الانتشار |
-| Daily Activity Task Link | جدول فرعي | ربط بمهمة عملياتية |
-| Governorate / Governorate Directorate | رئيسي | التقسيم الإداري |
-| Insulation | معاملات | العزل الجغرافي |
-| Geolocation | رئيسي | إحداثيات على الخريطة |
-| Geographic / Tactic / Management Spread | جدول فرعي | نقاط انتشار (جغرافي، تكتيكي، إداري) |
-| Movement Method | جدول فرعي | طرق الحركة ونقاط الطريق |
+`targeting/doctype/target/target.py`
 
-**تأثير الرصد عند الاعتماد:**
+```text
+score = 100 × ( 0.45 × CARVER ratio
+              + 0.25 × confidence
+              + 0.20 × source reliability
+              + 0.10 × freshness )
+```
 
-1. تحديث `last_daily_activity` و`last_observed` للوحدة
-2. استنتاج الوضع القتالي من نوع النشاط
-3. تعديل نسبة القوة حسب تغيّر الجاهزية
-4. إنشاء تقرير استخباري تلقائياً (إن مُفعّل)
-5. ترشيح هدف تلقائياً (إن مُفعّل)
+| Band | Score | Meaning |
+|---|---|---|
+| Critical | ≥ 90 | strike now |
+| High | ≥ 70 | next cycle |
+| Medium | ≥ 40 | deliberate targeting |
+| Low | < 40 | hold |
+
+* Time sensitive targets (`Target Type.is_tst`) are forced to at least **High** and are
+  closed automatically after **6 hours** (`expire_targets`).
+* Approval requires coordinates **and** an `intel_source`.
+* `refresh_priority()` recomputes one target, `recompute_all_priorities()` the whole
+  board (whitelisted, role checked).
+
+### 7.2 Entity extraction
+
+`activity_processing_engine/entity_extractor.py` reads the observation text and returns
+rank keywords, unit keywords, place names, person names and coordinates. The keyword
+lists are intentionally **bilingual** (Arabic + English + transliteration) because the
+source reports are Arabic while the desk is used in both languages; they are data, not
+documentation.
+
+### 7.3 Matching
+
+`entity_matcher.normalize_arabic_name()` folds alef/hamza/ya/ta-marbuta variants and
+strips diacritics and transliteration noise before comparing:
+
+```text
+similarity = 0.7 × SequenceMatcher + 0.3 × token overlap (+0.15 containment bonus)
+```
+
+Thresholds: auto-link **0.80**, exact person match **0.90**, candidate floor **0.45**.
+
+### 7.4 Coordinates
+
+`coordinate_normalizer.py` accepts decimal degrees or MGRS, rounds to **5 decimals**
+(≈1.1 m) for de-duplication, and stores a unique `name1` label per distinct location.
+Text-only observations keep a `Geolocation` record with `coordinate_system = "text"` so
+the place name is still searchable.
+
+### 7.5 Review centre
+
+`review_center.decide_review(queue_item, decision, notes)` accepts
+`Approved`, `Rejected`, `Merged`, `Archived`. A merge never deletes the losing record:
+it is set to `Inactive` and annotated in the timeline, so history stays auditable.
 
 ---
 
-### 3️⃣ Order Of Battle — ترتيب المعركة (17 DocType)
+## 8. Security and permissions
 
-الوحدة الأكبر — تصف قوة العدو بالكامل.
+Three independent layers — details in [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md):
 
-| DocType | النوع | الوصف |
-| --- | --- | --- |
-| **Force Arrangement** | شجرة | **مركز التطبيق** — تشكيل القوات المرصود (67 حقلاً) |
-| Enemy Order of Battle | شجرة | الهيكل النظري لترتيب معركة العدو |
-| Military Divisions | شجرة | الفرق العسكرية |
-| Division Size | رئيسي | حجم التشكيل (فريق → جيش) |
-| Division Type | رئيسي | نوع التشكيل (مشاة، مدرع، مدفعية...) |
-| Combat Posture | رئيسي | الوضع القتالي (هجوم، دفاع، كمين...) |
-| Engagement Force | رئيسي | قوة الاشتباك |
-| Reinforcement Force | رئيسي | قوة التعزيز |
-| Fire Support Unit | جدول فرعي | وحدة إسناد ناري |
-| Fire Support Unit Type | رئيسي | نوع الإسناد الناري |
-| Supply Class | رئيسي | صنف التموين (I – X) |
-| Logistics Line | جدول فرعي | سطر إمداد |
-| Ammunition Line | جدول فرعي | سطر ذخيرة |
-| Training | جدول فرعي | دليل مستوى التدريب |
+1. **Roles** — 7 `Evaluation *` roles with a declared hierarchy
+   (`Commander → Manager → User`, plus Intel / Ops / Fires / Logistics officers).
+2. **Unit scoping** — a user assigned to an Evaluation Unit only sees that unit and its
+   descendants. Enforced by `permission_query_conditions` (SQL) and `has_permission`
+   (single document) for all 11 unit-scoped DocTypes.
+3. **Classification gating** — `can_view_precise_coordinates()` /
+   `scrub_doc_for_user()` blank latitude/longitude/MGRS for users without an intel role.
 
-**مؤشر القوة القتالية (CPI):**
-
-```
-CPI = (الجاهزية × 0.35) + (الإمداد × 0.25) + (الذخيرة × 0.20) + (القوة × 0.20)
-```
-
-الأوزان قابلة للتعديل من `Combat Power Weight`.
+The scope cache is versioned (`evaluation_unit_scope:<epoch>:<user>`), so a permission
+change invalidates every cached scope immediately without a Redis `KEYS` scan.
 
 ---
 
-### 4️⃣ Targeting — الأهداف (6 DocType)
+## 9. Workflows
 
-| DocType | النوع | الوصف |
-| --- | --- | --- |
-| **Target** | معاملات | الهدف مع تحليل CARVER وتقييم الأضرار |
-| Target Category | شجرة | تصنيف هرمي للأهداف |
-| Target Type | رئيسي | نوع الهدف (يحدد الأهداف الحساسة زمنياً TST) |
-| Target Carver Line | جدول فرعي | بند من بنود CARVER الستة |
-| Target Bda Line | جدول فرعي | تقييم أضرار بعد الضربة |
-| Target Status Log | جدول فرعي | سجل تغيّرات الحالة (تدقيق كامل) |
+Six workflows ship with the app; they are created by `setup.create_workflows()` and
+exported as fixtures:
 
-**حساب درجة الأولوية:**
+| DocType | States |
+|---|---|
+| Daily Activities | Draft → Pending Review → Validated → Approved → Cancelled |
+| Intel Report | Draft → Submitted → Validated → Rejected |
+| Target | Draft → Pending Approval → Approved → Active → Closed |
+| Operation Order | Draft → Approved → Active → Completed |
+| Situation Report | Draft → Validated → Published |
+| Threat Assessment | Draft → Validated → Published |
 
-```
-الدرجة = [ (CARVER ÷ الحد الأقصى) × 0.45
-         + الثقة × 0.25
-         + موثوقية المصدر × 0.20
-         + حداثة المعلومات × 0.10 ] × 100
-
-ثم تُطابَق مع نطاق الأولوية المعلنة:
-  حرج  90–100 | عالي 70–89 | متوسط 40–69 | منخفض 0–39
-```
-
-**CARVER:** الحرجة، إمكانية الوصول، قابلية الاستعادة، القابلية للاستهداف، الأثر، سهولة التعرف — كل بند 1–5.
+Workflow transitions are the only supported way to change `workflow_state`; a
+`Data Change Log` row records every transition.
 
 ---
 
-### 5️⃣ Operations — العمليات (15 DocType)
+## 10. Reports, dashboards, print formats
 
-| DocType | النوع | الوصف |
-| --- | --- | --- |
-| Operation Order | معاملات | أمر عمليات مع مراحل ومهام وإسناد |
-| Operation Phase | جدول فرعي | مرحلة |
-| Operation Task | جدول فرعي | مهمة |
-| Operation Force Assignment | جدول فرعي | إسناد قوة |
-| Operation Target Link | جدول فرعي | ربط هدف |
-| Intel Report | معاملات | تقرير استخباري بتصنيف الأميرالية (A–F × 1–6) |
-| Situation Report | معاملات | تقرير موقف مع لقطة حالة |
-| Situation Snapshot Line | جدول فرعي | سطر لقطة |
-| Situation Activity Link | جدول فرعي | ربط نشاط |
-| Situation Layer | رئيسي | طبقة عرض الموقف |
-| Threat Assessment | معاملات | تقييم تهديد (قدرة × نية × فرصة) |
-| Threat Assessment Line | جدول فرعي | سطر تهديد |
-| Casualty Report | معاملات | تقرير خسائر |
-| Casualty Personnel/Equipment Line | جدول فرعي | خسائر أفراد/عتاد |
+* **17 query reports** across the six business modules (Unit Ranking, Combat Power
+  Index, CARVER Matrix, BDA Register, Target Priority Board, Threat Matrix, …), plus
+  **Activity Intelligence** and **Data Review Queue** in their own modules.
+* **4 dashboards**: Recon Overview, Targeting Board, Evaluation Overview, Operations
+  Overview; plus the **Pending Reviews** dashboard of the review centre.
+* **5 print formats**: Target Dossier, Daily Observation Report, Situation Report,
+  Intel Report, Force Arrangement Summary.
 
-**تصنيف الأميرالية:**
-
-```
-الثقة = (درجة الموثوقية × 0.6) + (درجة المصداقية × 0.4)
-
-الموثوقية: A=1.0  B=0.85  C=0.70  D=0.50  E=0.30  F=0.10
-المصداقية: 1=1.0  2=0.90  3=0.75  4=0.55  5=0.35  6=0.15
-```
-
-**تقييم التهديد:**
-
-```
-درجة السطر = (القدرة×0.5 + النية×0.3 + الفرصة×0.2) ÷ 5 × 100
-التهديد الكلي = (متوسط الدرجات × 0.7) + (أعلى درجة × 0.3)
-
-≥ 75 حرج | ≥ 55 عالٍ | ≥ 30 متوسط | < 30 منخفض
-```
-
-**انتقالات أمر العمليات:**
-
-```
-مخطط ──► معتمد ──► نشط ──► مكتمل
-  │         │        │
-  └─────────┴────────┴──► ملغى
-       └──► مؤجل ──┘
-```
+Reports built with raw SQL apply the unit scope themselves — a report must never show
+rows of a unit the user cannot open.
 
 ---
 
-### 6️⃣ Personnel — الأفراد (10 DocType)
+## 11. Scheduled jobs
 
-| DocType | النوع | الوصف |
-| --- | --- | --- |
-| **Personality** | شجرة | ملف شخص (عسكري/مدني) — 67 حقلاً |
-| Personality Dependent | جدول فرعي | التابعون |
-| Army Chief | جدول فرعي | القادة المرصودون داخل التشكيل |
-| Employee Education | جدول فرعي | المؤهل العلمي |
-| Employee External Work History | جدول فرعي | الخبرة العملية |
-| Military Rank | رئيسي | الرتب العسكرية |
-| Gender | رئيسي | الجنس |
-| Evaluation Branch | رئيسي | فرع التقييم |
-| Evaluation Designation | رئيسي | المسمى الوظيفي |
-| Evaluation Salutation | رئيسي | اللقب |
+`evaluation/tasks.py`, wired in `hooks.py`:
 
-**الميزات:**
-- تكوين الاسم الكامل تلقائياً
-- توليد رقم شخصية ثابت من الاسم/الرقم المالي
-- منع الدوران في سلسلة التسلسل القيادي
-- مخطط تنظيمي متداخل (org chart)
+| Frequency | Job | Purpose |
+|---|---|---|
+| hourly | `recompute_priority_scores` | refresh the priority of active targets |
+| daily | `expire_targets` | close time sensitive targets after 6 h |
+| daily | `refresh_observation_freshness` | downgrade stale observations |
+| weekly | `flag_stale_intel` | notify owners of intel older than the freshness window |
+
+Available but not scheduled (run from the desk or a cron of your choice):
+`rebuild_readiness_snapshots`, `purge_old_status_logs`, `archive_cancelled_docs`,
+`morning_intel_digest`.
+
+Every job is idempotent and logs its own traceback; one failing job never blocks the
+queue.
 
 ---
 
-## الوحدات الفنية (DocTypes)
+## 12. API
 
-### توزيع الـ 75 DocType
+Whitelisted methods (37 in total). The most useful ones:
 
-| الوحدة | العدد |
-| --- | --- |
-| Evaluation | 11 |
-| Reconnaissance | 16 |
-| Order Of Battle | 17 |
-| Targeting | 6 |
-| Operations | 15 |
-| Personnel | 10 |
-| **الإجمالي** | **75** |
+| Method | Purpose |
+|---|---|
+| `evaluation.activity_processing_engine.reprocess_activity(activity)` | re-run extraction on a submitted observation |
+| `evaluation.targeting.doctype.target.target.refresh_priority(target)` | recompute one target |
+| `evaluation.targeting.doctype.target.target.recompute_all_priorities()` | recompute the board |
+| `evaluation.data_review_center...review_center.decide_review(...)` | apply a review verdict |
+| `evaluation.utils.get_dashboard_stats(evaluation_unit=None)` | KPI payload for the desk |
+| `evaluation.health.run_checks(verbose, full)` | environment / schema verification |
 
-### أنماط التسمية
-
-| DocType | النمط | مثال |
-| --- | --- | --- |
-| Target | Naming Series | `TGT-00001` |
-| Intel Report | Naming Series | `INT-202600001` |
-| Daily Activities | Naming Series | `DA-ACTIV-00001` |
-| Situation Report | Naming Series | `SITREP-202600001` |
-| Operation Order | Naming Series | `OPORD-202600001` |
-| Casualty Report | Naming Series | `CAS-202600001` |
-| Threat Assessment | Naming Series | `THR-202600001` |
-| Personality | Naming Series | `HR-EMP-00001` |
-| Force Arrangement | حسب الحقل | `3rd Armoured Brigade` |
-| Enemy Order of Battle | حسب الحقل | `Northern Corps` |
-| Evaluation Score Card | تعبير | `ESC-00001` |
+REST works as usual: `GET /api/resource/Target?filters=[["priority_range","=","Critical"]]`
+returns only the targets of the caller's units.
 
 ---
 
-## منطق العمل
-
-### دورة حياة الرصد
-
-```python
-# عند الحفظ (validate)
-- منع الرصد المستقبلي
-- منع التكرار (وحدة + تاريخ + موضوع)
-- استنتاج الوضع القتالي والجغرافيا من الوحدة
-- حساب تغيّر القوة من سطور الجاهزية
-
-# عند الاعتماد (on_submit)
-- تحديث الوحدة المرصودة
-- إنشاء تقرير استخباري (إن مُفعّل)
-- ترشيح هدف (إن مُفعّل)
-
-# عند الإلغاء (on_cancel)
-- إزالة مؤشرات الوحدة حتى لا تبقى معلّقة
-```
-
-### دورة حياة الهدف
-
-```python
-# عند الحفظ
-- التحقق من التواريخ والإحداثيات
-- وراثة وحدة التقييم من المصدر
-- الأهداف الحساسة زمنياً ← رفع الأولوية إلى "عالي" + نافذة صلاحية 6 ساعات
-- حساب درجة الأولوية
-- تسجيل تغيّر الحالة في Status Log
-
-# قبل الاعتماد
-- منع اعتماد هدف No-Strike
-- إلزام الإحداثيات
-- إلزام مصدر استخباري
-```
-
-### نقاط الاتصال (Hooks)
-
-```python
-doc_events = {
-    "*":                        validate_common_rules
-    "Evaluation Criteria":      validate_criteria
-    "Evaluation Criteria Group": validate_group
-    "Evaluation Score Card":    compute_total → refresh_ranking
-    "Force Arrangement":        validate_force
-    "Enemy Order of Battle":    validate_ob
-    "Daily Activities":         validate_activity → after_submit_activity → on_cancel_activity
-    "Intel Report":             validate_intel
-    "Target":                   validate_target → log_status_change
-    "Operation Order":          validate_operation
-    "Situation Report":         validate_sitrep
-    "Casualty Report":          compute_casualties
-    "Personality":              set_full_name
-    "Threat Assessment":        compute_threat
-}
-```
-
----
-
-## الأمان والصلاحيات
-
-### ثلاث طبقات
-
-**1. صلاحيات الأدوار**
-
-| الدور | الصلاحية |
-| --- | --- |
-| Evaluation User | قراءة/إنشاء ضمن وحدته |
-| Evaluation Manager | كل الوحدات، قراءة/كتابة |
-| Evaluation Commander | اعتماد العمليات والبطاقات |
-| Evaluation Intel Officer | الاستخبارات، التحقق من الأهداف |
-| Evaluation Ops Officer | أوامر العمليات |
-| Evaluation Fires Officer | الإسناد الناري والأهداف |
-| Evaluation Logistics Officer | الإمداد والجاهزية |
-
-**2. نطاق الوحدة (Row Level)**
-
-```
-المستخدم ← evaluation_units (حقل مخصص)
-        ← أو Personality.evaluation_unit
-        ← تُوسَّع لتشمل الوحدات الفرعية
-```
-
-- مدير النظام والمدير: لا قيود
-- غيرهم: يرى وحدته ووحداتها الفرعية فقط
-
-**3. التصنيف الأمني**
-
-الحقول الحساسة (`latitude`, `longitude`, `mgrs`) تُخفى عمّن لا يملك دور الاستخبارات:
-
-```python
-from evaluation.permissions import scrub_doc_for_user
-scrub_doc_for_user(doc)  # يحجب الإحداثيات في مكانها
-```
-
-### الحماية من الحذف
-
-كل جدول مرجعي يمنع حذفه إذا كان مستخدماً:
-
-```
-لا يمكن حذف "Artillery 155mm": مرتبط بـ Ammunition Line (AL-0001، AL-0002).
-عطّله بدلاً من ذلك.
-```
-
----
-
-## سير العمل (Workflows)
-
-| Workflow | DocType | الحالات |
-| --- | --- | --- |
-| Daily Activity Review | Daily Activities | مسودة ← مراجعة ← مُصادق ← معتمد ← مغلق |
-| Intel Report Review | Intel Report | نفس المسار |
-| Target Approval | Target | مسودة ← مُصادق ← معتمد ← مغلق |
-| Operation Order Approval | Operation Order | مسودة ← مراجعة ← معتمد ← نشط ← مغلق |
-| Situation Report Review | Situation Report | مسودة ← مراجعة ← مُصادق ← معتمد |
-| Threat Assessment Review | Threat Assessment | مسودة ← مراجعة ← مُصادق ← معتمد |
-
----
-
-## التقارير واللوحات
-
-### 17 تقريراً
-
-| # | التقرير | الوحدة |
-| --- | --- | --- |
-| 1 | Unit Ranking — ترتيب الوحدات | Evaluation |
-| 2 | Combat Power Index — مؤشر القوة | Evaluation |
-| 3 | Criteria Weights — أوزان المعايير | Evaluation |
-| 4 | Observation Coverage — تغطية الرصد | Reconnaissance |
-| 5 | Observer Performance — أداء المراقبين | Reconnaissance |
-| 6 | Order of Battle Summary — ملخص ترتيب المعركة | Order Of Battle |
-| 7 | Force Comparison — مقارنة القوات | Order Of Battle |
-| 8 | Logistics Readiness — جاهزية الإمداد | Order Of Battle |
-| 9 | CARVER Matrix — مصفوفة كارفر | Targeting |
-| 10 | BDA Register — سجل تقييم الأضرار | Targeting |
-| 11 | Target Priority Board — لوحة الأولويات | Targeting |
-| 12 | Intel Source Reliability — موثوقية المصادر | Operations |
-| 13 | Situation Overview — نظرة على الموقف | Operations |
-| 14 | Threat Matrix — مصفوفة التهديدات | Operations |
-| 15 | Casualty Summary — ملخص الخسائر | Operations |
-| 16 | Personnel Roster — كشف الأفراد | Personnel |
-| 17 | Rank Distribution — توزيع الرتب | Personnel |
-
-جميعها **Query Reports** قابلة للتصفية والتصدير إلى Excel/CSV.
-
-### 6 مساحات عمل
-
-`Evaluation` · `Reconnaissance` · `Order Of Battle` · `Targeting` · `Operations` · `Personnel`
-
-كل مساحة تحتوي: اختصارات، بطاقات روابط، رسوم بيانية، وبطاقات أرقام.
-
-### 4 لوحات معلومات
-
-`Recon Overview` · `Targeting Board` · `Evaluation Overview` · `Operations Overview`
-
-### 5 قوالب طباعة
-
-`Target Dossier` · `Daily Observation Report` · `Situation Report` · `Intel Report` · `Force Arrangement Summary`
-
-كلها بترويسة تصنيف أمني وتنسيق WeasyPrint جاهز للـ PDF.
-
----
-
-## واجهة برمجة التطبيقات
-
-### REST API (تلقائي لكل DocType)
+## 13. Development
 
 ```bash
-# قائمة الأهداف الحرجة
-GET /api/resource/Target?filters=[["priority","=","Critical"]]&fields=["name","target_name","priority_score"]
+# static checks that need no bench
+python scripts/preflight.py            # encoding, controllers, links, hooks, roles
+ruff check .                           # pyflakes + syntax (config in pyproject.toml)
 
-# هدف معيّن
-GET /api/resource/Target/TGT-00001
-
-# إنشاء رصد
-POST /api/resource/Daily Activities
+# on a bench
+bench --site eval.localhost run-tests --app evaluation
+bench --site eval.localhost execute evaluation.health.run_checks
 ```
 
-### دوال مخصصة
+`scripts/preflight.py` is the fastest way to catch the mistakes that only surface at
+install time: a Windows-1252 dash in a Python file, a controller class with the wrong
+capitalisation, a tree DocType without `NestedSet`, a `Link` pointing at a DocType that
+does not exist, a permission row for a role that is never created, or a hook path that
+does not resolve. CI runs it before touching a database.
 
-```python
-# إحصائيات اللوحة
-GET /api/method/evaluation.utils.get_dashboard_stats?evaluation_unit=Alpha Sector
-
-# بحث سريع في القوات
-GET /api/method/evaluation.utils.search_enemy_forces?txt=Armoured
-
-# تسلسل الوحدة
-GET /api/method/evaluation.utils.get_unit_hierarchy?force_arrangement=3rd Armoured Brigade
-
-# اختبار معيار تقييم (بدون حفظ)
-POST /api/method/evaluation.evaluation.doctype.evaluation_criteria.evaluation_criteria.test_expression
-
-# تشغيل تقرير
-POST /api/method/evaluation.report_builder.run_report
-  {"report_name": "CARVER Matrix", "filters": {}}
-```
+Contribution rules, commit style and the review checklist:
+[`CONTRIBUTING.md`](CONTRIBUTING.md). Change history: [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
-## المهام المجدولة
+## 14. Troubleshooting
 
-| التكرار | المهمة | الوظيفة |
-| --- | --- | --- |
-| كل ساعة | `recompute_priority_scores` | تحديث درجات أولوية الأهداف مع تقادم المعلومات |
-| يومياً | `expire_targets` | إغلاق الأهداف المنتهية الصلاحية |
-| يومياً | `refresh_observation_freshness` | تعليم الوحدات غير المرصودة كـ "مشكوك" |
-| يومياً | `rebuild_readiness_snapshots` | إعادة حساب مؤشر القوة القتالية |
-| أسبوعياً | `flag_stale_intel` | تنبيه بالتقارير الاستخبارية غير المستثمرة (14 يوماً) |
-| شهرياً | `archive_cancelled_docs` | تقرير بالمستندات الملغاة الجاهزة للأرشفة |
-| 06:00 يومياً | `morning_intel_digest` | ملخص بريدي لكل وحدة تقييم |
+| Symptom | Cause | Fix |
+|---|---|---|
+| `ModuleNotFoundError: evaluation` | app installed in a different bench | `bench --site <site> list-apps` |
+| DocType pages blank after install | assets not built | `bench build --app evaluation && bench restart` |
+| `<doctype>: <class> does not exist in module …` | controller class name mismatch | see `docs/ARCHITECTURE.md#controller-names`, then `python scripts/preflight.py` |
+| Tree views show no children | controller does not inherit `NestedSet`, or `lft`/`rgt` are stale | `bench --site <site> execute frappe.utils.nestedset.rebuild_tree --kwargs '{"doctype": "Evaluation Unit"}'` |
+| List view shows nothing | unit scope resolved to an empty set | assign the user to a unit or grant `Evaluation Manager` |
+| `Unknown column 'priority'` | stale code from the v16 era | run `bench --site <site> migrate`, then `python scripts/preflight.py` |
+| Print format renders but the PDF is empty | wkhtmltopdf missing | `apt install wkhtmltopdf` |
 
----
-
-## التطوير
-
-### إضافة معيار تقييم جديد
-
-```bash
-bench --site mysite.local console
-```
-
-```python
-import frappe
-crit = frappe.get_doc({
-    "doctype": "Evaluation Criteria",
-    "criterion_name": "Mobility Score",
-    "criterion_type": "Percentage",
-    "applies_to": "Force Arrangement",
-    "weight": 20,
-    "max_value": 100,
-    "is_active": 1,
-})
-crit.insert()
-```
-
-### إضافة معادلة مخصصة
-
-```python
-frappe.get_doc({
-    "doctype": "Evaluation Criteria",
-    "criterion_name": "Logistics Efficiency",
-    "criterion_type": "Formula",
-    "formula_expression": "(value / max_value) * 0.8 + weight * 0.2",
-    "applies_to": "Force Arrangement",
-    "weight": 15,
-    "max_value": 100,
-}).insert()
-```
-
-المعادلات تُقيَّم في بيئة معزولة — المتغيرات المتاحة: `value`, `max_value`, `weight`, `min`, `max`, `round`, `abs`.
-
-### إعادة بناء الواجهة بعد تعديل الكود
-
-```bash
-bench --site mysite.local execute evaluation.bootstrap.bootstrap
-bench --site mysite.local clear-cache
-```
-
-### إضافة حقل جديد
-
-1. أضفه إلى ملف الـ DocType JSON
-2. `bench --site mysite.local migrate`
-3. أضف الترجمة في `evaluation/translations/ar.csv`
+More in [`docs/INSTALL.md#troubleshooting`](docs/INSTALL.md#troubleshooting).
 
 ---
 
-## الاختبارات
+## 15. License
 
-```bash
-# كل الاختبارات
-bench --site mysite.local run-tests --app evaluation
-
-# وحدة معينة
-bench --site mysite.local run-tests --module evaluation.tests.test_core
-```
-
-**النتيجة الحالية: 175 اختباراً — كلها ناجحة ✅**
-
-تغطي الاختبارات:
-- الدوال المشتركة (تطبيع، نسب، مسافات، MGRS)
-- محرك التقييم (تطبيع الأنواع الأربعة، أمان المعادلات)
-- منطق الأولوية ونطاقاتها
-- مقياس التهديد
-- الصلاحيات ونطاق الوحدة
-- 54 اختبار تحقق مخطط لكل DocType
-
----
-
-## استكشاف الأخطاء
-
-| المشكلة | الحل |
-| --- | --- |
-| `Module import failed for X` | تأكد من وجود `__init__.py` في مجلد الـ DocType؛ نظّف `__pycache__` |
-| `LinkValidationError` عند التثبيت | نفّذ `bench --site <site> migrate` أولاً لإنشاء الجداول |
-| الأصول لا تظهر | `bench build --app evaluation` ثم `bench clear-cache` |
-| المساحات فارغة | `bench --site <site> execute evaluation.bootstrap.bootstrap` |
-| `DuplicateEntryError` عند install-app | احذف سجل `Module Def` القديم أو استخدم `--force` |
-
----
-
-## الترخيص
-
-MIT — انظر `license.txt`
-
-## المساهمة
-
-المستودع: <https://github.com/gihadalgahmi2025/evaluation>
+MIT — see [`license.txt`](license.txt).

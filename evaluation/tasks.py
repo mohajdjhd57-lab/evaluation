@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, cint, flt, now_datetime, nowdate
+from frappe.utils import add_days, cint, cstr, now_datetime, nowdate
 
 LOG_TITLE = "Evaluation scheduled job"
 
@@ -215,18 +215,27 @@ def morning_intel_digest():
 # Helpers
 # ---------------------------------------------------------------------------
 def _unit_recipients(unit: str) -> list[str]:
-	"""Users that should receive notifications for an evaluation unit."""
-	users = frappe.get_all(
+	"""Users that should receive notifications for an evaluation unit.
+
+	``User.evaluation_units`` is a comma separated list, so the match has to be
+	on whole tokens: a ``LIKE '%Unit A%'`` would also mail the users of
+	"Unit A2" and leak data across units.
+	"""
+	if not unit:
+		return []
+
+	rows = frappe.get_all(
 		"User",
-		filters={
-			"enabled": 1,
-			"user_type": "System User",
-			"evaluation_units": ("like", f"%{unit}%"),
-		},
-		pluck="email",
-		limit_page_length=50,
+		filters={"enabled": 1, "user_type": "System User"},
+		fields=["email", "evaluation_units"],
+		limit_page_length=0,
 	)
-	return [u for u in users if u]
+	recipients = []
+	for row in rows:
+		assigned = {token.strip() for token in cstr(row.evaluation_units).split(",") if token.strip()}
+		if unit in assigned and row.email:
+			recipients.append(row.email)
+	return recipients
 
 
 def _build_digest_message(unit: str, stats: dict) -> str:

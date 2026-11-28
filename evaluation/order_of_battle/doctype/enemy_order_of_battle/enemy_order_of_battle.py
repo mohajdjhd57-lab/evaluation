@@ -11,19 +11,21 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
-from frappe.model.document import Document
 from frappe.utils import cint, flt
+from frappe.utils.nestedset import NestedSet
 
 from evaluation.evaluation.mixins import CodeMixin
 
 VALID_CONFIDENCE = ("Confirmed", "Probable", "Doubtful")
 
 
-class EnemyOrderofBattle(CodeMixin, Document):
+class EnemyOrderOfBattle(CodeMixin, NestedSet):
 	def validate(self):
 		validate_ob(self, None)
 
 	def on_update(self):
+		# NestedSet.on_update() maintains lft/rgt; it must run first
+		super().on_update()
 		roll_up_strength(self)
 
 	@frappe.whitelist()
@@ -104,3 +106,9 @@ def import_orbat(rows: list[dict]):
 		created += 1
 	frappe.db.commit()
 	return created
+
+
+# Frappe resolves a controller by stripping spaces and hyphens from the DocType
+# name only, so "Enemy Order of Battle" maps to EnemyOrderofBattle (lowercase
+# "of").  Keep the readable class name and expose the name Frappe looks for.
+EnemyOrderofBattle = EnemyOrderOfBattle

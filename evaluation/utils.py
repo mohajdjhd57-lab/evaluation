@@ -15,7 +15,6 @@ from typing import Iterable
 import frappe
 from frappe import _
 from frappe.utils import (
-	add_days,
 	cint,
 	cstr,
 	flt,
@@ -39,6 +38,19 @@ PRIORITY_SCORE_RANGE = {"Critical": (90, 100), "High": (70, 89), "Medium": (40, 
 
 CHILD_TABLE_FIELDS = {"Table", "Table MultiSelect"}
 
+#: modules owned by this app - ``validate_common_rules`` is registered on ``"*"``
+#: in hooks.py, so it must ignore documents that belong to other apps.
+APP_MODULES = (
+	"Evaluation",
+	"Reconnaissance",
+	"Order Of Battle",
+	"Targeting",
+	"Operations",
+	"Personnel",
+	"Activity Processing Engine",
+	"Data Review Center",
+)
+
 
 # ---------------------------------------------------------------------------
 # Generic hooks (attached to "*" in hooks.py)
@@ -49,7 +61,13 @@ def validate_common_rules(doc, method=None):
 	* strips trailing spaces from text fields so joins stay reliable
 	* rejects dates in the impossible future (data entry mistakes)
 	* keeps ``is_active`` style flags sane
+
+	Registered on ``"*"`` in ``hooks.py``, therefore it returns immediately for
+	documents that do not belong to this app.
 	"""
+	if getattr(doc.meta, "module", None) not in APP_MODULES:
+		return
+
 	for df in doc.meta.fields:
 		if df.fieldtype in ("Data", "Small Text") and isinstance(doc.get(df.fieldname), str):
 			value = doc.get(df.fieldname)
@@ -238,10 +256,17 @@ def get_dashboard_stats(evaluation_unit: str | None = None):
 		filters["evaluation_unit"] = evaluation_unit
 
 	unit_filter = {"evaluation_unit": evaluation_unit} if evaluation_unit else {}
+	# Target is not unit scoped on every site (the targeting board is global by
+	# design), so never add the filter unless the column exists
+	target_scope = (
+		{"evaluation_unit": evaluation_unit}
+		if evaluation_unit and frappe.db.has_column("Target", "evaluation_unit")
+		else {}
+	)
 
 	# Targets are driven by the Target Approval workflow, so "active" means an
 	# approved or submitted record rather than a plain ``status`` column.
-	active_target_filters = {**filters}
+	active_target_filters = {**target_scope, "docstatus": ("<", 2)}
 	if frappe.db.has_column("Target", "status"):
 		active_target_filters["status"] = "Active"
 	else:
@@ -251,7 +276,7 @@ def get_dashboard_stats(evaluation_unit: str | None = None):
 	live = {**unit_filter, "docstatus": ("<", 2)}
 
 	return {
-		"targets": frappe.db.count("Target", live),
+		"targets": frappe.db.count("Target", {**target_scope, "docstatus": ("<", 2)}),
 		"active_targets": frappe.db.count("Target", active_target_filters),
 		"daily_activities": frappe.db.count("Daily Activities", filters),
 		"open_intel": frappe.db.count("Intel Report", {**unit_filter, "docstatus": 0}),
@@ -263,7 +288,7 @@ def get_dashboard_stats(evaluation_unit: str | None = None):
 			"Threat Assessment", {**unit_filter, "overall_threat_level": "Critical"}
 		),
 		"critical_targets": frappe.db.count(
-			"Target", {**unit_filter, "priority": "Critical", "docstatus": ("<", 2)}
+			"Target", {**target_scope, "priority_range": "Critical", "docstatus": ("<", 2)}
 		),
 	}
 

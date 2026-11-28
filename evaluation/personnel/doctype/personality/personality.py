@@ -15,15 +15,15 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
-from frappe.model.document import Document
 from frappe.utils import cint, cstr, getdate, nowdate
+from frappe.utils.nestedset import NestedSet
 
 from evaluation.evaluation.mixins import CodeMixin
 
 VALID_STATUS = ("Active", "Inactive", "Suspended", "Left")
 
 
-class Personality(CodeMixin, Document):
+class Personality(CodeMixin, NestedSet):
 	def validate(self):
 		set_full_name(self, None)
 		self.personality_name = self.personality_name or self.get_full_name()

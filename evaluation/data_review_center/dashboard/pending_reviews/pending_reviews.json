@@ -1,12 +1,12 @@
 {
- "description": "لوحة العدادات — عدد العناصر بانتظار المراجعة في مركز البيانات",
+ "description": "Number cards dashboard - items awaiting review in the data review centre.",
  "doctype": "Dashboard",
  "is_default": 0,
  "is_standard": 1,
  "layout": "dashboard",
  "module": "Data Review Center",
  "name": "Pending Reviews",
- "title": "المراجعات المعلقة",
+ "title": "Pending Reviews",
  "charts": [
   {
    "chart_name": "Pending Reviews Count",

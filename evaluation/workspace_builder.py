@@ -16,7 +16,6 @@ from __future__ import annotations
 import json
 
 import frappe
-from frappe import _
 
 
 def _exists(doctype: str, name: str) -> bool:
@@ -372,7 +371,7 @@ WORKSPACE_SPECS = [
 				"chart_name": "Targets by Priority",
 				"chart_type": "Group By",
 				"document_type": "Target",
-				"group_by_based_on": "priority",
+				"group_by_based_on": "priority_range",
 				"group_by_type": "Count",
 				"type": "Donut",
 				"number_of_groups": 4,
@@ -400,7 +399,7 @@ WORKSPACE_SPECS = [
 				"label": "Time Sensitive",
 				"document_type": "Target",
 				"function": "Count",
-				"filters_json": json.dumps([["Target", "priority", "in", ["Critical", "High"]]]),
+				"filters_json": json.dumps([["Target", "priority_range", "in", ["Critical", "High"]]]),
 			},
 			{
 				"label": "No Strike",

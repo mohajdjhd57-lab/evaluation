@@ -13,7 +13,6 @@ the schema and the desk surfaces are all in place.
 from __future__ import annotations
 
 import frappe
-from frappe import _
 
 MODULES = (
 	"Evaluation",
@@ -22,6 +21,8 @@ MODULES = (
 	"Targeting",
 	"Operations",
 	"Personnel",
+	"Activity Processing Engine",
+	"Data Review Center",
 )
 
 
@@ -29,19 +30,23 @@ def _check(name: str, ok: bool, detail: str = "") -> dict:
 	return {"check": name, "ok": bool(ok), "detail": detail}
 
 
-def run_checks(verbose: bool = True) -> dict:
-	"""Run every health check and return ``{"passed": n, "failed": n, "checks": [...]}``."""
+def run_checks(verbose: bool = True, full: bool = False) -> dict:
+	"""Run every health check and return ``{"passed": n, "failed": n, "checks": [...]}``.
+
+	:param verbose: print a human readable report.
+	:param full: also *execute* every shipped report (slow - use it from the CLI,
+		not from the HTTP endpoint).
+	"""
 	results: list[dict] = []
 
 	# ------------------------------------------------------------------ runtime
-	results.append(_check("frappe version >= 16", frappe.__version__.startswith("16."),
-						  frappe.__version__))
-	results.append(_check("python >= 3.14", _py_ok(), _py_version()))
+	results.append(_check("frappe version 15.x or 16.x", _frappe_supported(), frappe.__version__))
+	results.append(_check("python >= 3.10", _py_ok(), _py_version()))
 	results.append(_check("site database reachable", _db_ok()))
 
 	# ------------------------------------------------------------------ schema
 	doctypes = frappe.get_all("DocType", filters={"module": ("in", MODULES)}, pluck="name")
-	results.append(_check("evaluation doctypes installed", len(doctypes) >= 70,
+	results.append(_check("evaluation doctypes installed", len(doctypes) >= 79,
 						  f"{len(doctypes)} doctypes"))
 
 	broken = _broken_controllers(doctypes)
@@ -81,9 +86,10 @@ def run_checks(verbose: bool = True) -> dict:
 		results.append(_check(f"desk surface: {label}", count >= minimum, f"{count}"))
 
 	# ------------------------------------------------------------- broken reports
-	bad_reports = _broken_reports()
-	results.append(_check("all query reports execute", not bad_reports,
-						  ", ".join(bad_reports[:5]) if bad_reports else "ok"))
+	if full:
+		bad_reports = _broken_reports()
+		results.append(_check("all query reports execute", not bad_reports,
+							  ", ".join(bad_reports[:5]) if bad_reports else "ok"))
 
 	passed = sum(1 for r in results if r["ok"])
 	failed = len(results) - passed
@@ -109,7 +115,13 @@ def _py_version() -> str:
 def _py_ok() -> bool:
 	import sys
 
-	return sys.version_info >= (3, 14)
+	# Frappe v15 supports Python 3.10+; the app is tested on 3.11/3.12.
+	return sys.version_info >= (3, 10)
+
+
+def _frappe_supported() -> bool:
+	"""True when the running framework is a supported major version."""
+	return frappe.__version__.split(".", 1)[0] in ("15", "16")
 
 
 def _db_ok() -> bool:
@@ -146,7 +158,12 @@ def _broken_reports() -> list[str]:
 
 @frappe.whitelist()
 def health():
-	"""Whitelisted variant for monitoring endpoints (``/api/method/evaluation.health.health``)."""
-	report = run_checks(verbose=False)
+	"""Whitelisted variant for monitoring endpoints (``/api/method/evaluation.health.health``).
+
+	Restricted to Evaluation Manager / System Manager: the payload lists DocType
+	and table names, which is infrastructure information.
+	"""
+	frappe.only_for(("System Manager", "Evaluation Manager"))
+	report = run_checks(verbose=False, full=False)
 	report["status"] = "ok" if report["failed"] == 0 else "degraded"
 	return report

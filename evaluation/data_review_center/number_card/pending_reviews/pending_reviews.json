@@ -13,6 +13,6 @@
  "name": "Total Pending Reviews",
  "owner": "Administrator",
  "show_percentage_stats": 1,
- "title": "إجمالي المراجعات المعلقة",
+ "title": "Total Pending Reviews",
  "type": "Document Type"
 }

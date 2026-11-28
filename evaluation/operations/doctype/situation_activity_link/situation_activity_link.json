@@ -15,7 +15,7 @@
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Linked Activity",
-   "options": "Linked Activities",
+   "options": "Daily Activities",
    "reqd": 1,
    "search_index": 1
   },

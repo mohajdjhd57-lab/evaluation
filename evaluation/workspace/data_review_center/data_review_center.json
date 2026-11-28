@@ -1,11 +1,11 @@
 {
- "description": "مركز المراجعة والاعتماد — مراجعة البيانات المستخرجة من الأنشطة اليومية قبل إضافتها للسجلات المركزية",
+ "description": "Data Review Center - review data extracted from daily activities before it reaches the master records.",
  "doctype": "Workspace",
  "for_user": "",
  "hide_custom": 0,
  "icon": "check-circle",
  "is_hidden": 0,
- "label": "مركز المراجعة والاعتماد",
+ "label": "Data Review Center",
  "link": "/app/data-review-center",
  "module": "Data Review Center",
  "name": "Data Review Center",
@@ -13,13 +13,13 @@
  "quick_links": [],
  "show_sidebar": 1,
  "sort_order": 20,
- "title": "مركز المراجعة والاعتماد",
+ "title": "Data Review Center",
  "type": "Link",
  "links": [
   {
    "dependencies": null,
    "group": null,
-   "label": "عناصر بانتظار المراجعة",
+   "label": "Pending Review Items",
    "link_doctype": "Data Review Queue",
    "link_type": "DocType",
    "only_for": null,
@@ -28,7 +28,7 @@
   {
    "dependencies": null,
    "group": null,
-   "label": "قرارات الاعتماد المتخذة",
+   "label": "Review Decisions",
    "link_doctype": "Data Review Decision",
    "link_type": "DocType",
    "only_for": null,
@@ -37,7 +37,7 @@
   {
    "dependencies": null,
    "group": null,
-   "label": "سجل التغييرات الكامل",
+   "label": "Data Change Log",
    "link_doctype": "Data Change Log",
    "link_type": "DocType",
    "only_for": null,
@@ -46,7 +46,7 @@
   {
    "dependencies": null,
    "group": null,
-   "label": "مرشحات التطابق المحتملة",
+   "label": "Match Candidates",
    "link_doctype": "Entity Match Candidate",
    "link_type": "DocType",
    "only_for": null,
@@ -55,7 +55,7 @@
   {
    "dependencies": null,
    "group": null,
-   "label": "تقرير قائمة المراجعة",
+   "label": "Review Queue Report",
    "link_doctype": "Data Review Queue Report",
    "link_type": "Report",
    "only_for": null,

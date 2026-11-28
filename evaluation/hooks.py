@@ -1,6 +1,6 @@
 # Copyright (c) 2026, Aljahmi and contributors
 # For license information, please see license.txt
-"""Evaluation - enemy reconnaissance app for Frappe Framework v16.
+"""Evaluation - enemy reconnaissance app for Frappe Framework v15.
 
 Modules
 -------
@@ -72,8 +72,9 @@ doc_events = {
 		"validate": "evaluation.operations.doctype.intel_report.intel_report.validate_intel",
 	},
 	"Target": {
+		# validate_target() also writes the status log, so there is no on_update
+		# handler (that used to log every state change twice).
 		"validate": "evaluation.targeting.doctype.target.target.validate_target",
-		"on_update": "evaluation.targeting.doctype.target.target.log_status_change",
 	},
 	"Operation Order": {
 		"validate": "evaluation.operations.doctype.operation_order.operation_order.validate_operation",
@@ -89,6 +90,17 @@ doc_events = {
 	},
 	"Threat Assessment": {
 		"validate": "evaluation.operations.doctype.threat_assessment.threat_assessment.compute_threat",
+	},
+	# ------------------------------------------------------------------ access
+	# Row level permissions are cached per user; drop the cache as soon as the
+	# assignment can change so a revoked unit is revoked immediately.
+	"User": {
+		"on_update": "evaluation.permissions.clear_scope_cache",
+		"after_delete": "evaluation.permissions.clear_scope_cache",
+	},
+	"Evaluation Unit": {
+		"on_update": "evaluation.permissions.clear_scope_cache",
+		"on_trash": "evaluation.permissions.clear_scope_cache",
 	},
 }
 
@@ -118,16 +130,30 @@ ROLE_HIERARCHY = {
 	"Evaluation Logistics Officer": ("Evaluation User",),
 }
 
+# Row level security: a user assigned to one Evaluation Unit must not see (or
+# open) records of another unit.  ``evaluation.permissions.UNIT_SCOPED`` is the
+# single source of truth; the functions are generated from it.
+_UNIT_SCOPED = {
+	"Daily Activities": "daily_activities",
+	"Evaluation Score Card": "evaluation_score_card",
+	"Casualty Report": "casualty_report",
+	"Intel Report": "intel_report",
+	"Operation Order": "operation_order",
+	"Situation Report": "situation_report",
+	"Threat Assessment": "threat_assessment",
+	"Enemy Order of Battle": "enemy_order_of_battle",
+	"Force Arrangement": "force_arrangement",
+	"Personality": "personality",
+	"Target": "target",
+}
+
 permission_query_conditions = {
-	"Daily Activities": "evaluation.permissions.daily_activities_query",
-	"Intel Report": "evaluation.permissions.intel_report_query",
-	"Target": "evaluation.permissions.target_query",
+	doctype: f"evaluation.permissions.{slug}_query" for doctype, slug in _UNIT_SCOPED.items()
 }
 
 has_permission = {
-	"Daily Activities": "evaluation.permissions.has_activity_permission",
-	"Intel Report": "evaluation.permissions.has_intel_permission",
-	"Target": "evaluation.permissions.has_target_permission",
+	doctype: f"evaluation.permissions.has_{slug}_permission"
+	for doctype, slug in _UNIT_SCOPED.items()
 }
 
 # ---------------------------------------------------------------------------
@@ -156,8 +182,14 @@ fixtures = [
 	{"dt": "Workflow", "filters": [["document_type", "in", [
 		"Daily Activities", "Intel Report", "Target", "Operation Order",
 		"Situation Report", "Casualty Report", "Threat Assessment"]]]},
-	{"dt": "Workflow State"},
-	{"dt": "Workflow Action Master"},
+	# only this app's states/actions - an unfiltered fixture would export every
+	# workflow state of every installed app
+	{"dt": "Workflow State", "filters": [["name", "in", [
+		"Draft", "Pending Review", "Validated", "Approved", "Active",
+		"Rejected", "Closed", "Cancelled"]]]},
+	{"dt": "Workflow Action Master", "filters": [["name", "in", [
+		"Submit for Review", "Validate", "Approve", "Reject",
+		"Reopen", "Close", "Activate"]]]},
 	{"dt": "Notification", "filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]]},
 	{"dt": "Dashboard", "filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]]},
 	{"dt": "Dashboard Chart", "filters": [["module", "in", ["Evaluation", "Activity Processing Engine", "Data Review Center"]]]},

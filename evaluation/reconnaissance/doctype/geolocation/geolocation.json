@@ -35,6 +35,67 @@
    "label": "Address"
   },
   {
+   "fieldname": "latitude",
+   "fieldtype": "Float",
+   "label": "Latitude",
+   "precision": "8",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "longitude",
+   "fieldtype": "Float",
+   "label": "Longitude",
+   "precision": "8",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "mgrs",
+   "fieldtype": "Data",
+   "label": "MGRS"
+  },
+  {
+   "fieldname": "column_break_coords",
+   "fieldtype": "Column Break",
+   "label": null
+  },
+  {
+   "fieldname": "coordinate_system",
+   "fieldtype": "Select",
+   "label": "Coordinate System",
+   "options": "degrees\nMGRS\nUTM\ntext",
+   "default": "degrees"
+  },
+  {
+   "fieldname": "verification_status",
+   "fieldtype": "Select",
+   "label": "Verification Status",
+   "options": "\nUnverified\nUnder Review\nVerified",
+   "default": "Unverified",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "section_break_source",
+   "fieldtype": "Section Break",
+   "label": null
+  },
+  {
+   "fieldname": "raw_text",
+   "fieldtype": "Small Text",
+   "label": "Raw Text"
+  },
+  {
+   "fieldname": "source_activity",
+   "fieldtype": "Link",
+   "label": "Source Activity",
+   "options": "Daily Activities"
+  },
+  {
+   "fieldname": "source_activities",
+   "fieldtype": "Small Text",
+   "label": "All Source Activities",
+   "read_only": 1
+  },
+  {
    "fieldname": "map",
    "fieldtype": "Geolocation",
    "label": "Map"
@@ -78,6 +139,41 @@
    "role": "System Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "role": "Evaluation Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0
+  },
+  {
+   "role": "Evaluation Commander",
+   "read": 1,
+   "write": 0,
+   "create": 0,
+   "delete": 0
+  },
+  {
+   "role": "Evaluation Intel Officer",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 0
+  },
+  {
+   "role": "Evaluation Ops Officer",
+   "read": 1,
+   "write": 0,
+   "create": 0,
+   "delete": 0
+  },
+  {
+   "role": "Evaluation User",
+   "read": 1,
+   "write": 0,
+   "create": 0,
+   "delete": 0
   }
  ],
  "row_format": "Dynamic",

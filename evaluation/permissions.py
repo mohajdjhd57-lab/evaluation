@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
+from frappe.utils import cint
 
 SCOPE_EXEMPT_ROLES = {"System Manager", "Administrator", "Evaluation Manager"}
 INTEL_ROLES = {
@@ -29,8 +30,11 @@ INTEL_ROLES = {
 	"Evaluation Intel Officer",
 }
 
-#: session key used to cache the resolved unit scope for the current user
+#: cache key prefix for the resolved unit scope of a user
 _SCOPE_CACHE_KEY = "evaluation_unit_scope"
+#: bumping this counter invalidates every cached scope at once, which avoids a
+#: wildcard delete (redis KEYS is O(n) and disabled on many managed servers)
+_SCOPE_EPOCH_KEY = "evaluation_unit_scope_epoch"
 
 
 # ---------------------------------------------------------------------------
@@ -52,7 +56,7 @@ def get_user_units(user: str | None = None) -> list[str]:
 	if roles & SCOPE_EXEMPT_ROLES:
 		return []
 
-	cache_key = f"{_SCOPE_CACHE_KEY}:{user}"
+	cache_key = f"{_SCOPE_CACHE_KEY}:{_scope_epoch()}:{user}"
 	cached = frappe.cache.get_value(cache_key)
 	if cached is not None:
 		return cached
@@ -65,8 +69,10 @@ def get_user_units(user: str | None = None) -> list[str]:
 		if assigned:
 			units = [u.strip() for u in assigned.split(",") if u.strip()]
 
-	# fallback: through the linked personnel record
-	if not units:
+	# fallback: the personnel record linked to this user.  ``Personality`` does
+	# not ship a ``user`` field today, so the lookup is schema-guarded instead of
+	# raising "Unknown column" for every user without an explicit assignment.
+	if not units and frappe.db.has_column("Personality", "user"):
 		person = frappe.db.get_value("Personality", {"user": user}, "evaluation_unit")
 		if person:
 			units = [person]
@@ -91,14 +97,31 @@ def get_user_units(user: str | None = None) -> list[str]:
 	return units
 
 
-def clear_scope_cache(doc=None, method=None):
-	"""Drop the cached unit scope of every user (called on User/Unit changes)."""
+def _scope_epoch() -> int:
+	"""Current cache generation for unit scopes."""
 	try:
-		keys = frappe.cache.get_keys(f"*{_SCOPE_CACHE_KEY}*") or []
-		for key in keys:
-			frappe.cache.delete_value(key)
+		return cint(frappe.cache.get_value(_SCOPE_EPOCH_KEY)) or 1
+	except Exception:  # cache unavailable: never block a save because of it
+		return 1
+
+
+def clear_scope_cache(doc=None, method=None):
+	"""Drop the cached unit scope of every user.
+
+	Hooked on ``User.on_update``/``after_delete`` and
+	``Evaluation Unit.on_update``/``on_trash`` in ``hooks.py`` so a permission
+	change takes effect on the next request instead of after an hour.
+
+	The cache key embeds a generation counter, so bumping the counter is enough:
+	no wildcard ``KEYS`` scan is needed and old entries simply expire.
+	"""
+	try:
+		frappe.cache.set_value(_SCOPE_EPOCH_KEY, _scope_epoch() + 1, expires_in_sec=60 * 60 * 24 * 30)
 	except Exception:
-		pass
+		frappe.logger("evaluation").warning(
+			"could not invalidate the unit scope cache", exc_info=True
+		)
+		frappe.clear_cache()
 
 
 def _scope_condition(doctype: str, user: str | None = None) -> str | None:
@@ -117,16 +140,48 @@ def _scope_condition(doctype: str, user: str | None = None) -> str | None:
 # ---------------------------------------------------------------------------
 # Permission query conditions (list view / reports)
 # ---------------------------------------------------------------------------
-def daily_activities_query(user: str | None = None) -> str:
-	return _scope_condition("Daily Activities", user) or ""
+#: DocTypes whose rows belong to exactly one Evaluation Unit, mapped to the
+#: function name prefix used in ``hooks.py``.  Every entry gets a
+#: ``<slug>_query`` (list filtering) and ``has_<slug>_permission`` (single doc).
+UNIT_SCOPED: dict[str, str] = {
+	"Daily Activities": "daily_activities",
+	"Evaluation Score Card": "evaluation_score_card",
+	"Casualty Report": "casualty_report",
+	"Intel Report": "intel_report",
+	"Operation Order": "operation_order",
+	"Situation Report": "situation_report",
+	"Threat Assessment": "threat_assessment",
+	"Enemy Order of Battle": "enemy_order_of_battle",
+	"Force Arrangement": "force_arrangement",
+	"Personality": "personality",
+	"Target": "target",
+}
 
 
-def intel_report_query(user: str | None = None) -> str:
-	return _scope_condition("Intel Report", user) or ""
+def _make_query_function(doctype: str, slug: str):
+	def query(user: str | None = None) -> str:
+		return _scope_condition(doctype, user) or ""
+
+	query.__name__ = f"{slug}_query"
+	query.__qualname__ = query.__name__
+	query.__doc__ = f"permission_query_conditions for {doctype}."
+	return query
 
 
-def target_query(user: str | None = None) -> str:
-	return _scope_condition("Target", user) or ""
+def _make_has_permission(doctype: str, slug: str):
+	def has_permission(doc, ptype=None, user=None, debug=False):
+		return _has_unit_access(doctype, getattr(doc, "name", None), user)
+
+	has_permission.__name__ = f"has_{slug}_permission"
+	has_permission.__qualname__ = has_permission.__name__
+	has_permission.__doc__ = f"has_permission hook for {doctype}."
+	return has_permission
+
+
+for _doctype, _slug in UNIT_SCOPED.items():
+	globals()[f"{_slug}_query"] = _make_query_function(_doctype, _slug)
+	globals()[f"has_{_slug}_permission"] = _make_has_permission(_doctype, _slug)
+del _doctype, _slug
 
 
 # ---------------------------------------------------------------------------
@@ -139,6 +194,8 @@ def _has_unit_access(doctype: str, docname: str | None, user: str | None = None)
 	units = get_user_units(user)
 	if not units:
 		return None
+	if not frappe.db.has_column(doctype, "evaluation_unit"):
+		return None  # doctype is not unit scoped
 	unit = frappe.db.get_value(doctype, docname, "evaluation_unit")
 	if not unit:
 		return None
@@ -198,15 +255,12 @@ def require_role(*roles: str):
 
 
 __all__ = [
+	"UNIT_SCOPED",
 	"get_user_units",
 	"clear_scope_cache",
-	"daily_activities_query",
-	"intel_report_query",
-	"target_query",
-	"has_activity_permission",
-	"has_intel_permission",
-	"has_target_permission",
 	"can_view_precise_coordinates",
 	"scrub_doc_for_user",
 	"require_role",
+	*[f"{slug}_query" for slug in UNIT_SCOPED.values()],
+	*[f"has_{slug}_permission" for slug in UNIT_SCOPED.values()],
 ]

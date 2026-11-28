@@ -3,7 +3,7 @@
  "allow_import": 1,
  "autoname": "EMC-.YYYY.#####",
  "creation": "2026-11-04 00:00:00.000000",
- "description": "مرشحات المطابقة المحتملة للكيانات المستخرجة من الأنشطة، تُعرض على المستخدم للاختيار أو التأكيد على عدم المطابقة.",
+ "description": "Possible match candidates for the extracted entities; shown to the user to confirm or reject a match.",
  "doctype": "DocType",
  "editable_grid": 1,
  "engine": "InnoDB",
@@ -23,57 +23,57 @@
    "fieldname": "source_activity",
    "fieldtype": "Link",
    "in_list_view": 1,
-   "label": "النشاط المصدر",
+   "label": "Source Activity",
    "options": "Daily Activities",
    "reqd": 1
   },
   {
    "fieldname": "entity_type",
    "fieldtype": "Select",
-   "label": "نوع الكيان",
+   "label": "Entity Type",
    "options": "\nPersonality\nLocation\nForce Unit\nOrganization",
    "reqd": 1
   },
   {
    "fieldname": "extracted_value",
    "fieldtype": "Data",
-   "label": "القيمة المستخرجة",
+   "label": "Extracted Value",
    "reqd": 1
   },
   {
    "fieldname": "matched_doctype",
    "fieldtype": "Data",
-   "label": "نوع السجل المطابق"
+   "label": "Matched Record Type"
   },
   {
    "fieldname": "matched_name",
    "fieldtype": "Dynamic Link",
-   "label": "السجل المطابق",
+   "label": "Matched Record",
    "options": "matched_doctype"
   },
   {
    "fieldname": "score",
    "fieldtype": "Percent",
-   "label": "درجة التطابق"
+   "label": "Match Score"
   },
   {
    "fieldname": "status",
    "fieldtype": "Select",
-   "label": "الحالة",
+   "label": "Status",
    "options": "\nPending\nAccepted\nRejected\nNo Match",
    "default": "Pending"
   },
   {
    "fieldname": "reviewed_by",
    "fieldtype": "Link",
-   "label": "تم المراجعة بواسطة",
+   "label": "Reviewed By",
    "options": "User",
    "read_only": 1
   },
   {
    "fieldname": "reviewed_on",
    "fieldtype": "Datetime",
-   "label": "تاريخ المراجعة",
+   "label": "Reviewed On",
    "read_only": 1
   }
  ],

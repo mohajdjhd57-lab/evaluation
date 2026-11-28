@@ -10,7 +10,7 @@ import json
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, flt, get_datetime, now_datetime
+from frappe.utils import flt, get_datetime, now_datetime
 
 
 class SituationReport(Document):

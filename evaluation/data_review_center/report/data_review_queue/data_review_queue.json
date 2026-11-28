@@ -1,7 +1,7 @@
 {
  "add_total_row": 0,
  "creation": "2026-11-04 00:00:00.000000",
- "description": "تقرير قائمة المراجعة — جميع العناصر بانتظار الاعتماد البشري",
+ "description": "Review Queue Report - every item awaiting human approval.",
  "disable_prepared_report": 1,
  "docstatus": 0,
  "doctype": "Report",

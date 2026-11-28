@@ -1,14 +1,16 @@
 # Copyright (c) 2026, Aljahmi and contributors
 # For license information, please see license.txt
-"""استخراج الكيانات (أشخاص، مواقع، جهات، تواريخ، أحداث) من نص النشاط اليومي."""
+"""Entity extraction from the free text of a daily observation.
+
+Returns persons, locations, organisations, dates and events with a confidence
+score, the surrounding snippet and character offsets.
+"""
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
 from typing import List, Optional
 
-import frappe
-from frappe import _
 
 
 @dataclass
@@ -78,9 +80,9 @@ class ExtractedEntity:
 
 
 class EntityExtractor:
-    """محرك استخراج الكيانات من النصوص الحرة للنشاط اليومي."""
+    """Rule based extractor for the free text of a daily observation."""
 
-    # أنماط بسيطة لاستخراج الإحداثيات degrees و MGRS
+    # simple patterns for decimal degrees and MGRS coordinates
     COORD_PATTERNS = [
         re.compile(r"(-?\d{1,3}(?:\.\d+)?)\s*[,°]\s*(-?\d{1,3}(?:\.\d+)?)"),
         re.compile(r"([0-9A-Z]{2}\s*\d{2}\s*\d{2}\s*\d{2})"),  # MGRS-light
@@ -92,7 +94,8 @@ class EntityExtractor:
         re.compile(r"\d{2}-\d{2}-\d{4}"),
     ]
 
-    # كلمات دالة على الرتبة/المنصب العسكرية (بالعربية والإنجليزية)
+    # rank / appointment keywords. These are extraction vocabulary (data), not
+    # documentation, and stay in both languages on purpose.
     RANK_KEYWORDS = [
         "dec", "decoration", "ruluk", "r'ees", "raies", "قائد", "رائد", "عميد", "لواء", "فريق",
         "ضابط", "ملازم", "نقيب", "مقدم", "عقيد", "عميد", "فريق أول", "مشير", "Commander", "Colonel",
@@ -119,7 +122,7 @@ class EntityExtractor:
         self._extract_dates()
         return {
             "persons": [p.to_dict() for p in self.persons],
-            "locations": [l.to_dict() for l in self.locations],
+            "locations": [location.to_dict() for location in self.locations],
             "entities": [e.to_dict() for e in self.entities],
         }
 
@@ -137,10 +140,10 @@ class EntityExtractor:
         ))
 
     def _extract_persons(self):
-        """استخراج الأشخاص بناءً على كلمات دالة على الرتبة والصفات الوظيفية."""
+        """Extract persons using rank/appointment keywords as anchors."""
         if not self.text:
             return
-        # أنماط بسيطة: اسم بعد كلمة دالة
+        # simple pattern: a name that follows a rank keyword
         pattern = re.compile(
             r"(?:" + "|".join(re.escape(k) for k in self.RANK_KEYWORDS) + r")\s+([^\d\n]{2,40})",
             re.IGNORECASE,
@@ -163,14 +166,15 @@ class EntityExtractor:
             )
 
     def _extract_locations(self):
-        """استخراج الإحداثيات النصية."""
+        """Extract coordinates written in the text."""
         if not self.text:
             return
-        for pat in self.COORD_PATTERNS:
+        for index, pat in enumerate(self.COORD_PATTERNS):
             for m in pat.finditer(self.text):
                 groups = m.groups()
                 lat = lon = None
-                sys = "degrees"
+                # pattern 0 is decimal degrees, pattern 1 is an MGRS grid string
+                sys = "degrees" if index == 0 else "MGRS"
                 if len(groups) >= 2:
                     try:
                         lat = float(groups[0])
@@ -226,5 +230,5 @@ class EntityExtractor:
 
 
 def extract_entities(text: str, activity_name: str) -> dict:
-    """دالة مساعدة للاستدعاء من خارج الوحدة."""
+    """Convenience wrapper for callers outside this package."""
     return EntityExtractor(text, activity_name).extract()

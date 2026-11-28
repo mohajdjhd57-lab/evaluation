@@ -7,7 +7,7 @@ from __future__ import annotations
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, flt, get_datetime, now_datetime
+from frappe.utils import get_datetime, now_datetime
 
 VALID_STATUS = ("Planned", "Approved", "Active", "Completed", "Cancelled", "Deferred")
 VALID_TRANSITIONS = {

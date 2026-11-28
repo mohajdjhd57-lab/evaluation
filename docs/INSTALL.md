@@ -1,0 +1,295 @@
+# Installation guide (Frappe v15)
+
+This guide covers a production-style install, a development install, a fully offline
+install, and the repairs you may need if a step fails. Every command is written for
+Frappe **v15**; commands that differ on v16 are called out explicitly.
+
+---
+
+## 1. Prerequisites
+
+| Component | Minimum | Check |
+|---|---|---|
+| Frappe bench | 5.x | `bench --version` |
+| Frappe Framework | 15.x | `bench --site <site> version` |
+| Python | 3.11 | `python3 --version` |
+| Node / Yarn | 18 / 1.22 | `node --version`, `yarn --version` |
+| MariaDB | 10.6 | `mariadb --version` |
+| Redis | 6 | `redis-server --version` |
+| wkhtmltopdf | 0.12.6 (patched Qt) | `wkhtmltopdf --version` |
+
+The app declares its own constraints, so a mismatched bench fails fast:
+
+```toml
+# pyproject.toml
+requires-python = ">=3.11,<3.15"
+
+[tool.bench.frappe-dependencies]
+frappe = ">=15.0.0,<16.0.0"
+```
+
+> **Note on Frappe v16:** the app is written against v15 APIs. It is *not* installed on a
+> v16 bench by accident: `bench get-app` warns and `install-app` refuses.
+
+---
+
+## 2. Fresh bench, step by step
+
+```bash
+# 2.1 create the bench with the v15 branch of Frappe
+bench init --frappe-branch version-15 --python python3.11 frappe-bench
+cd frappe-bench
+
+# 2.2 get the app (local path, git URL, or a tarball)
+bench get-app /srv/code/evaluation
+# bench get-app https://github.com/<owner>/evaluation.git
+# bench get-app https://github.com/<owner>/evaluation/archive/refs/tags/v0.1.0.tar.gz
+
+# 2.3 database + site
+bench new-site eval.example.com \
+  --db-root-password '<root-password>' \
+  --admin-password '<strong-admin-password>' \
+  --mariadb-user-host-login-scope='%'
+
+# 2.4 install
+bench --site eval.example.com install-app evaluation
+
+# 2.5 assets
+bench build --app evaluation
+bench --site eval.example.com clear-cache
+bench restart
+```
+
+`bench install-app` runs `evaluation.setup.after_install`, which creates roles, custom
+fields, workflows, reference data, workspaces, reports, dashboards, notifications and
+print formats. It is **idempotent**: running it twice changes nothing.
+
+### 2.1 Site settings that matter
+
+```bash
+# Arabic data + Arabic desk UI both need utf8mb4
+bench --site eval.example.com set-config -p
+# in common_site_config / site_config:
+#   "db_collation": "utf8mb4_unicode_ci"
+```
+
+```bash
+# timezone: observations are timestamped in unit-local time
+bench --site eval.example.com set-config time_zone "Asia/Riyadh"
+
+# enable the desk scheduler (target expiry, freshness, priority refresh)
+bench --site eval.example.com enable-scheduler
+```
+
+### 2.2 Verify
+
+```bash
+bench --site eval.example.com execute evaluation.health.run_checks
+bench --site eval.example.com execute evaluation.health.run_checks --kwargs '{"full": true}'
+```
+
+`full: true` also executes every shipped report. A healthy install prints `0 failed`.
+
+---
+
+## 3. Development install
+
+```bash
+bench --site eval.example.com set-config developer_mode 1
+bench --site eval.example.com set-config allow_tests true
+bench --site eval.example.com clear-cache
+
+# rebuild assets on change (two terminals)
+bench watch                       # esbuild watch for all apps
+bench --site eval.example.com console
+```
+
+Useful during development:
+
+```bash
+python scripts/preflight.py        # 0.3 s, no bench needed
+ruff check .                       # configured in pyproject.toml
+bench --site eval.example.com run-tests --app evaluation
+bench --site eval.example.com execute evaluation.demo_data.create_demo_data
+bench --site eval.example.com execute evaluation.demo_data.clear_demo_data
+```
+
+Demo data is namespaced (every record is prefixed `DEMO-`) and can be deleted again
+without touching real records.
+
+---
+
+## 4. Offline / air-gapped install
+
+```bash
+# on a machine with internet
+bench get-app https://github.com/<owner>/evaluation.git
+pip download --dest wheels $(bench pip freeze | cut -d= -f1)   # or reuse the bench venv
+
+# on the target
+bench get-app /media/usb/evaluation-0.1.0.tar.gz
+bench --site eval.example.com install-app evaluation
+bench build --app evaluation
+```
+
+The app itself has no third-party Python dependency, so only the bench dependencies need
+to be transported.
+
+---
+
+## 5. Docker
+
+With [frappe_docker](https://github.com/frappe/frappe_docker) (`version-15` images):
+
+1. put this directory (or a git URL) in `apps.json`:
+
+   ```json
+   [
+     { "url": "https://github.com/<owner>/evaluation.git", "branch": "main" }
+   ]
+   ```
+
+2. add the app to the install list:
+
+   ```yaml
+   environment:
+     INSTALL_APPS: "frappe,evaluation"
+   ```
+
+3. `docker compose up -d` — the `create-site` job builds assets and runs `after_install`.
+
+`SITES_RULE`/`SITE_NAME` behaviour is unchanged; the app does not require a custom image
+beyond the standard benches.
+
+---
+
+## 6. Upgrading
+
+```bash
+cd frappe-bench
+bench get-app evaluation --branch main        # or: cd apps/evaluation && git pull
+bench --site eval.example.com migrate
+bench build --app evaluation
+bench --site eval.example.com clear-cache
+bench restart
+```
+
+`after_migrate` re-syncs the generated surface (workspaces, reports, dashboards,
+notifications, print formats, workflows) so a release that adds a report or a workflow
+state does not need a manual import.
+
+Before a production upgrade: take a database backup
+(`bench --site eval.example.com backup --with-files`) and run
+`python scripts/preflight.py` on the new checkout.
+
+---
+
+## 7. Migrating from the v16-era export
+
+Earlier revisions of this repository declared `frappe >=16` and carried v16-only field
+metadata. The v15 port changed:
+
+* `pyproject.toml`: Python `>=3.11,<3.15`, Frappe `>=15.0.0,<16.0.0`;
+* DocType JSONs: removed v16-only keys, translated every label to English (Arabic kept
+  as the translation catalogue);
+* `Target`: the v16 placeholder fields (`priority`, `status`, `no_strike`) were replaced
+  by `priority_range`, `workflow_state` and `is_tst`;
+* reports, dashboards, number cards and charts moved under the folder layout Frappe v15
+  actually scans (`<module>/report|dashboard|dashboard_chart|number_card/<name>/`);
+* row level permissions were extended from 3 DocTypes to all 11 unit-scoped DocTypes.
+
+If you have data from an old site:
+
+```bash
+bench --site oldsite backup --with-files
+bench --site newsite restore oldsite-<timestamp>-database.sql.gz --with-public-files ... 
+bench --site newsite migrate
+bench --site newsite execute evaluation.setup.after_migrate
+```
+
+Then run the preflight and health check and reconcile
+`Data Review Queue` — matching thresholds changed, so previously auto-linked records may
+now appear as candidates.
+
+---
+
+## 8. Uninstall
+
+```bash
+bench --site eval.example.com uninstall-app evaluation
+```
+
+`evaluation.setup.before_uninstall` removes the custom fields it created on `User` and
+the seeded reference data it owns; business records are **not** deleted.
+
+---
+
+## 9. Troubleshooting
+
+### `No module named evaluation`
+
+The app is installed in another bench, or the bench virtualenv is stale:
+
+```bash
+bench --site <site> list-apps
+bench setup requirements
+bench --site <site> clear-cache
+```
+
+### Blank desk pages / no styling after install
+
+```bash
+bench build --app evaluation
+bench --site <site> clear-cache
+bench restart
+```
+
+Check `sites/assets/assets.json` contains `evaluation.bundle.js`.
+
+### `<DocType>: <Class> does not exist in module …`
+
+Frappe derives the controller class name from the DocType by stripping spaces and
+hyphens only. `python scripts/preflight.py` lists every mismatch at once; the fix is in
+[`ARCHITECTURE.md#controller-names`](ARCHITECTURE.md#controller-names).
+
+### Tree DocTypes have no children
+
+Either the controller does not inherit `NestedSet`, or `lft`/`rgt` are stale:
+
+```bash
+bench --site <site> execute frappe.utils.nestedset.rebuild_tree --kwargs '{"doctype": "Evaluation Unit"}'
+bench --site <site> mariadb
+# MariaDB [db]: select name, lft, rgt from `tabEvaluation Unit` limit 5;
+```
+
+### `Character set 'utf8mb4' is not supported` / `Unknown column`
+
+The site database must be `utf8mb4` and the schema must be migrated:
+
+```bash
+bench --site <site> migrate
+```
+
+### Nothing in a list view although records exist
+
+Row level security resolved the caller's unit scope to an empty list. Assign the user:
+
+```bash
+bench --site <site> execute evaluation.permissions.get_user_units --kwargs '{"user":"a@b.c"}'
+```
+
+If it returns `[]`, the user has no unit assignment and no `Evaluation Manager` role —
+expected behaviour, not a bug. See [`PERMISSIONS.md`](PERMISSIONS.md).
+
+### Scheduled jobs do not run
+
+```bash
+bench --site <site> scheduler status     # or: bench doctor
+bench --site <site> enable-scheduler
+```
+
+Jobs are also safe to run manually:
+
+```bash
+bench --site <site> execute evaluation.tasks.expire_targets
+```

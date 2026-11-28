@@ -280,7 +280,7 @@ REPORT_SPECS = [
 		"filters": [
 			{"fieldname": "evaluation_unit", "label": "Evaluation Unit",
 			 "fieldtype": "Link", "options": "Evaluation Unit"},
-			{"fieldname": "priority", "label": "Priority", "fieldtype": "Select",
+			{"fieldname": "priority_range", "label": "Priority", "fieldtype": "Select",
 			 "options": "\nCritical\nHigh\nMedium\nLow"},
 		],
 		"columns": [],

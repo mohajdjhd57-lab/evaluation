@@ -186,6 +186,28 @@
    "label": "Additional details"
   },
   {
+   "fieldname": "extraction_section",
+   "fieldtype": "Section Break",
+   "collapsible": 1,
+   "label": "Entity Extraction"
+  },
+  {
+   "default": "0",
+   "fieldname": "entity_extraction_done",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Entities Extracted",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "extraction_summary",
+   "fieldtype": "Small Text",
+   "label": "Extraction Summary",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "text",
    "fieldtype": "Small Text",
    "hidden": 1,
@@ -393,7 +415,7 @@
    "fieldtype": "Link",
    "label": "Amended From",
    "no_copy": 1,
-   "options": "Linked Activities",
+   "options": "Daily Activities",
    "print_hide": 1,
    "read_only": 1,
    "search_index": 1
@@ -478,17 +500,6 @@
    "read": 1,
    "report": 1,
    "role": "Evaluation User",
-   "share": 1,
-   "write": 1
-  },
-  {
-   "create": 1,
-   "email": 1,
-   "export": 1,
-   "print": 1,
-   "read": 1,
-   "report": 1,
-   "role": "Evaluation",
    "share": 1,
    "write": 1
   },

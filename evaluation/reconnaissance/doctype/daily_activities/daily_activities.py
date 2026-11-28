@@ -16,12 +16,13 @@ downstream records (the link is stored back on the activity).
 
 from __future__ import annotations
 
+import json
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, cstr, flt, getdate, now_datetime, nowdate
+from frappe.utils import cint, flt, getdate, now_datetime, nowdate
 
-from evaluation.utils import CONFIDENCE_LEVELS
 
 from evaluation.activity_processing_engine import (
     process_activity,
@@ -76,16 +77,17 @@ def validate_activity(doc, method=None):
 		doc.today = getdate(doc.start_of_event).strftime("%A")
 
 	# one observation per (unit, day, topic) keeps the timeline clean
-	duplicate = frappe.db.exists(
-		"Daily Activities",
-		{
-			"military_division": doc.military_division,
-			"start_of_event": doc.start_of_event,
-			"the_topic": doc.the_topic,
-			"name": ("!=", doc.name),
-			"docstatus": ("<", 2),
-		},
-	)
+	duplicate_filters = {
+		"military_division": doc.military_division,
+		"start_of_event": doc.start_of_event,
+		"the_topic": doc.the_topic,
+		"docstatus": ("<", 2),
+	}
+	if doc.name:
+		# only exclude *this* document when it already exists; "name != NULL"
+		# would never match and silently disabled the check for new documents
+		duplicate_filters["name"] = ("!=", doc.name)
+	duplicate = frappe.db.exists("Daily Activities", duplicate_filters)
 	if duplicate:
 		frappe.throw(
 			_("An observation for {0} on {1} with the same topic already exists: {2}").format(
@@ -129,8 +131,11 @@ def after_submit_activity(doc, method=None):
 	# --- Activity Processing Engine: extract entities and queue for review ---
 	try:
 		process_activity(doc)
-	except Exception as exc:
-		frappe.log_error(f"Activity Processing Engine failed for {doc.name}: {exc}", "Evaluation Engine")
+	except Exception:
+		frappe.log_error(
+			title=f"Evaluation: activity processing failed for {doc.name}",
+			message=frappe.get_traceback(),
+		)
 
 	if cint(doc.generates_intel):
 		report = doc.auto_intel_report
@@ -183,7 +188,32 @@ def on_cancel_activity(doc, method=None):
 # ---------------------------------------------------------------------------
 # Downstream document creation
 # ---------------------------------------------------------------------------
+def _coordinates(spread_map) -> tuple[float | None, float | None]:
+	"""Read ``(latitude, longitude)`` out of a Geolocation value.
+
+	``Daily Activities.spread_map`` is a *Geolocation fieldtype* (a JSON blob),
+	not a link, so parsing it is required; a plain link name is also accepted.
+	"""
+	if not spread_map:
+		return None, None
+
+	if isinstance(spread_map, str) and spread_map.strip().startswith("{"):
+		try:
+			payload = json.loads(spread_map)
+		except ValueError:
+			return None, None
+		return flt(payload.get("latitude")) or None, flt(payload.get("longitude")) or None
+
+	row = frappe.db.get_value(
+		"Geolocation", spread_map, ["latitude", "longitude"], as_dict=True
+	)
+	if row:
+		return row.latitude, row.longitude
+	return None, None
+
+
 def _make_intel_report(doc) -> str:
+	latitude, longitude = _coordinates(doc.spread_map)
 	report = frappe.new_doc("Intel Report")
 	report.update(
 		{
@@ -194,12 +224,8 @@ def _make_intel_report(doc) -> str:
 			"subject": doc.the_topic,
 			"enemy_unit": None,
 			"observed_force": doc.military_division,
-			"latitude": doc.spread_map and frappe.db.get_value(
-				"Geolocation", doc.spread_map, "latitude"
-			) or None,
-			"longitude": doc.spread_map and frappe.db.get_value(
-				"Geolocation", doc.spread_map, "longitude"
-			) or None,
+			"latitude": latitude,
+			"longitude": longitude,
 			"governorate": doc.governorate_name,
 			"directorate": doc.directorate_name,
 			"insulation": doc.insulation,
@@ -223,16 +249,11 @@ def _make_target(doc, silent: bool = False) -> str:
 	target = frappe.new_doc("Target")
 	target.update(
 		{
-			"target_name": doc.the_topic,
-			"governorate": doc.governorate_name,
-			"directorate": doc.directorate_name,
-			"insulation": doc.insulation,
-			"assigned_unit": doc.military_division,
-			"priority": "Medium",
-			"confidence": "Probable",
-			"evaluation_unit": doc.evaluation_unit,
-			"source": doc.auto_intel_report,
-			"valid_from": doc.date,
+			"target_name": doc.the_topic or doc.name,
+			"priority_range": "Medium",
+			"confidence": "Medium",
+			"source_reliability": "C",
+			"intel_source": doc.auto_intel_report,
 		}
 	)
 	target.flags.ignore_permissions = True

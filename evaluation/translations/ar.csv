@@ -290,3 +290,56 @@ Record in use,السجل قيد الاستخدام
 Duplicate observation,رصد مكرر
 Invalid supervisor,مدير غير صالح
 No-strike target,هدف محظور الضرب
+Entities Extracted,تم استخراج الكيانات
+Extraction Summary,ملخص استخراج الكيانات
+Normalized Name,الاسم الموحد
+Extraction Confidence,درجة ثقة الاستخراج
+Verification Status,حالة التحقق
+"Immutable audit trail of every integration between daily activities and the master records (persons, units, locations).",سجل تدقيق غير قابل للحذف لكل عملية تكامل بين الأنشطة اليومية والسجلات المركزية (الأفراد، التشكيلات، المواقع).
+Entity Type,نوع الكيان
+Entity Name,اسم الكيان
+Action,الإجراء
+Source Activity,النشاط المصدر
+Source DocType,نوع dokument المصدر
+Source Document,اسم dokument المصدر
+Previous Value,القيمة السابقة
+New Value,القيمة الجديدة
+Changed By,تم التغيير بواسطة
+Decision,قرار الاعتماد
+Timestamp,ال timestamp
+Decisions taken by reviewers on review queue items.,سجل القرارات المتخذة من قبل المراجعين على عناصر طابور المراجعة.
+Review Item,عنصر المراجعة
+Item Type,نوع العنصر
+Proposed Value,القيمة المقترحة
+Final Value,القيمة النهائية
+Decided By,تم اتخاذ القرار بواسطة
+Decided On,تاريخ القرار
+"Items awaiting human review before they are added to the master records (persons, locations, units, etc.).",عناصر بانتظار المراجعة والاعتماد البشري قبل إضافتها إلى السجلات المركزية (أشخاص، مواقع، تشكيلات، إلخ).
+Created On,تاريخ الإنشاء
+Review Decision,قرار المراجعة
+Decision Record,سجل القرار
+Reviewer Notes,ملاحظات المراجع
+Possible match candidates for the extracted entities; shown to the user to confirm or reject a match.,مرشحات المطابقة المحتملة للكيانات المستخرجة من الأنشطة، تُعرض على المستخدم للاختيار أو التأكيد على عدم المطابقة.
+Extracted Value,القيمة المستخرجة
+Matched Record Type,نوع السجل المطابق
+Matched Record,السجل المطابق
+Match Score,درجة التطابق
+Reviewed By,تم المراجعة بواسطة
+Reviewed On,تاريخ المراجعة
+Review Items by Status,عدد المراجعات حسب الحالة
+Number cards dashboard - items awaiting review in the data review centre.,لوحة العدادات — عدد العناصر بانتظار المراجعة في مركز البيانات
+Pending Reviews,المراجعات المعلقة
+Total Pending Reviews,إجمالي المراجعات المعلقة
+Activity Intelligence Report - extracted entities and their review status.,تقرير الذكاء التشغيلي — عرض الكيانات المستخرجة من الأنشطة اليومية وحالتها
+Review Queue Report - every item awaiting human approval.,تقرير قائمة المراجعة — جميع العناصر بانتظار الاعتماد البشري
+Activity Processing Engine workspace - extract entities from daily activities and feed the master records.,مساحة عمل محرك معالجة الأنشطة — استخراج الكيانات من الأنشطة اليومية وتغذية السجلات المركزية
+Activity Processing Engine,المحرك المعالج للأنشطة
+Review Queue (Pending Data),قائمة المراجعة (بيانات معلق)
+Review Decisions,قرارات المراجعة
+Data Change Log,سجل التغييرات
+Match Candidates,مرشحات المطابقة
+Activity Intelligence Report,تقرير كيانات النشاط
+Review Queue Report,تقرير قائمة المراجعة
+Data Review Center - review data extracted from daily activities before it reaches the master records.,مركز المراجعة والاعتماد — مراجعة البيانات المستخرجة من الأنشطة اليومية قبل إضافتها للسجلات المركزية
+Data Review Center,مركز المراجعة والاعتماد
+Pending Review Items,عناصر بانتظار المراجعة

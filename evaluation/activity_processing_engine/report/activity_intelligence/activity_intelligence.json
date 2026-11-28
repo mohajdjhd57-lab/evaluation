@@ -1,7 +1,7 @@
 {
  "add_total_row": 0,
  "creation": "2026-11-04 00:00:00.000000",
- "description": "تقرير الذكاء التشغيلي — عرض الكيانات المستخرجة من الأنشطة اليومية وحالتها",
+ "description": "Activity Intelligence Report - extracted entities and their review status.",
  "disable_prepared_report": 1,
  "docstatus": 0,
  "doctype": "Report",

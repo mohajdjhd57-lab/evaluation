@@ -1,0 +1,462 @@
+#!/usr/bin/env python3
+"""Repository preflight checks for the Evaluation app.
+
+Runs *without* a bench, a database or the ``frappe`` package, so it can be used
+in CI and by a developer before ``bench get-app``.  It catches the classes of
+mistakes that otherwise only show up at install time:
+
+1. files that are not valid UTF-8 (a Windows-1252 dash in a Python file makes
+   the module unimportable and the DocType unusable);
+2. modules that do not parse;
+3. a controller class whose name does not match its DocType (Frappe resolves
+   ``"Enemy Order of Battle"`` to ``EnemyOrderOfBattle``);
+4. tree DocTypes whose controller does not inherit ``NestedSet`` (lft/rgt would
+   never be maintained, so every tree query returns nothing);
+5. Link / Table options that point at a DocType the app does not ship;
+6. permission rows for roles the app never creates;
+7. dotted paths in ``hooks.py`` / ``scheduler_events`` that do not resolve;
+8. ``doctype_js`` / ``doctype_list_js`` files that do not exist;
+9. hooks that are registered on ``"*"`` and therefore run for every app.
+
+Usage::
+
+    python scripts/preflight.py             # full report
+    python scripts/preflight.py --quiet     # only failures
+    python scripts/preflight.py --json      # machine readable
+
+Exit code is 1 when at least one error is found.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import json
+import re
+import sys
+from collections import defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+APP = ROOT / "evaluation"
+
+TEXT_SUFFIXES = {".py", ".js", ".json", ".md", ".css", ".html", ".txt", ".csv"}
+
+#: DocTypes shipped by Frappe itself that this app is allowed to link to.
+CORE_DOCTYPES = {
+    "Currency",
+    "User",
+    "Role",
+    "File",
+    "Comment",
+    "Workflow",
+    "Workflow State",
+    "Workflow Action Master",
+    "Notification",
+    "Dashboard",
+    "Dashboard Chart",
+    "Number Card",
+    "Report",
+    "Print Format",
+    "Email Template",
+    "DocType",
+    "DocField",
+    "Custom Field",
+    "Client Script",
+    "Server Script",
+}
+
+#: roles created by ``evaluation.setup.create_roles``
+APP_ROLES = {
+    "Evaluation User",
+    "Evaluation Manager",
+    "Evaluation Commander",
+    "Evaluation Intel Officer",
+    "Evaluation Ops Officer",
+    "Evaluation Fires Officer",
+    "Evaluation Logistics Officer",
+}
+
+FRAPPE_ROLES = {"Administrator", "Guest", "All", "System Manager", "Desk User"}
+
+
+@dataclass
+class Result:
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+    def error(self, message: str) -> None:
+        self.errors.append(message)
+
+    def warn(self, message: str) -> None:
+        self.warnings.append(message)
+
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+def rel(path: Path) -> str:
+    return str(path.relative_to(ROOT))
+
+
+def iter_text_files():
+    for path in sorted(APP.rglob("*")):
+        if path.is_file() and path.suffix in TEXT_SUFFIXES:
+            yield path
+
+
+def load_doctypes() -> dict[str, dict]:
+    doctypes: dict[str, dict] = {}
+    for path in sorted(APP.rglob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if isinstance(data, dict) and data.get("doctype") == "DocType":
+            data["_path"] = path
+            doctypes[data["name"]] = data
+    return doctypes
+
+
+def python_functions(path: Path) -> set[str]:
+    """Top level function/class names defined in ``path``."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    names = set()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    names.add(target.id)
+    return names
+
+
+def module_names(path: Path) -> set[str]:
+    """Every name bound at module level, including aliases such as ``A = B``."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    names: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    names.add(target.id)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            names.add(node.target.id)
+    return names
+
+
+def class_bases(path: Path) -> dict[str, list[str]]:
+    """Map every class in ``path`` to the names of its base classes."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    bases: dict[str, list[str]] = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ClassDef):
+            continue
+        names = []
+        for base in node.bases:
+            if isinstance(base, ast.Name):
+                names.append(base.id)
+            elif isinstance(base, ast.Attribute):
+                names.append(base.attr)
+        bases[node.name] = names
+    return bases
+
+
+# ---------------------------------------------------------------------------
+# checks
+# ---------------------------------------------------------------------------
+def check_encoding(result: Result) -> None:
+    for path in iter_text_files():
+        try:
+            path.read_bytes().decode("utf-8")
+        except UnicodeDecodeError as exc:
+            result.error(f"{rel(path)}: not valid UTF-8 ({exc})")
+
+
+def check_syntax(result: Result) -> None:
+    for path in sorted(APP.rglob("*.py")):
+        try:
+            ast.parse(path.read_text(encoding="utf-8"))
+        except (UnicodeDecodeError, SyntaxError) as exc:
+            result.error(f"{rel(path)}: does not parse ({exc})")
+
+
+def check_controllers(result: Result, doctypes: dict[str, dict]) -> None:
+    for name, meta in doctypes.items():
+        json_path = meta["_path"]
+        py_path = json_path.with_suffix(".py")
+        if not py_path.exists():
+            result.error(f"{rel(json_path)}: no controller file {py_path.name}")
+            continue
+        try:
+            bases = class_bases(py_path)
+            names = module_names(py_path)
+        except (UnicodeDecodeError, SyntaxError):
+            continue  # already reported by check_syntax
+
+        expected = name.replace(" ", "").replace("-", "")
+        if expected not in bases and expected not in names:
+            result.error(
+                f"{rel(py_path)}: expected controller class {expected!r} "
+                f"(Frappe derives it from {name!r}); found {sorted(bases) or 'none'}"
+            )
+            continue
+
+        # the alias may point at a class with a different (still readable) name
+        controller = expected
+        if controller not in bases:
+            controller = next(
+                (name for name in bases if name.lower() == expected.lower()), expected
+            )
+
+        if meta.get("is_tree") and "NestedSet" not in bases.get(controller, []):
+            result.error(
+                f"{rel(py_path)}: {name!r} is a tree DocType but {expected} does not "
+                "inherit NestedSet - lft/rgt would never be maintained"
+            )
+
+
+def check_links(result: Result, doctypes: dict[str, dict]) -> None:
+    known = set(doctypes) | CORE_DOCTYPES
+    for name, meta in doctypes.items():
+        for df in meta.get("fields", []):
+            if df.get("fieldtype") not in ("Link", "Table", "Table MultiSelect"):
+                continue
+            option = df.get("options")
+            if not option:
+                result.warn(f"{name}.{df.get('fieldname')}: no options for a {df['fieldtype']}")
+            elif option not in known:
+                result.error(
+                    f"{name}.{df.get('fieldname')}: points at unknown DocType {option!r}"
+                )
+            elif df["fieldtype"] in ("Table", "Table MultiSelect"):
+                target = doctypes.get(option)
+                if target is not None and not target.get("istable"):
+                    result.error(
+                        f"{name}.{df.get('fieldname')}: table target {option!r} is not a child table"
+                    )
+
+
+def check_roles(result: Result, doctypes: dict[str, dict]) -> None:
+    for name, meta in doctypes.items():
+        for perm in meta.get("permissions", []):
+            role = perm.get("role")
+            if role and role not in APP_ROLES | FRAPPE_ROLES:
+                result.error(f"{name}: permission row for unknown role {role!r}")
+
+
+def resolve_dotted(path: str) -> str | None:
+    """Return None when ``path`` resolves inside the repository, else a reason."""
+    parts = path.split(".")
+    if not parts or parts[0] != "evaluation":
+        return None  # outside this app, cannot check statically
+    module_parts = parts[:-1]
+    attr = parts[-1]
+    module_file = ROOT.joinpath(*module_parts).with_suffix(".py")
+    package_init = ROOT.joinpath(*module_parts) / "__init__.py"
+
+    if module_file.exists():
+        target = module_file
+    elif package_init.exists():
+        target = package_init
+    else:
+        return f"module not found: {'/'.join(module_parts)}.py"
+
+    try:
+        names = python_functions(target)
+    except (UnicodeDecodeError, SyntaxError):
+        return f"module {rel(target)} cannot be parsed"
+    if attr not in names:
+        return f"{attr!r} is not defined in {rel(target)}"
+    return None
+
+
+def check_hooks(result: Result) -> None:
+    hooks_path = APP / "hooks.py"
+    source = hooks_path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+
+    # string literals that are only fragments of an f-string are not hook paths
+    fstring_parts = {
+        id(part)
+        for joined in ast.walk(tree)
+        if isinstance(joined, ast.JoinedStr)
+        for part in ast.walk(joined)
+        if isinstance(part, ast.Constant)
+    }
+
+    dotted: set[str] = set()
+    for node in ast.walk(tree):
+        if id(node) in fstring_parts:
+            continue
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            value = node.value.strip()
+            if ".bundle." in value:
+                continue  # asset, checked below
+            if re.fullmatch(r"evaluation(\.[A-Za-z_][A-Za-z0-9_]*)+", value):
+                dotted.add(value)
+
+    for path in sorted(dotted):
+        problem = resolve_dotted(path)
+        if problem:
+            result.error(f"hooks.py: {path} -> {problem}")
+
+    # static, checked explicitly because the file names are not dotted paths
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Dict)):
+            continue
+        keys = [k.value for k in node.keys if isinstance(k, ast.Constant)]
+        if not {"doctype_js", "doctype_list_js"} & set(keys):
+            continue
+        for value in node.values:
+            if not isinstance(value, ast.Constant) or not isinstance(value.value, str):
+                continue
+            asset = APP / value.value
+            if not asset.exists():
+                result.error(f"hooks.py: asset {value.value!r} does not exist")
+
+    # assets referenced by app_include_js / app_include_css must ship with the app
+    for match in re.finditer(r'"([A-Za-z0-9_./-]+\.bundle\.(?:js|ts|css|scss|sass|less))"', source):
+        asset = match.group(1).split("/")[-1]
+        if not list((APP / "public").rglob(asset)):
+            result.error(f"hooks.py: bundle asset {match.group(1)!r} not found under evaluation/public")
+
+    if '"*"' in source:
+        result.warn(
+            'hooks.py: doc_events is registered on "*" - validate_common_rules() has to '
+            "guard itself and runs for every DocType of every installed app"
+        )
+
+
+def check_locale_files(result: Result) -> None:
+    for name in ("ar.csv", "en.csv"):
+        path = APP / "translations" / name
+        if not path.exists():
+            result.warn(f"missing translation catalogue {rel(path)}")
+            continue
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip() or line.startswith("#"):
+                continue
+            if "," not in line:
+                result.error(f"{rel(path)}:{lineno}: expected 'source,translation'")
+
+
+def check_modules(result: Result) -> None:
+    """Every module in ``modules.txt`` needs a package folder (and vice versa)."""
+    listing = APP / "modules.txt"
+    if not listing.exists():
+        result.error("evaluation/modules.txt is missing")
+        return
+
+    declared = [line.strip() for line in listing.read_text(encoding="utf-8").splitlines() if line.strip()]
+    folder_for = {module: APP / module.lower().replace(" ", "_") for module in declared}
+
+    for module, folder in folder_for.items():
+        if not folder.exists():
+            result.error(f"modules.txt: module {module!r} has no folder {rel(folder)}")
+        elif not (folder / "__init__.py").exists():
+            result.error(f"modules.txt: module folder {rel(folder)} has no __init__.py")
+
+    known = set(folder_for.values())
+    for path in sorted(APP.iterdir()):
+        if not path.is_dir() or not (path / "doctype").exists():
+            continue
+        if path not in known:
+            result.warn(f"{rel(path)}: holds DocTypes but is not listed in modules.txt")
+
+
+def check_module_folders(result: Result) -> None:
+    """Standard records must live under ``<module>/<doctype folder>/<name>.json``."""
+    folder_for = {
+        "Dashboard": "dashboard",
+        "Dashboard Chart": "dashboard_chart",
+        "Number Card": "number_card",
+        "Report": "report",
+        "Notification": "notification",
+    }
+    for path in sorted(APP.rglob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        doctype = data.get("doctype")
+        if doctype == "DocType" or doctype not in folder_for:
+            continue
+        module = (data.get("module") or "").strip()
+        if not module:
+            continue
+        expected = APP / module.lower().replace(" ", "_") / folder_for[doctype] / path.parent.name
+        if path.parent != expected:
+            result.warn(
+                f"{rel(path)}: standard {doctype} for module {module!r} is expected "
+                f"under {rel(expected)}"
+            )
+
+
+# ---------------------------------------------------------------------------
+# runner
+# ---------------------------------------------------------------------------
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--quiet", action="store_true", help="only print failures")
+    parser.add_argument("--json", action="store_true", help="machine readable output")
+    args = parser.parse_args()
+
+    result = Result()
+    doctypes = load_doctypes()
+
+    check_encoding(result)
+    check_syntax(result)
+    check_controllers(result, doctypes)
+    check_links(result, doctypes)
+    check_roles(result, doctypes)
+    check_hooks(result)
+    check_locale_files(result)
+    check_modules(result)
+    check_module_folders(result)
+
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "doctypes": len(doctypes),
+                    "errors": result.errors,
+                    "warnings": result.warnings,
+                },
+                indent=2,
+            )
+        )
+        return 1 if result.errors else 0
+
+    grouped: dict[str, list[str]] = defaultdict(list)
+    for message in result.errors:
+        grouped["ERROR"].append(message)
+    for message in result.warnings:
+        grouped["WARN"].append(message)
+
+    if not args.quiet:
+        print(f"Evaluation preflight - {len(doctypes)} DocTypes, {len(result.errors)} errors, "
+              f"{len(result.warnings)} warnings\n")
+
+    for level in ("ERROR", "WARN"):
+        for message in grouped[level]:
+            print(f"{level:5} {message}")
+
+    if result.errors:
+        print(f"\n{len(result.errors)} error(s) must be fixed before installing.")
+        return 1
+
+    if not args.quiet:
+        print("All preflight checks passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

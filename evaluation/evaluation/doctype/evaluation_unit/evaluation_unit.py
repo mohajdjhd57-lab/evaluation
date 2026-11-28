@@ -11,10 +11,12 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
+from frappe.utils.nestedset import NestedSet
+
 from evaluation.evaluation.mixins import MasterRecord
 
 
-class EvaluationUnit(MasterRecord):
+class EvaluationUnit(MasterRecord, NestedSet):
 	title_field = "unit_name"
 	active_field = "is_default"
 	prevent_delete_if_linked = True

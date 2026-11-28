@@ -14,7 +14,7 @@
  "owner": "Administrator",
  "report_type": "Group By",
  "show_percentage": 1,
- "title": "عدد المراجعات حسب الحالة",
+ "title": "Review Items by Status",
  "type": "Percentage",
  "value_type": "Count",
  "y_axis": []

@@ -85,15 +85,13 @@ class MasterRecord(CodeMixin, Document):
 			if self.get(self.active_field) is None:
 				self.set(self.active_field, 1)
 
-	def before_delete(self):
-		if not self.prevent_delete_if_linked:
-			return
-		self.guard_against_links()
-
 	def on_trash(self):
 		# Frappe already blocks deletion of linked documents in most cases; the
 		# explicit check below produces a friendly message instead of a raw DB error.
+		# ``super().on_trash()`` keeps the tree behaviour (NestedSet) working for
+		# the master records that are also trees.
 		self.guard_against_links()
+		super().on_trash()
 
 	# ---------------------------------------------------------------- helpers
 	def guard_against_links(self):

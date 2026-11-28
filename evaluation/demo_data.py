@@ -21,7 +21,7 @@ names are recorded in :data:`CREATED` so ``delete_demo_data()`` can undo it.
 from __future__ import annotations
 
 import frappe
-from frappe.utils import add_days, add_to_date, flt, now_datetime, nowdate
+from frappe.utils import add_days, add_to_date, now_datetime, nowdate
 
 CREATED: dict[str, list[str]] = {}
 
@@ -254,7 +254,7 @@ def _create_targets():
 		{
 			"target_name": "Ammunition Depot Alpha",
 			"target_type": "Ammunition Depot",
-			"priority": "Critical",
+			"priority_range": "Critical",
 			"confidence": "Confirmed",
 			"unit": "5th Artillery Regiment",
 			"carver": [5, 4, 3, 5, 5, 4],
@@ -262,7 +262,7 @@ def _create_targets():
 		{
 			"target_name": "Command Post Bravo",
 			"target_type": "Command Post",
-			"priority": "High",
+			"priority_range": "High",
 			"confidence": "Probable",
 			"unit": "3rd Armoured Brigade",
 			"carver": [5, 3, 4, 4, 4, 3],
@@ -270,7 +270,7 @@ def _create_targets():
 		{
 			"target_name": "Bridge at KM 42",
 			"target_type": "Bridge",
-			"priority": "Medium",
+			"priority_range": "Medium",
 			"confidence": "Probable",
 			"unit": "9th Infantry Battalion",
 			"carver": [3, 5, 2, 3, 4, 5],
@@ -286,7 +286,7 @@ def _create_targets():
 				"doctype": "Target",
 				"target_name": spec["target_name"],
 				"target_type": spec["target_type"],
-				"priority": spec["priority"],
+				"priority_range": spec["priority"],
 				"confidence": spec["confidence"],
 				"assigned_unit": spec["unit"],
 				"evaluation_unit": "Northern Directorate",
@@ -328,7 +328,7 @@ def _create_operations():
 				"task_description": "Occupy defensive positions along the ridge",
 				"assigned_unit": "12th Mechanized Battalion",
 				"task_type": "Secure",
-				"priority": "High",
+				"priority_range": "High",
 				"status": "In Progress",
 				"progress": 45,
 			},
@@ -340,7 +340,7 @@ def _create_operations():
 				"task_description": "Prepare counter-battery fire plan",
 				"assigned_unit": "5th Artillery Regiment",
 				"task_type": "Support",
-				"priority": "Critical",
+				"priority_range": "Critical",
 				"status": "Completed",
 				"progress": 100,
 			},

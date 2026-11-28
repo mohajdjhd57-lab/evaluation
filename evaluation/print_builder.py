@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import frappe
-from frappe import _
 
 BASE_STYLE = """
 <style>
@@ -38,12 +37,12 @@ PRINT_FORMATS = [
 			<div class="grid">
 				<div class="cell"><div class="label">Target ID</div><div class="value">{{ doc.name }}</div></div>
 				<div class="cell"><div class="label">Type</div><div class="value">{{ doc.target_type or "-" }}</div></div>
-				<div class="cell"><div class="label">Priority</div><div class="value">{{ doc.priority }} ({{ doc.priority_score }})</div></div>
+				<div class="cell"><div class="label">Priority</div><div class="value">{{ doc.priority_range }} ({{ doc.priority_score }})</div></div>
 				<div class="cell"><div class="label">Confidence</div><div class="value">{{ doc.confidence or "-" }}</div></div>
 				<div class="cell"><div class="label">Easting / Northing</div><div class="value">{{ doc.latitude or "-" }}, {{ doc.longitude or "-" }}</div></div>
 				<div class="cell"><div class="label">MGRS</div><div class="value">{{ doc.mgrs or "-" }}</div></div>
-				<div class="cell"><div class="label">Governorate</div><div class="value">{{ doc.governorate or "-" }}</div></div>
-				<div class="cell"><div class="label">Directorate</div><div class="value">{{ doc.directorate or "-" }}</div></div>
+				<div class="cell"><div class="label">Intel Source</div><div class="value">{{ doc.intel_source or "-" }}</div></div>
+				<div class="cell"><div class="label">Workflow State</div><div class="value">{{ doc.workflow_state or "-" }}</div></div>
 			</div>
 
 			<h2>CARVER Analysis</h2>
