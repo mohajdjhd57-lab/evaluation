@@ -9,6 +9,7 @@ means the app would fail to install on a clean bench.
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 
 from frappe.tests.utils import FrappeTestCase
@@ -20,6 +21,8 @@ def _load_preflight():
 	path = APP_ROOT / "scripts" / "preflight.py"
 	spec = importlib.util.spec_from_file_location("evaluation_preflight", path)
 	module = importlib.util.module_from_spec(spec)
+	# dataclasses resolves __module__ through sys.modules, so register first
+	sys.modules[spec.name] = module
 	spec.loader.exec_module(module)
 	return module
 
@@ -40,6 +43,7 @@ class TestPreflight(FrappeTestCase):
 		preflight.check_report_queries(result, doctypes)
 		preflight.check_seed_data(result, doctypes)
 		preflight.check_record_folders(result)
+		preflight.check_patches(result)
 		preflight.check_modules(result)
 		preflight.check_module_folders(result)
 

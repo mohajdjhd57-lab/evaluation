@@ -98,6 +98,12 @@ happen.
 
 ---
 
+## Known gaps
+
+- `Army Chief` is offered as an evaluation subject type in the `applies_to` /
+  `subject_type` selects, but no DocType of that name ships with the app. Either add the
+  DocType or remove the option.
+
 ## Explicitly out of scope for now
 
 - Deleting or renaming shipped DocTypes, translations or existing records.

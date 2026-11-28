@@ -32,9 +32,9 @@ from __future__ import annotations
 import argparse
 import ast
 import importlib.util
+import sys
 import json
 import re
-import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -431,6 +431,31 @@ def check_record_folders(result: Result) -> None:
             )
 
 
+def check_patches(result: Result) -> None:
+    """Every entry of ``patches.txt`` must point at a callable in this app."""
+    path = ROOT / "patches.txt"
+    if not path.exists():
+        return
+    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        for dotted in (part.strip() for part in line.split(",") if part.strip()):
+            # a patch entry points at a *module* (Frappe calls its execute()),
+            # not at an attribute
+            module_file = ROOT.joinpath(*dotted.split(".")).with_suffix(".py")
+            if not module_file.exists():
+                result.error(f"patches.txt:{lineno}: module {dotted} does not exist")
+                continue
+            try:
+                names = python_functions(module_file)
+            except (UnicodeDecodeError, SyntaxError):
+                result.error(f"patches.txt:{lineno}: {dotted} cannot be parsed")
+                continue
+            if "execute" not in names:
+                result.error(f"patches.txt:{lineno}: {dotted} has no execute()")
+
+
 def check_seed_data(result: Result, doctypes: dict[str, dict]) -> None:
     """Every row of ``setup_data.BOOTSTRAP_DOCS`` must fit its DocType."""
     path = APP / "setup_data.py"
@@ -441,6 +466,7 @@ def check_seed_data(result: Result, doctypes: dict[str, dict]) -> None:
     try:
         spec = importlib.util.spec_from_file_location("evaluation_setup_data", path)
         module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
         spec.loader.exec_module(module)
     except Exception as exc:  # noqa: BLE001 - a data module must stay importable
         result.error(f"setup_data.py cannot be imported: {exc}")
@@ -545,6 +571,7 @@ def main() -> int:
     check_report_queries(result, doctypes)
     check_seed_data(result, doctypes)
     check_record_folders(result)
+    check_patches(result)
     check_modules(result)
     check_module_folders(result)
 

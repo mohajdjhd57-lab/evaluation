@@ -10,16 +10,19 @@ import frappe
 def execute():
 	"""Copy the missing evaluation unit from the linked observed unit."""
 	pairs = [
-		# (doctype, source field holding a Force Arrangement, target field)
+		# (doctype, source field that links to a Force Arrangement, target field)
 		("Daily Activities", "military_division", "evaluation_unit"),
 		("Intel Report", "observed_force", "evaluation_unit"),
-		("Target", "assigned_unit", "evaluation_unit"),
 		("Situation Report", "sector", "evaluation_unit"),
 		("Threat Assessment", "sector", "evaluation_unit"),
 	]
 
 	for doctype, source_field, target_field in pairs:
 		if not frappe.db.table_exists(doctype):
+			continue
+		# the source column is only guaranteed on sites that already had it, and
+		# Target never had one (the targeting board is global by design)
+		if not frappe.db.has_column(doctype, source_field):
 			continue
 		if not frappe.db.has_column(doctype, target_field):
 			continue
