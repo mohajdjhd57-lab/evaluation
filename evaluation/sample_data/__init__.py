@@ -98,31 +98,7 @@ def verify_sample_data() -> dict:
 	Returns ``{doctype: {"expected": n, "found": m}}`` and the list of missing
 	business keys, which is what a post-load check actually wants to know.
 	"""
-	from evaluation.sample_data.loader import _match_for  # noqa: PLC0415
+	from evaluation.sample_data.loader import survey  # noqa: PLC0415
 
-	import frappe
-
-	from evaluation.sample_data import meta as meta_module
-	from evaluation.sample_data.meta import derive_match
-
-	index: dict[str, str] = {}
-	result: dict[str, dict] = {}
-	missing: list[str] = []
-
-	for doctype in order():
-		meta = meta_module.get_meta(doctype)
-		expected = 0
-		found = 0
-		for record in RECORDS[doctype]:
-			expected += 1
-			match = derive_match(meta, record)
-			match = _match_for(meta, record, index, doctype) if match else None
-			name = frappe.db.get_value(doctype, match, "name") if match else None
-			if name:
-				found += 1
-				index[record["_key"]] = name
-			else:
-				missing.append(f"{doctype} [{record['_key']}]")
-		result[doctype] = {"expected": expected, "found": found}
-
-	return {"doctypes": result, "missing": missing}
+	_index, missing, counts = survey()
+	return {"doctypes": counts, "missing": missing}

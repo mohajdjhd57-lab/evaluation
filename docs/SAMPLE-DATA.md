@@ -176,11 +176,12 @@ order → targets) are appended in the same pass via `_append`.
 
 All of it runs without a database, which is why it runs on every pull request
 (`.github/workflows/ci.yml`, step *Sample data coverage*), and as
-`tests/offline/test_sample_data.py` (37 tests).  Five of those tests cover the loader
+`tests/offline/test_sample_data.py` (40 tests).  Eight of those tests cover the loader
 contracts rather than the data: every payload resolves without a leftover `@key` (child
 rows included), every deferred reference points at the right DocType, no deferred link is
-declared without a record to write it, no record smuggles in its own `doctype` field, and
-a circular dependency fails with a readable message.
+declared without a record to write it, no record smuggles in its own `doctype` field, a
+circular dependency fails with a readable message, and a lookup is lenient about a parent
+that is not on the site while a write stays strict about it.
 
 ---
 
@@ -190,9 +191,14 @@ a circular dependency fails with a readable message.
 cd ~/frappe-bench
 bench --site <site> migrate                      # schema first
 bench --site <site> execute evaluation.sample_data.create_sample_data
+bench --site <site> execute evaluation.sample_data.create_sample_data   # must change nothing
 bench --site <site> execute evaluation.sample_data.verify_sample_data
 bench --site <site> clear-cache
 ```
+
+`bench execute` runs `eval()` over `--kwargs`, so **Python literals, not JSON**:
+`--kwargs '{"verbose": True}'`, not `false`/`true`. (*Not* needed for the commands
+above - `create_sample_data` and `delete_sample_data` print their summary by default.)
 
 `create_sample_data` prints one line per DocType and a total:
 
@@ -211,6 +217,12 @@ empty with a `!` note rather than failing the whole load.
 
 `verify_sample_data` returns `{"doctypes": {...}, "missing": [...]}` - an empty
 `missing` list means the site matches the declarations.
+
+Both `verify` and `delete` find a record by the same business key the loader uses, so
+they work on an empty site too: a record whose parent is missing is reported *missing*
+(and skipped by `delete`) instead of raising. Deletion resolves every identity in
+insertion order first, then deletes in reverse - a record keyed by its parent's name
+still resolves.
 
 Loading takes a few seconds. The activity submit hook runs for the three submitted
 observations, so you will also see the intel report and target it raises - those are

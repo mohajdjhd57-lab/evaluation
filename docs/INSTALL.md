@@ -112,10 +112,12 @@ bench --site eval.example.com enable-scheduler
 
 ```bash
 bench --site eval.example.com execute evaluation.health.run_checks
-bench --site eval.example.com execute evaluation.health.run_checks --kwargs '{"full": true}'
+bench --site eval.example.com execute evaluation.health.run_checks --kwargs '{"full": True}'
 ```
 
-`full: true` also executes every shipped report. A healthy install prints `0 failed`.
+`full: True` also executes every shipped report. A healthy install prints `0 failed`.
+(`bench execute` runs `eval()` over `--kwargs`: use Python literals such as `True`, not
+JSON's `true` - the latter fails with `NameError: name 'true' is not defined`.)
 `bench execute` always exits 0, so for a pipeline gate use
 ./env/bin/python apps/evaluation/scripts/health_gate.py --site <site> --full`
 (exit 0 green, 1 red, 2 could not run; `--site` defaults to `sites/currentsite.txt`).

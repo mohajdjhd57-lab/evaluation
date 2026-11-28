@@ -118,7 +118,7 @@ so a partially failed install can be repaired without rebuilding the site:
 
 ```bash
 bench --site eval.localhost execute evaluation.setup.after_migrate
-bench --site eval.localhost execute evaluation.health.run_checks --kwargs '{"full": true}'
+bench --site eval.localhost execute evaluation.health.run_checks --kwargs '{"full": True}'
 ```
 
 ### 3.3 Development install
@@ -150,7 +150,7 @@ Sample data - what it covers and how to extend it:
 
 ```bash
 # 1. is the environment sane? (framework, python, db, tables, reference data, surfaces)
-bench --site eval.localhost execute evaluation.health.run_checks --kwargs '{"full": true}'
+bench --site eval.localhost execute evaluation.health.run_checks --kwargs '{"full": True}'
 
 # 2. optional: the full sample dataset (all 79 DocTypes, every option and state)
 bench --site eval.localhost execute evaluation.sample_data.create_sample_data

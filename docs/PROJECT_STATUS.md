@@ -22,7 +22,7 @@ Last updated: 2026-11-28.
 | WS-5 | Security & access control | **Implemented, partially Tested** | 11 unit-scoped DocTypes wired, generation-based scope cache, schema guards, `frappe/tests/test_permissions.py` (bench, unrun). Classification gating on form data **not implemented** (debt #3) |
 | WS-6 | Functional completeness (engine, targeting, intel, OOB, force, personnel, scoring) | **Implemented, partially Tested** | scoring/matching/coordinates covered by 64 offline tests; engine end-to-end, workflows, jobs **unverified** |
 | WS-7 | UI / UX | **Implemented (baseline)** | form scripts, list views, 6 workspaces, 5 dashboards, 12 charts, 19 cards, 19 reports, 5 print formats, all **non-standard** (nothing writes into the app tree); telemetry linted offline; no browser verification done |
-| WS-8 | Testing & QA | **In progress** | 260 offline tests + 193 bench tests green; controller/engine integration, security and installation suites **not started**; `health_gate` unrun |
+| WS-8 | Testing & QA | **In progress** | 264 offline tests + 193 bench tests green; sample data complete offline, **not yet loaded**; controller/engine integration, security and installation suites **not started**; `health_gate` unrun |
 | WS-9 | Documentation (English) | **In progress** | README, INSTALL, ARCHITECTURE, PERMISSIONS, API (generated), ROADMAP, TESTING, AUDIT, PROJECT_STATUS, TECHNICAL_DEBT, WORKSPACE, PLATFORM-GUIDE, CONTRIBUTING, CHANGELOG exist. DATABASE, MODULES, DEPLOYMENT, TROUBLESHOOTING, MAINTENANCE, SECURITY **missing** |
 | WS-10 | Deployment & production readiness | **Not started** | needs a bench to measure anything honestly |
 
@@ -33,7 +33,7 @@ Last updated: 2026-11-28.
 | Measure | Value |
 |---|---|
 | DocTypes covered | **79 / 79** (46 parents + 33 child tables) |
-| Documents / child rows | **234 / ~770** |
+| Documents / child rows | **234 / 767** |
 | Select options never used | **0** |
 | Required fields empty | **0** |
 | Workflows exercised | **6 / 6**, all actions legal from their state |
@@ -41,7 +41,7 @@ Last updated: 2026-11-28.
 | Submittable DocTypes with drafts, submitted and cancelled | **6 / 6** (cancelled on 5 distinct types) |
 
 `scripts/sample_data_report.py` checks all of that offline (new CI step), and
-`tests/offline/test_sample_data.py` pins it with 32 cases. The dataset replaced the
+`tests/offline/test_sample_data.py` pins it with 40 cases. The dataset replaced the
 old `demo_data.py`; `create_sample_data` / `verify_sample_data` /
 `delete_sample_data` are the commands now, documented in
 [`SAMPLE-DATA.md`](SAMPLE-DATA.md). **Not yet loaded on a bench** - the next run of
@@ -76,6 +76,23 @@ The chart that the old fixture created has **no `chart_type` stored**, and `char
 `set_only_once`, so Frappe refuses the save that would set it (AUDIT #43). Fixed by
 `desk_writer.settle_immutable_fields()`; re-run `migrate` - no cleanup step needed this
 time.
+
+## Bench run 7 (2026-11-28, `7c34efb`) - the sample data reached a bench and failed
+
+| Step | Evidence | Status |
+|---|---|---|
+| `git pull --ff-only` on `frappe.com` | fast-forward `e1682a5..7c34efb`, 24 files, 6777 insertions | **Verified** |
+| `backup --with-files` | database 1.7 MiB, public 10.0 KiB, private 20.0 KiB | **Verified** |
+| `migrate` | `Reports: 0 created, 19 updated`, `Notifications: 0 created, 4 updated`, `Print formats: 0 created, 5 updated`, no traceback | **Verified** (upgrade path) |
+| `build --app evaluation`, `clear-cache`, `restart` | bundle built, web + socketio + schedule + workers restarted | **Verified** |
+| `run-tests --app evaluation` | **193 tests, OK** | **Verified** |
+| `health.run_checks --kwargs '{"full": true}'` | `NameError: name 'true' is not defined` | **the doc was wrong**, not the code - `bench execute` `eval()`s the string; recipes now use `True` |
+| `sample_data.create_sample_data` | same `--kwargs` error, so it never ran | **not exercised yet** |
+| `sample_data.verify_sample_data` / `delete_sample_data` | `SampleDataError: Threat Assessment._match: unknown sample key '@fa_3rd_bde'` | **defect found and fixed**: lookups must be lenient about an absent parent; also deletion reset its index per DocType |
+
+The fix is in the next commit: one read path (`survey()`) behind `verify` and `delete`,
+strict on write and lenient on read, plus the corrected `--kwargs` examples. The dataset
+itself is still **not loaded** - §5 of `SAMPLE-DATA.md` remains the open verification.
 
 ## Bench run 6 (2026-11-28, `f4c8935`) - the upgrade is clean
 
@@ -147,7 +164,7 @@ bench log*.
 | Observation | Reading | State |
 |---|---|---|
 | preflight 79 DocTypes, 0 errors, 0 warnings | the wildcard `doc_events` warning is gone (AUDIT #38) | **Verified** |
-| offline suite 131 → 194 → 224 → 261 tests, 0 failed | grew with every fix; still green | **Verified** |
+| offline suite 131 → 194 → 224 → 264 tests, 0 failed | grew with every fix; still green | **Verified** |
 | `bench --site frappe.com migrate` reached `after_migrate`, then `create_custom_fields()` raised `ValidationError: A field with the name entity_extraction_done already exists in Daily Activities` | five Custom Fields duplicated fields their DocType already ships; the throw lands **after** the DocTypes are synced | **fixed, awaiting re-run** |
 | `install-app evaluation --force` got past `add_module_defs` and `sync_for` (79 DocTypes), then failed in the same `create_custom_fields()` | `--force` did its job: the module-def blocker is gone | **fix verified by log** |
 | `run-tests --app evaluation` → 190 tests, 3 errors + 2 failures | errors: `super().on_trash()` on `Document` (no such method in v15); failures: priority band fixture drift, scope epoch masked by the request cache | **all three fixed, awaiting re-run** |

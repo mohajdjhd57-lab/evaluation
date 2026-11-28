@@ -4,6 +4,37 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## 2026-11-28 — bench run 7: reading the dataset back, on a site that has none
+
+`7c34efb` pulled and migrated cleanly on `frappe.com` (`Reports: 0 created, 19 updated`,
+`Notifications: 0 created, 4 updated`, `Print formats: 0 created, 5 updated`,
+`193 tests, OK`). The sample-data commands then failed - the first bench contact the new
+code had, and it found two defects that no offline test could have reached.
+
+### Fixed
+- **`verify_sample_data` and `delete_sample_data` raised `SampleDataError` on an empty
+  site.** A record's business key can contain a link - a Threat Assessment is keyed by its
+  sector, a Casualty Report by its force - and the key was resolved against an index that
+  only holds documents already found. When the parent is missing the reference cannot
+  resolve, and the lookup raised instead of answering *"not on this site"*.
+  Resolution is now **strict when writing** (an unknown key is still a declaration error)
+  and **lenient when looking up** (an absent parent means the child is absent too).
+- **`delete_sample_data` could never delete a link-keyed record**, even on a fully loaded
+  site: it reset its index for every DocType, so a child could not see the parent names
+  resolved later in the reverse walk. Both `verify` and `delete` now share one read path,
+  `survey()`: identities are resolved in insertion order (parents first), then deletion
+  runs in reverse.
+- **Every documented `--kwargs` example was wrong.** `bench execute` runs `eval()` over the
+  string, so `--kwargs '{"full": true}'` is a `NameError`, not a boolean. README, INSTALL,
+  TESTING, CONTRIBUTING and SAMPLE-DATA now use Python literals (`True`), and the docs say
+  why.
+
+### Added
+- The checker validates `_match`: its fields must exist and its `@references` must point at
+  real sample keys, so a business key cannot quietly aim at nothing.
+- 3 tests on the lookup contracts (absent parent → `None`, present parent → resolved filter,
+  strict resolution still raises). Offline suite: 261 → 264.
+
 ## 2026-11-28 — bench run 3: upgrading a site that was installed the old way
 
 The first install on the owner's bench after the deep clean aborted, and the browser

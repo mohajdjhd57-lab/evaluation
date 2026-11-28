@@ -524,6 +524,7 @@ def _check_sequences(records: dict[str, list[dict]], report: Report) -> None:
 
 def _check_matches(records: dict[str, list[dict]], report: Report) -> None:
 	"""Every record must be findable again, and no two may share a key."""
+	known_keys = {record.get("_key"): doctype for doctype, rows in records.items() for record in rows}
 	seen: dict[tuple[str, str], str] = {}
 	for doctype, rows in records.items():
 		try:
@@ -542,6 +543,7 @@ def _check_matches(records: dict[str, list[dict]], report: Report) -> None:
 					)
 				)
 				continue
+			_check_match_fields(meta, record, match, report, known_keys)
 			fingerprint = (doctype, repr(sorted(match.items())))
 			if fingerprint in seen:
 				report.findings.append(
@@ -553,6 +555,30 @@ def _check_matches(records: dict[str, list[dict]], report: Report) -> None:
 					)
 				)
 			seen[fingerprint] = record.get("_key", "")
+
+
+def _check_match_fields(
+	meta: Meta, record: dict, match: dict, report: Report, known_keys: dict[str, str]
+) -> None:
+	"""A business key must be made of real fields and real references."""
+	label = record.get("_key", "")
+	for fieldname, value in match.items():
+		if fieldname not in meta.fieldnames:
+			report.findings.append(
+				Finding(ERROR, meta.name, label, f"_match uses field {fieldname!r}, which does not exist")
+			)
+			continue
+		if not isinstance(value, str) or not value.startswith("@"):
+			continue
+		target = known_keys.get(value[1:])
+		if target is None:
+			report.findings.append(
+				Finding(ERROR, meta.name, label, f"_match references unknown sample key {value!r}")
+			)
+		elif target == meta.name:
+			report.findings.append(
+				Finding(ERROR, meta.name, label, f"_match references itself through {value!r}")
+			)
 
 
 def _check_criteria_subjects(records: dict[str, list[dict]], report: Report) -> None:

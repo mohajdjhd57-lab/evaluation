@@ -384,6 +384,32 @@ class TestLoaderContracts(unittest.TestCase):
 							f"{doctype}.{fieldname} expects a {expected}, got a {target}",
 						)
 
+	def test_match_for_returns_none_when_the_parent_is_absent(self):
+		"""A record keyed by a link cannot exist before its parent: say "absent", do not raise."""
+		from evaluation.sample_data.loader import _match_for
+
+		record = next(row for row in RECORDS["Threat Assessment"] if row["_key"] == "threat_high_north")
+		meta_object = meta.get_meta("Threat Assessment")
+		self.assertIsNone(_match_for(meta_object, record, {}, "Threat Assessment"))
+
+	def test_match_for_resolves_once_the_parent_is_known(self):
+		from evaluation.sample_data.loader import _match_for
+
+		record = next(row for row in RECORDS["Threat Assessment"] if row["_key"] == "threat_high_north")
+		meta_object = meta.get_meta("Threat Assessment")
+		index = {"fa_3rd_bde": "3rd Armoured Brigade"}
+		match = _match_for(meta_object, record, index, "Threat Assessment")
+		self.assertEqual(match, {"sector": "3rd Armoured Brigade", "overall_threat_level": "High"})
+
+	def test_strict_resolution_still_raises_on_a_missing_key(self):
+		"""Writing a document with a bad reference must stay loud - only lookups are lenient."""
+		from evaluation.sample_data.loader import SampleDataError, _values_for
+
+		record = dict(next(r for r in RECORDS["Threat Assessment"] if r["_key"] == "threat_high_north"))
+		meta_object = meta.get_meta("Threat Assessment")
+		with self.assertRaises(SampleDataError):
+			_values_for(meta_object, record, {}, "Threat Assessment")
+
 	def test_no_dead_entries_in_deferred_links(self):
 		from evaluation.sample_data.dataset import DEFERRED_LINKS, HOOK_FILLED
 

@@ -35,7 +35,7 @@ checkout, fix that first — it is a real installation bug.
 | DocType JSON | `python scripts/preflight.py` (controller name, links, roles, folders) |
 | Desk JS | open the form, check the console, use an English string wrapped in `__()` |
 | Behaviour | `bench --site dev.localhost run-tests --app evaluation` |
-| Runtime | `bench --site dev.localhost execute evaluation.health.run_checks --kwargs '{"full": true}'` |
+| Runtime | `bench --site dev.localhost execute evaluation.health.run_checks --kwargs '{"full": True}'` |
 | Fresh install | create a throwaway site and run `install-app` once |
 
 ## 4. Coding rules
@@ -107,7 +107,7 @@ Include:
 bench --site <site> version
 bench --site <site> list-apps
 python scripts/preflight.py
-bench --site <site> execute evaluation.health.run_checks --kwargs '{"full": true}'
+bench --site <site> execute evaluation.health.run_checks --kwargs '{"full": True}'
 ```
 
 and the full traceback (`bench --site <site> console` or

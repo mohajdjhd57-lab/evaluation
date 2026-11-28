@@ -38,21 +38,42 @@ class SampleDataError(frappe.ValidationError):
 # ---------------------------------------------------------------------------
 # Reference resolution
 # ---------------------------------------------------------------------------
+class _Unresolved(Exception):
+	"""A ``@key`` whose document is not on the site (yet)."""
+
+
 def _resolve(value, index: dict[str, str], where: str):
-	"""Replace ``"@key"`` with the docname that key resolved to."""
+	"""Replace ``"@key"`` with the docname that key resolved to.
+
+	Strict: an unknown key is a defect in the declaration and raises.
+	"""
+	return _walk(value, index, where, strict=True)
+
+
+def _resolve_lenient(value, index: dict[str, str], where: str):
+	"""Like :func:`_resolve`, but an unknown key means "that document is not here".
+
+	Used when *looking a record up* rather than writing it: on an empty or partly
+	loaded site the parent of a record is simply absent, and the right answer is
+	"not found", not a traceback.
+	"""
+	return _walk(value, index, where, strict=False)
+
+
+def _walk(value, index: dict[str, str], where: str, strict: bool):
 	if isinstance(value, str):
-		if value.startswith("@"):
-			key = value[1:]
-			if key not in index:
-				raise SampleDataError(f"{where}: unknown sample key '@{key}'")
+		if not value.startswith("@"):
+			return value
+		key = value[1:]
+		if key in index:
 			return index[key]
-		return value
-	if isinstance(value, list):
-		return [_resolve(item, index, where) for item in value]
-	if isinstance(value, tuple):
-		return [_resolve(item, index, where) for item in value]
+		if strict:
+			raise SampleDataError(f"{where}: unknown sample key '@{key}'")
+		raise _Unresolved(f"{where}: '@{key}' is not on this site")
+	if isinstance(value, (list, tuple)):
+		return [_walk(item, index, where, strict) for item in value]
 	if isinstance(value, dict):
-		return {key: _resolve(item, index, where) for key, item in value.items()}
+		return {key: _walk(item, index, where, strict) for key, item in value.items()}
 	return value
 
 
@@ -69,10 +90,57 @@ def _values_for(meta, record: dict, index: dict[str, str], doctype: str) -> dict
 
 
 def _match_for(meta, record: dict, index: dict[str, str], doctype: str) -> dict | None:
+	"""The lookup filter for one record, or ``None`` when it cannot be on the site.
+
+	A business key may contain a link (a Threat Assessment is keyed by its sector,
+	a Casualty Report by its force). When the parent is absent the child cannot
+	exist either, so an unresolved reference returns ``None`` instead of raising:
+	``verify`` reports it missing and ``delete`` skips it.
+	"""
 	match = derive_match(meta, record)
 	if not match:
 		return None
-	return {field: _resolve(value, index, f"{doctype}._match") for field, value in match.items()}
+	try:
+		return _resolve_lenient(match, index, f"{doctype}._match")
+	except _Unresolved:
+		return None
+
+
+def survey() -> tuple[dict[str, str], list[str], dict[str, dict]]:
+	"""Walk the dataset in insertion order and find every record on this site.
+
+	Returns ``(index, missing, counts)``:
+
+	* ``index`` - ``sample key -> docname`` for the records that are there
+	* ``missing`` - ``"DocType [key]"`` for the ones that are not
+	* ``counts`` - ``{doctype: {"expected": n, "found": m}}``
+
+	This is the single read path behind :func:`verify_sample_data` and
+	:func:`delete_sample_data`; both used to walk the dataset themselves, and both
+	walked it in a way that a keyed-by-link match could not survive.
+	"""
+	index: dict[str, str] = {}
+	missing: list[str] = []
+	counts: dict[str, dict] = {}
+
+	for doctype in order():
+		meta = meta_module.get_meta(doctype)
+		if meta.istable:
+			continue
+		expected = found = 0
+		for record in RECORDS[doctype]:
+			key = record["_key"]
+			expected += 1
+			match = _match_for(meta, record, index, doctype)
+			name = frappe.db.get_value(doctype, match, "name") if match else None
+			if name:
+				index[key] = name
+				found += 1
+			else:
+				missing.append(f"{doctype} [{key}]")
+		counts[doctype] = {"expected": expected, "found": found}
+
+	return index, missing, counts
 
 
 # ---------------------------------------------------------------------------
@@ -246,17 +314,18 @@ def delete_sample_data(verbose: bool = False, commit: bool = True) -> dict:
 	deleted: dict[str, int] = {}
 	generated = _generated_names()
 
+	# identities are resolved in insertion order, because a child's business key may
+	# point at its parent's docname; deletion then runs the other way round
+	index, _missing, _counts = survey()
+
 	for doctype in reversed(order()):
 		meta = meta_module.get_meta(doctype)
-		index: dict[str, str] = {}
+		if meta.istable:
+			continue
 		for record in RECORDS[doctype]:
-			match = _match_for(meta, record, index, doctype)
-			if not match:
-				continue
-			name = frappe.db.get_value(doctype, match, "name")
+			name = index.get(record["_key"])
 			if not name:
 				continue
-			index[record["_key"]] = name
 			if frappe.db.exists(doctype, name):
 				frappe.delete_doc(doctype, name, force=1, ignore_permissions=True)
 				deleted[doctype] = deleted.get(doctype, 0) + 1
