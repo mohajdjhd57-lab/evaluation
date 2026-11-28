@@ -89,6 +89,8 @@ bench --site eval.example.com execute evaluation.health.run_checks --kwargs '{"f
 ```
 
 `full: true` also executes every shipped report. A healthy install prints `0 failed`.
+`bench execute` always exits 0, so for a pipeline gate use
+`python apps/evaluation/scripts/health_gate.py --full` (exit 0 green, 1 red, 2 could not run).
 
 ---
 

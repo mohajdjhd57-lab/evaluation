@@ -33,8 +33,11 @@ jobs:
       - name: Byte-compile every module
         run: python -m compileall -q evaluation
 
-      - name: Repository preflight (encoding, controllers, links, hooks)
+      - name: Repository preflight (encoding, controllers, links, hooks, schema contract)
         run: python scripts/preflight.py
+
+      - name: Offline unit tests (no database)
+        run: python scripts/run_offline_tests.py
 
   # ---------------------------------------------------------------------------
   # The real thing: install the app on a bench and run its test suite.
@@ -122,6 +125,15 @@ jobs:
             --frappe-branch ${{ matrix.frappe }} \
             --python "$(which python)" ~/frappe-bench
 
+      - name: Point the bench at the CI services
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench set-config -g db_host 127.0.0.1
+          bench set-config -g db_port 3306
+          bench set-config -g redis_cache redis://127.0.0.1:13000
+          bench set-config -g redis_queue redis://127.0.0.1:11000
+          bench set-config -g redis_socketio redis://127.0.0.1:13000
+
       - name: Install the app
         working-directory: /home/runner/frappe-bench
         run: |
@@ -137,9 +149,9 @@ jobs:
         env:
           CI: "Yes"
 
-      - name: Health check
+      - name: Health gate (fails the job on a red check)
         working-directory: /home/runner/frappe-bench
-        run: bench --site test_site execute evaluation.health.run_checks
+        run: python apps/evaluation/scripts/health_gate.py --full
 
       - name: Run tests
         working-directory: /home/runner/frappe-bench
