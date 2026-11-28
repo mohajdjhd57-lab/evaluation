@@ -25,11 +25,18 @@ console showed three more defects. All five are fixed here.
 - `health.run_checks` reports a tree DocType whose rows have no root - the blank tree page
   (`message: Array(0)`) seen in the browser console.
 
+- **Migrate aborted with `CannotChangeConstantError: Value cannot be changed for Chart
+  Type`.** `Dashboard Chart.chart_type` and `document_type` (and `Notification.channel`) are
+  `set_only_once`; the chart imported from an old fixture has no `chart_type` at all, so
+  Frappe refused every save that would set it. `desk_writer.settle_immutable_fields()`
+  fills an empty immutable field with a direct write, drops it when it already matches, and
+  raises with both values when the spec really conflicts with the stored record.
+
 ### Added
 - `scripts/clean_exported_desk_records.py` - deletes the desk-record JSON that an older
   version exported into the checkout, **before** the migrate that adopts the records.
   `docs/INSTALL.md` §6.1 explains the two-step upgrade.
-- Offline suite: 194 → 215 tests.
+- Offline suite: 194 → 219 tests.
 
 ## 2026-11-28 — deep clean
 

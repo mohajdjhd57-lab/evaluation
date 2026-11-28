@@ -313,6 +313,24 @@ report, so the flag has to be cleared outside `save()`. That is what
 still coming from an older checkout, delete the exported JSON first
 (§6.1) and pull this branch.
 
+### `CannotChangeConstantError: Value cannot be changed for Chart Type`
+
+```
+frappe.exceptions.ValidationError: Could not write Dashboard Chart <b>Pending Reviews Count</b>:
+Value cannot be changed for Chart Type
+```
+
+`Dashboard Chart.chart_type` (and `document_type`) are flagged **set only once**, so
+`Document.validate_set_only_once` refuses any save that changes them - and a chart imported
+from an older fixture has no `chart_type` written at all, which makes every later save
+impossible. `desk_writer.settle_immutable_fields()` writes such a field directly when the
+stored value is empty and drops it from the save otherwise. Pull this branch and re-run
+`bench --site <site> migrate`; no manual step is needed.
+
+If the message instead names two different non-empty values, the stored record genuinely
+disagrees with the spec: delete that one record (`Dashboard Chart`, `Notification`, …) and
+re-run the builder - the specs recreate it.
+
 ### A report page returns 500 with `KeyError: '<filter>'`
 
 ```

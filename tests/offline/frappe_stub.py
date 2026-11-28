@@ -129,6 +129,9 @@ class _Meta:
 				return field
 		return None
 
+	def get_set_only_once_fields(self):
+		return [field for field in self.fields if getattr(field, "set_only_once", 0)]
+
 
 def _float(value, precision=None):
 	if value in (None, ""):
@@ -251,6 +254,7 @@ def install() -> types.ModuleType:
 		raise (exc or FrappeStubError)(message)
 
 	frappe.throw = _throw
+	frappe.bold = lambda text: f"<b>{text}</b>"
 
 	class _DoesNotExistError(FrappeStubError):
 		pass

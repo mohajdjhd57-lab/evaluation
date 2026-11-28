@@ -373,6 +373,121 @@ def fake_meta(doctype: str, fieldtype: str):
 	return lambda name: meta if name == doctype else types.SimpleNamespace(get_field=lambda _n: None)
 
 
+class TestSetOnlyOnceFields(unittest.TestCase):
+	"""``Dashboard Chart.chart_type`` is set-only-once, and an old record has no value at all.
+
+	The bench run of 2026-11-28 died on exactly that: ``CannotChangeConstantError: Value
+	cannot be changed for Chart Type`` while adopting ``Pending Reviews Count``, whose stored
+	``chart_type`` was empty because the fixture that created it never had the field.
+	"""
+
+	def setUp(self):
+		sys.path.insert(0, str(APP_ROOT / "tests" / "offline"))
+		sys.path.insert(0, str(APP_ROOT))
+		from frappe_stub import install
+
+		install()
+		import frappe
+
+		self.frappe = frappe
+		self.order = []
+		self.saved = {}
+		self._get_doc = frappe.get_doc
+		self._get_meta = frappe.get_meta
+		self._set_value = frappe.db.set_value
+		self._values = dict(frappe.db.values)
+		frappe.db.set_value = self._record_set_value
+
+	def tearDown(self):
+		self.frappe.get_doc = self._get_doc
+		self.frappe.get_meta = self._get_meta
+		self.frappe.db.set_value = self._set_value
+		self.frappe.db.values = self._values
+
+	def _record_set_value(self, doctype, name, field, value=None, **kwargs):
+		self.order.append((field, value))
+
+	def _setup(self, stored):
+		frappe = self.frappe
+		fields = [
+			types.SimpleNamespace(fieldname="chart_type", fieldtype="Select", set_only_once=1),
+			types.SimpleNamespace(fieldname="document_type", fieldtype="Link", set_only_once=1),
+			types.SimpleNamespace(fieldname="type", fieldtype="Select", set_only_once=0),
+		]
+		meta = types.SimpleNamespace(
+			fields=fields,
+			get_set_only_once_fields=lambda: [f for f in fields if f.set_only_once],
+			get_field=lambda name: next((f for f in fields if f.fieldname == name), None),
+		)
+		frappe.get_meta = lambda doctype: meta
+		frappe.db.values = {
+			("Dashboard Chart", "Pending Reviews Count", "chart_type"): stored,
+			("Dashboard Chart", "Pending Reviews Count", "document_type"): "Data Review Queue",
+		}
+		frappe.db.exists = lambda doctype, name, **kwargs: name
+		frappe.get_doc = self._fake_doc
+
+	def _fake_doc(self, doctype, name):
+		saved = self.saved
+
+		class FakeDoc:
+			flags = types.SimpleNamespace()
+
+			def update(self, values):
+				saved.update(values)
+
+			def save(self, **kwargs):
+				saved["_saved"] = True
+
+		return FakeDoc()
+
+	def test_an_empty_immutable_field_is_filled(self):
+		from evaluation.desk_writer import save_standard_doc
+
+		self._setup(None)
+		save_standard_doc(
+			"Dashboard Chart",
+			"Pending Reviews Count",
+			{"chart_type": "Group By", "document_type": "Data Review Queue", "type": "Donut"},
+		)
+		self.assertIn(("chart_type", "Group By"), self.order)
+		self.assertNotIn("chart_type", self.saved)
+		self.assertNotIn("document_type", self.saved)
+		self.assertEqual(self.saved["type"], "Donut")
+		self.assertTrue(self.saved["_saved"])
+
+	def test_an_unchanged_immutable_field_is_not_written(self):
+		from evaluation.desk_writer import save_standard_doc
+
+		self._setup("Group By")
+		save_standard_doc("Dashboard Chart", "Pending Reviews Count", {"chart_type": "Group By"})
+		self.assertEqual(self.order, [])
+
+	def test_a_conflicting_immutable_field_raises_with_both_values(self):
+		from evaluation.desk_writer import save_standard_doc
+
+		self._setup("Percentage")
+		with self.assertRaises(Exception) as caught:
+			save_standard_doc("Dashboard Chart", "Pending Reviews Count", {"chart_type": "Group By"})
+		message = str(caught.exception)
+		self.assertIn("chart_type", message)
+		self.assertIn("Percentage", message)
+		self.assertIn("Group By", message)
+		self.assertNotIn("_saved", self.saved)
+
+	def test_a_doctype_without_immutable_fields_is_untouched(self):
+		from evaluation.desk_writer import save_standard_doc
+
+		self.frappe.get_meta = lambda doctype: types.SimpleNamespace(
+			fields=[], get_set_only_once_fields=lambda: [], get_field=lambda name: None
+		)
+		self.frappe.db.exists = lambda doctype, name, **kwargs: name
+		self.frappe.get_doc = self._fake_doc
+		save_standard_doc("Report", "Unit Ranking", {"query": "select 1"})
+		self.assertEqual(self.order, [])
+		self.assertEqual(self.saved["query"], "select 1")
+
+
 class TestDocEvents(unittest.TestCase):
 	"""The app-wide validate rules run for *this app's* DocTypes, not for the whole site.
 

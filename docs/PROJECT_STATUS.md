@@ -22,7 +22,7 @@ Last updated: 2026-11-28.
 | WS-5 | Security & access control | **Implemented, partially Tested** | 11 unit-scoped DocTypes wired, generation-based scope cache, schema guards, `frappe/tests/test_permissions.py` (bench, unrun). Classification gating on form data **not implemented** (debt #3) |
 | WS-6 | Functional completeness (engine, targeting, intel, OOB, force, personnel, scoring) | **Implemented, partially Tested** | scoring/matching/coordinates covered by 64 offline tests; engine end-to-end, workflows, jobs **unverified** |
 | WS-7 | UI / UX | **Implemented (baseline)** | form scripts, list views, 6 workspaces, 5 dashboards, 12 charts, 19 cards, 19 reports, 5 print formats, all **non-standard** (nothing writes into the app tree); telemetry linted offline; no browser verification done |
-| WS-8 | Testing & QA | **In progress** | 215 offline tests + 193 bench tests green; controller/engine integration, security and installation suites **not started**; `health_gate` unrun |
+| WS-8 | Testing & QA | **In progress** | 219 offline tests + 193 bench tests green; controller/engine integration, security and installation suites **not started**; `health_gate` unrun |
 | WS-9 | Documentation (English) | **In progress** | README, INSTALL, ARCHITECTURE, PERMISSIONS, API (generated), ROADMAP, TESTING, AUDIT, PROJECT_STATUS, TECHNICAL_DEBT, WORKSPACE, PLATFORM-GUIDE, CONTRIBUTING, CHANGELOG exist. DATABASE, MODULES, DEPLOYMENT, TROUBLESHOOTING, MAINTENANCE, SECURITY **missing** |
 | WS-10 | Deployment & production readiness | **Not started** | needs a bench to measure anything honestly |
 
@@ -42,6 +42,21 @@ existing check could see:
 
 A third, structural change came out of the same reading: `after_install` built workspaces
 before the charts and reports they reference. The step order is now explicit and asserted.
+
+## Bench run 5 (2026-11-28, `0db72e7`) — adoption works, one framework guard left
+
+| Step | Result |
+|---|---|
+| `clean_exported_desk_records.py --write` | **60 files deleted** (11 charts, 4 dashboards, 4 notifications, 19 cards, 5 print formats, 17 reports) |
+| `migrate` → `create_reports` | **`Reports: 0 created, 19 updated`** - adoption and filter writing work |
+| `migrate` → `create_dashboards` | **Failed**: `CannotChangeConstantError: Value cannot be changed for Chart Type` on `Pending Reviews Count` |
+| `bench build`, `clear-cache`, `restart` | OK |
+| `run-tests --app evaluation` | **193 tests, OK** |
+
+The chart that the old fixture created has **no `chart_type` stored**, and `chart_type` is
+`set_only_once`, so Frappe refuses the save that would set it (AUDIT #43). Fixed by
+`desk_writer.settle_immutable_fields()`; re-run `migrate` - no cleanup step needed this
+time.
 
 ## Bench run 4 (2026-11-28, `876ae46`) — the upgrade path was broken, and is now fixed
 
@@ -99,7 +114,7 @@ bench log*.
 | Observation | Reading | State |
 |---|---|---|
 | preflight 79 DocTypes, 0 errors, 0 warnings | the wildcard `doc_events` warning is gone (AUDIT #38) | **Verified** |
-| offline suite 131 → 194 → 215 tests, 0 failed | grew with every fix; still green | **Verified** |
+| offline suite 131 → 194 → 219 tests, 0 failed | grew with every fix; still green | **Verified** |
 | `bench --site frappe.com migrate` reached `after_migrate`, then `create_custom_fields()` raised `ValidationError: A field with the name entity_extraction_done already exists in Daily Activities` | five Custom Fields duplicated fields their DocType already ships; the throw lands **after** the DocTypes are synced | **fixed, awaiting re-run** |
 | `install-app evaluation --force` got past `add_module_defs` and `sync_for` (79 DocTypes), then failed in the same `create_custom_fields()` | `--force` did its job: the module-def blocker is gone | **fix verified by log** |
 | `run-tests --app evaluation` → 190 tests, 3 errors + 2 failures | errors: `super().on_trash()` on `Document` (no such method in v15); failures: priority band fixture drift, scope epoch masked by the request cache | **all three fixed, awaiting re-run** |

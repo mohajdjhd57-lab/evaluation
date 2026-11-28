@@ -643,6 +643,25 @@ class MyReport(Report):
 		return super().execute_query_report(filters)
 ```
 
+**A `set_only_once` field with no value freezes the record for good.** `Dashboard Chart`
+declares `chart_type` and `document_type` as set-only-once, and `Document.validate_set_only_once`
+compares the new value with the stored one on **every** save. A record whose stored value is
+empty (an imported fixture that never had the field) can therefore never be repaired through
+`save()` - the save that would fill it is exactly the save that is refused:
+
+```
+CannotChangeConstantError: Value cannot be changed for Chart Type
+```
+
+Write it directly before loading the document, and keep it out of the values you save:
+
+```python
+for df in frappe.get_meta(doctype).get_set_only_once_fields():
+    if df.fieldname in values and not frappe.db.get_value(doctype, name, df.fieldname):
+        frappe.db.set_value(doctype, name, df.fieldname, values.pop(df.fieldname),
+                            update_modified=False)
+```
+
 **A tree DocType with rows but no root renders a blank page.** `treeview.js::get_root` reads
 `r.message[0].value`; when the server returns `[]` the browser logs *"Unable to handle
 success response {message: Array(0)}"* and no tree appears. Seed a root (`nsm_parent_field`

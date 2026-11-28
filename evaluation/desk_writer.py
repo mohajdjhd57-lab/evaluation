@@ -16,6 +16,63 @@ import frappe
 from frappe import _
 
 
+def _set_only_once_fields(doctype: str) -> list[str]:
+	"""Fieldnames Frappe refuses to change after the first save."""
+	meta = frappe.get_meta(doctype)
+	getter = getattr(meta, "get_set_only_once_fields", None)
+	if callable(getter):
+		return [field.fieldname for field in getter()]
+	return [
+		field.fieldname
+		for field in getattr(meta, "fields", []) or []
+		if getattr(field, "set_only_once", 0) and getattr(field, "fieldname", None)
+	]
+
+
+def _is_empty(value) -> bool:
+	return value in (None, "", 0) and not isinstance(value, bool)
+
+
+def settle_immutable_fields(doctype: str, name: str, values: dict) -> dict:
+	"""Write ``set_only_once`` fields that a builder has to correct, and refuse the rest.
+
+	``Dashboard Chart.chart_type``, ``Dashboard Chart.document_type`` and
+	``Notification.channel`` are ``set_only_once``: ``Document.validate_set_only_once``
+	throws ``CannotChangeConstantError`` when a save changes them. A record created by an
+	older version (or by a fixture) can still lack the value - a chart with no
+	``chart_type`` at all - and then *every* future save of it is stuck, because the same
+	validate refuses to let the builder set it either.
+
+	So: an empty stored value is filled with a direct write, a value that is already correct
+	is dropped from ``values``, and a genuine conflict raises with both values in the message
+	instead of silently rewriting something the framework calls immutable.
+
+	Returns the ``values`` to save.
+	"""
+	values = dict(values)
+	for fieldname in _set_only_once_fields(doctype):
+		if fieldname not in values:
+			continue
+		desired = values.pop(fieldname)
+		stored = frappe.db.get_value(doctype, name, fieldname)
+		if (_is_empty(stored) and _is_empty(desired)) or stored == desired:
+			continue
+		if not _is_empty(stored):
+			frappe.throw(
+				_(
+					"{0} {1}: {2} is set only once and is already {3}, the builder wants {4}. "
+					"Delete the record and re-run the builder (or write a patch) - it cannot be "
+					"changed in place."
+				).format(
+					doctype, name, frappe.bold(fieldname), frappe.bold(str(stored)), frappe.bold(str(desired))
+				),
+				exc=frappe.ValidationError,
+			)
+		frappe.db.set_value(doctype, name, fieldname, desired, update_modified=False)
+		frappe.logger("evaluation").info(f"Filled {doctype} {name}: {fieldname} = {desired!r}")
+	return values
+
+
 def _standard_value(doctype: str, current) -> str | int:
 	"""The "not standard" value for ``doctype.is_standard`` (Select → ``"No"``, Check → ``0``)."""
 	field = frappe.get_meta(doctype).get_field("is_standard")
@@ -67,6 +124,7 @@ def save_standard_doc(doctype: str, name: str, values: dict, *, update: bool = T
 	try:
 		if update and frappe.db.exists(doctype, name):
 			adopt_standard_record(doctype, name)
+			values = settle_immutable_fields(doctype, name, values)
 			doc = frappe.get_doc(doctype, name)
 			doc.update(values)
 			doc.flags.ignore_permissions = True
