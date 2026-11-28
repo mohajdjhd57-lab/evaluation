@@ -42,7 +42,7 @@ Exit code is non-zero when a check fails, so CI blocks the merge.
 ## 2. Offline unit tests — `scripts/run_offline_tests.py`
 
 ```bash
-python scripts/run_offline_tests.py        # 108 tests
+python scripts/run_offline_tests.py        # 109 tests
 python scripts/run_offline_tests.py -v
 python scripts/run_offline_tests.py --pattern test_coordinates.py
 ```
@@ -58,7 +58,7 @@ imported in a plain interpreter.
 | `test_coordinates.py` | `0` treated as a valid coordinate (the `flt(0)` regression), precision rounding, dedup filters, display-name collisions and the bounded naming loop, source-activity appending |
 | `test_preflight_contracts.py` | the whole repository is clean **and** every checker detects a deliberately broken fixture (undeclared field, wrong controller name, tree without `NestedSet`, dangling link, unknown role, JS field reference), plus the CLI exit code |
 | `test_army_chief_promotion.py` | `Army Chief` is a document DocType with permissions and no tree columns, every `Link` targets a document and every `Table` a child table, `Force Arrangement.army_chief` is a Link, and the v0.2 patch is registered and data-guarded |
-| `test_register_app.py` | `scripts/register_app_in_bench.py` splits an app name merged into the previous line by a missing trailing newline, drops blanks and duplicates, keeps `frappe` first, is idempotent, and only writes with `--write` (leaving a `.bak`) |
+| `test_register_app.py` | `scripts/register_app_in_bench.py` splits an app name merged into the previous line by a missing trailing newline, drops blanks and duplicates, keeps `frappe` first, is idempotent, refuses to write when an entry names no app directory, and only writes with `--write` (leaving a `.bak`) |
 | `test_health_gate.py` | `scripts/health_gate.py` maps a health report to an exit code (0 green, 1 red), fails closed (2) on a malformed report, and resolves the site from `--site` or `sites/currentsite.txt` |
 | `test_schema_contract.py` | `docs/schema_contract.json` is current, every link resolves, child tables have parent columns, tree DocTypes have `lft`/`rgt`, every field maps to a column, document DocTypes declare permissions, and every permission role is a role the app creates |
 

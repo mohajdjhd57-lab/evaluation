@@ -46,6 +46,7 @@ bench get-app /srv/code/evaluation
 # bench get-app https://github.com/<owner>/evaluation/archive/refs/tags/v0.1.0.tar.gz
 
 # 2.2a verify bench registered it - and repair the file if it did not
+#      (the script ships with the app, so it only exists after get-app/pull)
 python3 apps/evaluation/scripts/register_app_in_bench.py --bench .          # dry run
 python3 apps/evaluation/scripts/register_app_in_bench.py --bench . --write  # apply
 

@@ -24,7 +24,8 @@ This script repairs that state and keeps the file well formed:
     python3 scripts/register_app_in_bench.py --bench ~/frappe-bench --write
 
 Exit codes: 0 = file already correct or repaired, 1 = needs a change but
-``--write`` was not given, 2 = the bench has no ``sites/apps.txt``.
+``--write`` was not given, 2 = cannot be repaired automatically (no
+``sites/apps.txt``, or an entry that names no app directory).
 """
 
 from __future__ import annotations
@@ -106,6 +107,16 @@ def _split_merged(entry: str, app: str, known: set[str]) -> list[str]:
     return [entry]
 
 
+def unresolved_entries(lines: list[str], app: str, known: set[str]) -> list[str]:
+    """Entries that name neither this app nor a directory under ``apps/``.
+
+    Writing such a file would "succeed" and leave the bench broken: every
+    ``frappe.init`` imports every entry, so an entry with no module is a hard
+    failure.  Refuse instead of pretending.
+    """
+    return [line for line in lines if line != app and line not in known]
+
+
 def render(lines: list[str]) -> str:
     """File body with exactly one app per line and a trailing newline."""
     return "\n".join(lines) + "\n"
@@ -125,7 +136,26 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     known = known_app_names(bench)
-    lines, actions = repair(read_apps(path), app=args.app, known=known)
+    current = read_apps(path)
+    lines, actions = repair(current, app=args.app, known=known)
+    # checked on the repaired list: a merged line is legitimately unknown until
+    # it has been split
+    unknown = unresolved_entries(lines, args.app, known)
+
+    if unknown:
+        print(
+            "error: these entries name no directory under apps/ and would still break every "
+            "frappe command:",
+            file=sys.stderr,
+        )
+        for entry in unknown:
+            print(f"  {entry!r}", file=sys.stderr)
+        print(
+            "\nfix them by hand (clone the app, or delete the line), then re-run this script. "
+            "Nothing was written.",
+            file=sys.stderr,
+        )
+        return 2
 
     if not actions:
         print(f"{path}: already correct ({len(lines)} apps, {args.app} present)")

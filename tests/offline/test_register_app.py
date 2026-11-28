@@ -31,6 +31,14 @@ register = load()
 KNOWN = {"frappe", "erpnext", "hrms", "naidapa_theme", "evaluation"}
 
 
+def fake_app_dirs(bench: pathlib.Path, *names: str) -> None:
+    """Create ``apps/<name>/<name>/hooks.py`` so the name counts as an app."""
+    for name in names:
+        package = bench / "apps" / name / name
+        package.mkdir(parents=True, exist_ok=True)
+        (package / "hooks.py").write_text("# hooks\n", encoding="utf-8")
+
+
 class TestRepair(unittest.TestCase):
     def test_merged_line_is_split(self):
         lines, actions = register.repair(["frappe", "naidapa_themeevaluation"], known=KNOWN)
@@ -90,9 +98,22 @@ class TestRenderAndFiles(unittest.TestCase):
     def test_cli_reports_a_clean_file_as_zero(self):
         with tempfile.TemporaryDirectory() as tmp:
             bench = pathlib.Path(tmp)
+            fake_app_dirs(bench, "frappe", "evaluation")
             (bench / "sites").mkdir()
             (bench / "sites" / "apps.txt").write_text("frappe\nevaluation\n", encoding="utf-8")
             self.assertEqual(register.main(["--bench", str(bench)]), 0)
+
+    def test_an_entry_without_an_app_directory_blocks_the_write(self):
+        """A ghost app must not be "repaired" into a different broken file."""
+        with tempfile.TemporaryDirectory() as tmp:
+            bench = pathlib.Path(tmp)
+            fake_app_dirs(bench, "frappe")
+            (bench / "sites").mkdir()
+            apps = bench / "sites" / "apps.txt"
+            apps.write_text("frappe\nghost_app\n", encoding="utf-8")
+            self.assertEqual(register.main(["--bench", str(bench), "--write"]), 2)
+            self.assertEqual(apps.read_text(encoding="utf-8"), "frappe\nghost_app\n")
+            self.assertFalse((bench / "sites" / "apps.txt.bak").exists())
 
     def test_cli_requires_write_flag_to_change_anything(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -100,9 +121,7 @@ class TestRenderAndFiles(unittest.TestCase):
             (bench / "sites").mkdir()
             # a real bench: the merged line can only be split when the stem is a
             # directory that looks like an app
-            package = bench / "apps" / "naidapa_theme" / "naidapa_theme"
-            package.mkdir(parents=True)
-            (package / "hooks.py").write_text("# hooks\n", encoding="utf-8")
+            fake_app_dirs(bench, "frappe", "naidapa_theme", "evaluation")
             apps = bench / "sites" / "apps.txt"
             apps.write_text("frappe\nnaidapa_themeevaluation", encoding="utf-8")
             self.assertEqual(register.main(["--bench", str(bench)]), 1)

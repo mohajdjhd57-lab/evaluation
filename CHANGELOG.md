@@ -9,7 +9,9 @@ project uses [Semantic Versioning](https://semver.org/).
 ### Added
 - `scripts/register_app_in_bench.py`: repairs `sites/apps.txt` (splits an app name that a
   missing trailing newline merged into the previous line, removes duplicates, keeps
-  `frappe` first, writes a `.bak`). Twelve tests; dry run by default.
+  `frappe` first, writes a `.bak`). Thirteen tests; dry run by default, and it refuses to
+  write a file that still names an entry with no app directory rather than "repairing" it
+  into a different broken state.
 - `scripts/health_gate.py`: turns `evaluation.health.run_checks` into a real gate
   (exits 1 on a red check, 2 when it cannot run) because `bench execute` always exits 0;
   wired into the CI `server` job. Covered by `tests/offline/test_health_gate.py`.
