@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026, Aljahmi and contributors
 # For license information, please see license.txt
-"""Report what the sample dataset covers - no bench, no database.
+"""Report what the experimental dataset covers - no bench, no database.
+
+The report names both data layers, because they are easy to confuse: ``core`` is
+the reference data the app ships and needs (13 tables, ``evaluation.core_data``),
+``experimental`` is this dataset (optional, removable).
+
 
 Exits non-zero when the dataset is incomplete, so it can gate a pull request the
 same way ``preflight`` and ``workspace_lint`` do.
 
-    python3 scripts/sample_data_report.py
-    python3 scripts/sample_data_report.py --json
-    python3 scripts/sample_data_report.py --fields     # per-DocType field usage
+    python3 scripts/experimental_data_report.py
+    python3 scripts/experimental_data_report.py --json
+    python3 scripts/experimental_data_report.py --fields     # per-DocType field usage
 """
 
 from __future__ import annotations
@@ -22,7 +27,8 @@ APP_ROOT = Path(__file__).resolve().parent.parent
 if str(APP_ROOT) not in sys.path:
 	sys.path.insert(0, str(APP_ROOT))
 
-from evaluation.sample_data import RECORDS, coverage_report, field_report  # noqa: E402
+from evaluation.core_data import CORE_DOCTYPES  # noqa: E402
+from evaluation.experimental_data import RECORDS, coverage_report, field_report  # noqa: E402
 
 
 def main() -> int:
@@ -39,7 +45,7 @@ def main() -> int:
 		return 0 if report.ok else 1
 
 	if not args.quiet:
-		print("Sample data - documents per DocType (insertion order)")
+		print("Experimental data - documents per DocType (insertion order)")
 		print("=" * 64)
 		print(report.table())
 		print()
@@ -47,8 +53,9 @@ def main() -> int:
 		print("=" * 64)
 		total_parents = len(report.counts)
 		seeded = _seeded_doctypes()
-		print(f"  parent DocTypes with sample rows : {total_parents}")
-		print(f"  parent DocTypes satisfied by seed: {len(seeded)}")
+		print(f"  core reference tables (seeded)    : {len(CORE_DOCTYPES)}")
+		print(f"  parent DocTypes with experimental rows: {total_parents}")
+		print(f"  parent DocTypes satisfied by core only: {len(seeded)}")
 		print(f"  child tables with rows           : {len(report.child_counts)}")
 		print(f"  documents / child rows           : {report.total} / {report.child_total}")
 		print(f"  errors / warnings                : {len(report.errors)} / {len(report.warnings)}")
@@ -77,7 +84,7 @@ def main() -> int:
 
 	if not args.quiet:
 		print()
-		print("Sample data complete: every DocType, field, option and state is exercised.")
+		print("Experimental data complete: every DocType, field, option and state is exercised.")
 	return 0
 
 

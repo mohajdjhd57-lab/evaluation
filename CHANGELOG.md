@@ -4,6 +4,53 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## 2026-11-28 — bench run 8: the layers get names, the order gets honest
+
+The third attempt on `frappe.com` loaded fifteen DocTypes, then stopped on
+`Data Change Log.source_name: unknown sample key '@queue_entity_01'`; the browser,
+opened on an `Evaluation Unit`, threw `Unknown column 'tabTarget.evaluation_unit'`.
+Both are fixed here, together with everything the second one led to - and the dataset
+is now an explicitly separate layer from the data the app ships.
+
+### Added
+- **Two data layers, named and enforced.** `evaluation/core_data.py` owns the core
+  layer (13 seeded reference tables, derived from `BOOTSTRAP_DOCS`, plus the desk
+  surfaces) and offers `ensure_core_data()`, `missing_core()`, `status()`.
+  `evaluation/experimental_data/` is the experimental layer - renamed from
+  `sample_data`, with `create_experimental_data` / `verify_experimental_data` /
+  `delete_experimental_data` as the commands. `evaluation/sample_data` and
+  `evaluation.demo_data` remain as shims, so every existing recipe still resolves.
+  [`docs/DATA-LAYERS.md`](docs/DATA-LAYERS.md) is the contract; four offline tests
+  pin it (core list derived from the seed data, no experimental record able to
+  collide with a core row, delete scoped by declaration, old paths still working).
+- `Target.evaluation_unit` - the field the *Connections* tab and the row-level scope
+  both already assumed. 13 sample targets set it, and `permissions.py` now scopes
+  them like every other unit-owned document.
+- Two preflight checks: **connections** (`links[]` must filter on a Link field that
+  exists on the linked DocType) and **layout** (every field must appear in
+  `field_order`, and every `field_order` entry must be a real field). Both would have
+  caught this run's failures before the bench.
+
+### Fixed
+- **Insertion order ignored references outside Link fields.** `order()` derived
+  dependencies from Link fields only, so `Data Change Log` - which stores a docname in
+  the plain `Data` field `source_name` - was inserted before the `Data Review Queue`
+  rows it names. Every `"@key"` is a dependency now, whatever the field type.
+- **Eight connections pointed at fields that do not exist**, each one a 500 on the
+  source form: `Intel Report -> Target.source`, `Force Arrangement -> Target.assigned_unit`,
+  `Governorate`/`Governorate Directorate`/`Insulation -> Target.*`,
+  `Operation Order -> Force Arrangement.force_arrangement`, and `Target -> Target.target_name`
+  (a Data field). Repointed where the intended field exists, dropped where nothing does.
+- **Ten DocTypes had fields missing from `field_order`** (they never rendered in the
+  desk) and `Target` referenced four section breaks it did not have; `Target.operation_order`
+  was invisible. Layouts repaired, and the new preflight check keeps them so.
+
+### Changed
+- `scripts/sample_data_report.py` -> `scripts/experimental_data_report.py`, and its
+  output names both layers; `tests/offline/test_sample_data.py` ->
+  `test_experimental_data.py`; `docs/SAMPLE-DATA.md` -> `docs/EXPERIMENTAL-DATA.md`.
+- Offline suite: 268 -> 272 tests.
+
 ## 2026-11-28 — bench run 7: reading the dataset back, on a site that has none
 
 `7c34efb` pulled and migrated cleanly on `frappe.com` (`Reports: 0 created, 19 updated`,
@@ -26,7 +73,7 @@ code had, and it found two defects that no offline test could have reached.
   runs in reverse.
 - **Every documented `--kwargs` example was wrong.** `bench execute` runs `eval()` over the
   string, so `--kwargs '{"full": true}'` is a `NameError`, not a boolean. README, INSTALL,
-  TESTING, CONTRIBUTING and SAMPLE-DATA now use Python literals (`True`), and the docs say
+  TESTING, CONTRIBUTING and EXPERIMENTAL-DATA now use Python literals (`True`), and the docs say
   why.
 
 ### Added
@@ -96,14 +143,14 @@ console showed three more defects. All five are fixed here.
   `ifnull(parent, '') = ''`.
 
 ### Added
-- **Sample data for all 79 DocTypes** (`evaluation/sample_data/`): 234 documents and
+- **Sample data for all 79 DocTypes** (`evaluation/experimental_data/`): 234 documents and
   767 child rows describing one northern sector - an evaluation directorate, a task
   force four levels deep, an opposing corps, 10 daily observations, 8 intel reports,
   13 targets, 6 operation orders, 5 situation reports, 5 threat assessments, 6 casualty
   reports, 10 criteria, 5 score cards and a full data-review queue. Every required
   field, every Select option, every child table, every tree level, every workflow state
   and every document status is exercised at least once.
-  `scripts/sample_data_report.py` proves that offline (and gates CI);
+  `scripts/experimental_data_report.py` proves that offline (and gates CI);
   `tests/offline/test_sample_data.py` covers it with 37 cases.
   The old `demo_data.py` dataset (a dozen records, several of them using field names that
   did not exist) is replaced by a compatibility shim over the new loader.

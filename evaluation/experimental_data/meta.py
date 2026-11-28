@@ -7,7 +7,7 @@ suite has no ``frappe.get_meta``.  These helpers read the same JSON files the
 framework reads, so the checker and the loader always agree on what a field is
 called and whether it is required.
 
-Nothing here imports ``frappe``: ``evaluation.sample_data.coverage`` and the
+Nothing here imports ``frappe``: ``evaluation.experimental_data.coverage`` and the
 offline tests use it, and the loader converts real meta objects with
 :func:`to_dict` instead.
 """

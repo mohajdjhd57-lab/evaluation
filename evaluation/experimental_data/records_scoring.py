@@ -14,7 +14,7 @@ Two independent areas that both exist to judge reports rather than collect them:
 
 from __future__ import annotations
 
-from evaluation.sample_data.clock import at, date_ago
+from evaluation.experimental_data.clock import at, date_ago
 
 SCORING: dict[str, list[dict]] = {}
 

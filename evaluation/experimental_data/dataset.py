@@ -24,19 +24,19 @@ Record anatomy
 ```
 
 ``_match`` is only needed when the record cannot be recognised from its own
-unique/required fields - :func:`evaluation.sample_data.meta.derive_match` works
+unique/required fields - :func:`evaluation.experimental_data.meta.derive_match` works
 it out otherwise, and the coverage checker proves no two records collide.
 """
 
 from __future__ import annotations
 
-from evaluation.sample_data import meta as meta_module
-from evaluation.sample_data.records_battlefield import BATTLEFIELD
-from evaluation.sample_data.records_masters import MASTERS
-from evaluation.sample_data.records_operations import OPERATIONS
-from evaluation.sample_data.records_recon import RECON
-from evaluation.sample_data.records_scoring import SCORING
-from evaluation.sample_data.records_targeting import TARGETING
+from evaluation.experimental_data import meta as meta_module
+from evaluation.experimental_data.records_battlefield import BATTLEFIELD
+from evaluation.experimental_data.records_masters import MASTERS
+from evaluation.experimental_data.records_operations import OPERATIONS
+from evaluation.experimental_data.records_recon import RECON
+from evaluation.experimental_data.records_scoring import SCORING
+from evaluation.experimental_data.records_targeting import TARGETING
 
 RECORDS: dict[str, list[dict]] = {
 	**MASTERS,
@@ -74,8 +74,17 @@ DEFERRED_LINKS: frozenset[tuple[str, str]] = frozenset(
 )
 
 
-def _link_dependencies(doctype: str, rows: list[dict], available: set[str]) -> set[str]:
-	"""Doctypes that must exist before ``doctype`` can be inserted."""
+def _link_dependencies(
+	doctype: str, rows: list[dict], available: set[str], owners: dict[str, str]
+) -> set[str]:
+	"""DocTypes that must exist before ``doctype`` can be inserted.
+
+	Every ``"@key"`` is a dependency, whatever the field type: the loader resolves
+	them in *all* declared fields, so a Data field holding a document name (``Data
+	Change Log.source_name``) constrains the order exactly like a Link does. Deriving
+	the order from Link fields alone is what let ``Data Change Log`` be inserted
+	before the ``Data Review Queue`` rows it names.
+	"""
 	try:
 		meta = meta_module.get_meta(doctype)
 	except KeyError:  # pragma: no cover - the checker reports unknown doctypes
@@ -88,14 +97,16 @@ def _link_dependencies(doctype: str, rows: list[dict], available: set[str]) -> s
 				continue
 			if (owner, field.fieldname) in DEFERRED_LINKS:
 				continue
-			if field.fieldtype == "Link" and field.options:
-				if _uses_reference(values.get(field.fieldname)):
-					dependencies.add(field.options)
-			elif field.is_table and field.options:
+			value = values.get(field.fieldname)
+			if field.is_table and field.options:
 				child_meta = meta_module.all_meta().get(field.options)
-				for child_row in values.get(field.fieldname) or ():
+				for child_row in value or ():
 					if child_meta and isinstance(child_row, dict):
 						scan(child_meta.fields, child_row, field.options)
+			elif _uses_reference(value):
+				target = owners.get(value[1:])
+				if target:
+					dependencies.add(target)
 
 	for record in rows:
 		scan(meta.fields, record, doctype)
@@ -112,7 +123,10 @@ def _uses_reference(value) -> bool:
 def dependency_graph(records: dict[str, list[dict]] | None = None) -> dict[str, set[str]]:
 	records = records if records is not None else RECORDS
 	available = set(records)
-	return {doctype: _link_dependencies(doctype, rows, available) for doctype, rows in records.items()}
+	owners = {record["_key"]: doctype for doctype, rows in records.items() for record in rows}
+	return {
+		doctype: _link_dependencies(doctype, rows, available, owners) for doctype, rows in records.items()
+	}
 
 
 def order(records: dict[str, list[dict]] | None = None) -> list[str]:

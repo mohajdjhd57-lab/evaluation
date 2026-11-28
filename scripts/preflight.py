@@ -295,6 +295,84 @@ def check_links(result: Result, doctypes: dict[str, dict]) -> None:
 				)
 
 
+#: fields Frappe adds to every document; a layout may reference them without declaring them
+FRAMEWORK_FIELDS = {
+	"name",
+	"owner",
+	"creation",
+	"modified",
+	"modified_by",
+	"idx",
+	"docstatus",
+	"parent",
+	"parenttype",
+	"parentfield",
+	"amended_from",
+	"lft",
+	"rgt",
+	"old_parent",
+	"_user_tags",
+	"_comments",
+	"_assign",
+	"_liked_by",
+}
+
+
+def check_doctype_links(result: Result, doctypes: dict[str, dict]) -> None:
+	"""Every connection on the form must point at a field that exists.
+
+	`links` is Frappe's *Connections* tab: for each entry the desk asks "how many
+	<linked doctype> reference this document", filtering by `link_fieldname`. If that
+	field is not on the linked DocType, opening the form 500s with
+	``Unknown column 'tabTarget.evaluation_unit'`` - which is exactly what happened
+	on a real bench. Nothing else in the repository looked at `links` at all.
+	"""
+	for name, meta in doctypes.items():
+		for link in meta.get("links", []):
+			linked = link.get("link_doctype")
+			fieldname = link.get("link_fieldname")
+			if not linked or not fieldname:
+				result.error(f"{name}: a connection entry is missing link_doctype/link_fieldname")
+				continue
+			target = doctypes.get(linked)
+			if target is None:
+				continue  # an external DocType: check_links reports unknown targets
+			fields = {df.get("fieldname"): df for df in target.get("fields", [])}
+			spec = fields.get(fieldname)
+			if spec is None:
+				result.error(
+					f"{name} -> {linked}: connection filters on {fieldname!r}, which {linked} does not have"
+				)
+			elif spec.get("fieldtype") not in ("Link", "Dynamic Link"):
+				result.error(
+					f"{name} -> {linked}: connection filters on {fieldname!r}, which is a "
+					f"{spec.get('fieldtype')}, not a link"
+				)
+			elif spec.get("options") != name:
+				result.warn(
+					f"{name} -> {linked}.{fieldname}: link points at {spec.get('options')!r}, not {name!r}"
+				)
+
+
+def check_field_layout(result: Result, doctypes: dict[str, dict]) -> None:
+	"""``field_order`` decides what the form renders - a field missing from it never shows.
+
+	A field that exists on the DocType but not in the layout is invisible in the desk,
+	so "fully populated" data would still look empty; a layout entry with no field is
+	a section break the form cannot draw.
+	"""
+	for name, meta in doctypes.items():
+		order = meta.get("field_order") or []
+		if not order:
+			continue
+		declared = {df.get("fieldname") for df in meta.get("fields", [])}
+		ordered = set(order)
+		for fieldname in sorted(declared - ordered):
+			result.error(f"{name}.{fieldname}: defined but missing from field_order (never rendered)")
+		for fieldname in sorted(ordered - declared - FRAMEWORK_FIELDS):
+			result.error(f"{name}.{fieldname}: in field_order but the DocType has no such field")
+
+
 def check_roles(result: Result, doctypes: dict[str, dict]) -> None:
 	for name, meta in doctypes.items():
 		for perm in meta.get("permissions", []):
@@ -980,6 +1058,8 @@ def main() -> int:
 	check_syntax(result)
 	check_controllers(result, doctypes)
 	check_links(result, doctypes)
+	check_doctype_links(result, doctypes)
+	check_field_layout(result, doctypes)
 	check_tree_metadata(result, doctypes)
 	check_roles(result, doctypes)
 	check_hooks(result)

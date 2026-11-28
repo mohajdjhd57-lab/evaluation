@@ -1,48 +1,40 @@
 # Copyright (c) 2026, Aljahmi and contributors
 # For license information, please see license.txt
-"""Comprehensive sample data for every DocType of the Evaluation app.
+"""Compatibility shim for the old module path.
 
-What it is
-----------
-A **declarative** dataset - plain Python dictionaries in ``records_*.py`` - plus
-three small machines around it:
+The experimental layer used to be ``evaluation.sample_data``. It now lives in
+:mod:`evaluation.experimental_data`, next to :mod:`evaluation.core_data`, so that
+the two layers this app ships are named for what they are.
 
-``coverage``  proves offline that the data is complete: every DocType, every
-              required field, every Select option, every child table, every tree
-              level, every workflow action, every docstatus
-``loader``    inserts it in dependency order, idempotently, and patches the links
-              that could not be written on the first pass
-``dataset``   owns the record set and computes the insertion order from the links
+Existing commands keep working, because ``bench execute`` resolves the module path
+in the recipe:
 
-Because the checks do not need a bench, they run in CI; because the loader is
-idempotent, you can re-run it after every schema change.
+    bench --site <site> execute evaluation.sample_data.create_sample_data
+    bench --site <site> execute evaluation.sample_data.verify_sample_data
+    bench --site <site> execute evaluation.sample_data.delete_sample_data
 
-Commands
---------
-```bash
-# offline: what the dataset covers, without touching a site
-python3 scripts/sample_data_report.py
-
-# on a site
-bench --site <site> execute evaluation.sample_data.create_sample_data
-bench --site <site> execute evaluation.sample_data.delete_sample_data
-```
-
-The dataset is built around one coherent picture - a northern sector, six
-governorates, a friendly task force and an opposing corps - so every report,
-dashboard and workspace shows a story rather than random rows.
+Nothing else lives here: import from :mod:`evaluation.experimental_data` instead.
 """
 
 from __future__ import annotations
 
-from evaluation.sample_data.coverage import check, field_report
-from evaluation.sample_data.dataset import (
+from evaluation.experimental_data import (
 	DEFERRED_LINKS,
 	RECORDS,
+	check,
 	child_row_count,
+	coverage_report,
+	create_experimental_data,
+	create_sample_data,
+	delete_experimental_data,
+	delete_sample_data,
 	dependency_graph,
 	document_count,
+	field_report,
 	order,
+	plan,
+	verify_experimental_data,
+	verify_sample_data,
 )
 
 __all__ = [
@@ -51,54 +43,15 @@ __all__ = [
 	"check",
 	"child_row_count",
 	"coverage_report",
+	"create_experimental_data",
 	"create_sample_data",
+	"delete_experimental_data",
 	"delete_sample_data",
 	"dependency_graph",
 	"document_count",
 	"field_report",
 	"order",
 	"plan",
+	"verify_experimental_data",
+	"verify_sample_data",
 ]
-
-
-# ---------------------------------------------------------------------------
-# Offline
-# ---------------------------------------------------------------------------
-def coverage_report():
-	"""The offline coverage report (no site needed)."""
-	return check(RECORDS)
-
-
-def plan() -> list[tuple[str, int]]:
-	"""``[(doctype, documents)]`` in the order the loader will insert them."""
-	counts = {doctype: len(rows) for doctype, rows in RECORDS.items()}
-	return [(doctype, counts[doctype]) for doctype in order()]
-
-
-# ---------------------------------------------------------------------------
-# On a site
-# ---------------------------------------------------------------------------
-def create_sample_data(verbose: bool = True, commit: bool = True) -> dict:
-	"""Create the whole dataset.  Safe to run repeatedly."""
-	from evaluation.sample_data.loader import create_sample_data as _create
-
-	return _create(verbose=verbose, commit=commit)
-
-
-def delete_sample_data(verbose: bool = True, commit: bool = True) -> dict:
-	"""Remove the dataset, including what the activity engine generated."""
-	from evaluation.sample_data.loader import delete_sample_data as _delete
-
-	return _delete(verbose=verbose, commit=commit)
-
-
-def verify_sample_data() -> dict:
-	"""Compare the site against the declarations: how many of each exist?
-
-	Returns ``{doctype: {"expected": n, "found": m}}`` and the list of missing
-	business keys, which is what a post-load check actually wants to know.
-	"""
-	from evaluation.sample_data.loader import survey  # noqa: PLC0415
-
-	_index, missing, counts = survey()
-	return {"doctypes": counts, "missing": missing}

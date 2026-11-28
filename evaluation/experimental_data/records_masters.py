@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 
-from evaluation.sample_data.clock import date_ago
+from evaluation.experimental_data.clock import date_ago
 
 MASTERS: dict[str, list[dict]] = {}
 

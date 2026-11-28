@@ -4779,6 +4779,7 @@
    "confidence": "Select",
    "creation": "Datetime",
    "docstatus": "Int",
+   "evaluation_unit": "Link",
    "geolocation": "Link",
    "idx": "Int",
    "intel_source": "Link",
@@ -4808,6 +4809,11 @@
    "confidence": {
     "fieldtype": "Select",
     "options": "\nHigh\nMedium\nLow"
+   },
+   "evaluation_unit": {
+    "fieldtype": "Link",
+    "options": "Evaluation Unit",
+    "reqd": 1
    },
    "geolocation": {
     "fieldtype": "Link",
@@ -4872,6 +4878,7 @@
   "istable": 0,
   "links": {
    "amended_from": "Target",
+   "evaluation_unit": "Evaluation Unit",
    "geolocation": "Geolocation",
    "intel_source": "Intel Report",
    "operation_order": "Operation Order",

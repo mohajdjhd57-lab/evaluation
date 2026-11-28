@@ -17,7 +17,7 @@ Twelve targets that between them exercise the whole targeting model:
 
 from __future__ import annotations
 
-from evaluation.sample_data.clock import at, date_ago
+from evaluation.experimental_data.clock import at, date_ago
 
 TARGETING: dict[str, list[dict]] = {}
 
@@ -234,6 +234,9 @@ for _index, (
 		"confidence": confidence,
 		"source_reliability": reliability,
 		"intel_source": intel_source,
+		# which cell owns the target: the field the Evaluation Unit connections tab and
+		# the row-level scope both read
+		"evaluation_unit": ["@unit_alpha_recon", "@unit_alpha_fires", "@unit_bravo_manoeuvre"][_index % 3],
 		# the operation this target was nominated for (patched after the order exists)
 		"operation_order": {
 			"tgt_km42_bridge": "@opord_sword_north",
@@ -317,6 +320,7 @@ TARGETING.setdefault("Target", []).append(
 		"confidence": "High",
 		"source_reliability": "A",
 		"intel_source": "@intel_imagery_01",
+		"evaluation_unit": "@unit_alpha_fires",
 		"amended_from": "@tgt_ammo_depot",
 		"carver_lines": [
 			{"criterion": "Criticality", "score": 5},

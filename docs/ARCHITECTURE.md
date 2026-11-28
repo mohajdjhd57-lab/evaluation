@@ -232,8 +232,9 @@ executes every report and fails if one raises.
 
 ## Sample data
 
-`evaluation/sample_data/` holds a declarative dataset for all 79 DocTypes plus the
+`evaluation/experimental_data/` holds a declarative dataset for all 79 DocTypes plus the
 machines that check and load it. The dataset is importable without `frappe` (the
 coverage checks run in CI), and the loader inserts documents in an order derived from
 the links themselves, so it cannot drift from the schema. See
-[`SAMPLE-DATA.md`](SAMPLE-DATA.md).
+[`EXPERIMENTAL-DATA.md`](EXPERIMENTAL-DATA.md) and
+the core/experimental boundary in [`DATA-LAYERS.md`](DATA-LAYERS.md).

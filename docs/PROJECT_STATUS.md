@@ -28,24 +28,23 @@ Last updated: 2026-11-28.
 
 ---
 
-## Sample data (2026-11-28) — every DocType, every option, every state
+## Data layers (2026-11-28) — core, and experimental on top of it
 
-| Measure | Value |
-|---|---|
-| DocTypes covered | **79 / 79** (46 parents + 33 child tables) |
-| Documents / child rows | **234 / 772** |
-| Select options never used | **0** |
-| Required fields empty | **0** |
-| Workflows exercised | **6 / 6**, all actions legal from their state |
-| Trees with depth | **7 / 7** |
-| Submittable DocTypes with drafts, submitted and cancelled | **6 / 6** (cancelled on 5 distinct types) |
+| Layer | What it is | Created by | Removed by |
+|---|---|---|---|
+| **Core** | 13 reference tables (146 rows) + the 6 workspaces, 19 reports, 12 charts, 19 cards, 5 dashboards, 5 print formats, 4 notifications, 6 workflows, 7 roles | `install-app`, `migrate` | nothing in this app |
+| **Experimental** | **234 documents / 772 child rows** covering all 79 DocTypes: every field, every Select option, all 33 child tables, 7 trees, 6 workflows, 6 submittable DocTypes | `create_experimental_data` | `delete_experimental_data` |
 
-`scripts/sample_data_report.py` checks all of that offline (new CI step), and
-`tests/offline/test_sample_data.py` pins it with 44 cases. The dataset replaced the
-old `demo_data.py`; `create_sample_data` / `verify_sample_data` /
-`delete_sample_data` are the commands now, documented in
-[`SAMPLE-DATA.md`](SAMPLE-DATA.md). **Not yet loaded on a bench** - the next run of
-§5 of `SAMPLE-DATA.md` on `frappe.com` is what proves the insert path end to end.
+The boundary is enforced in code (`evaluation/core_data.py` +
+`evaluation/experimental_data/`), not just described: see
+[`DATA-LAYERS.md`](DATA-LAYERS.md). The experimental loader seeds *missing* core rows
+and never modifies an existing one; deletion is scoped by the dataset's own business
+keys, so it cannot reach a core row.
+
+`scripts/experimental_data_report.py` proves the dataset complete offline (CI step),
+and `tests/offline/test_experimental_data.py` pins it with 48 cases, four of which are
+about the layer boundary. **Not yet fully loaded on a bench** - runs 7 and 8 loaded
+part of it and found four defects (§Bench run 8).
 
 ## Platform study (2026-11-28)
 
@@ -62,20 +61,23 @@ existing check could see:
 A third, structural change came out of the same reading: `after_install` built workspaces
 before the charts and reports they reference. The step order is now explicit and asserted.
 
-## Bench run 5 (2026-11-28, `0db72e7`) — adoption works, one framework guard left
+## Bench run 8 (2026-11-28, `2b8a436`) - fifteen more DocTypes loaded, two defects left
 
-| Step | Result |
-|---|---|
-| `clean_exported_desk_records.py --write` | **60 files deleted** (11 charts, 4 dashboards, 4 notifications, 19 cards, 5 print formats, 17 reports) |
-| `migrate` → `create_reports` | **`Reports: 0 created, 19 updated`** - adoption and filter writing work |
-| `migrate` → `create_dashboards` | **Failed**: `CannotChangeConstantError: Value cannot be changed for Chart Type` on `Pending Reviews Count` |
-| `bench build`, `clear-cache`, `restart` | OK |
-| `run-tests --app evaluation` | **193 tests, OK** |
+| Step | Evidence | Status |
+|---|---|---|
+| `git pull --ff-only` | fast-forward `341dc7f..2b8a436` | **Verified** |
+| `create_experimental_data` | 15 DocTypes loaded (Geolocation 11, Situation Layer 6, Target Category 4, Activity Side 8, ...), then `SampleDataError: Data Change Log.source_name: unknown sample key '@queue_entity_01'` | **defect**: the insertion order was derived from Link fields only, so a `Data` field holding a docname did not constrain it |
+| second `create_experimental_data` | all 15 reported `0 created / n already there`, then the same failure at `Data Change Log` | idempotency **Verified** on a 130-document partial load |
+| `verify_experimental_data` | 15 DocTypes found, 19 missing, no traceback | **Verified** |
+| `health.run_checks --kwargs '{"full": True}'` | **30 passed, 0 failed** ("Target Category 14 rows" - the four experimental sub-categories sit in a core table, by design) | **Verified** |
+| browser, `Evaluation Unit` form | `set_open_count` 500: `Unknown column 'tabTarget.evaluation_unit' in 'WHERE'` | **defect**: `Evaluation Unit.links` declared a connection on a field `Target` does not have; `Target` was also unscoped in `permissions.py` |
+| offline audit of the same class | 8 more connection entries pointed at fields that do not exist, 10 DocTypes had fields missing from `field_order` (never rendered), `Target` referenced four section breaks it did not have | **found and fixed** before the next run |
 
-The chart that the old fixture created has **no `chart_type` stored**, and `chart_type` is
-`set_only_once`, so Frappe refuses the save that would set it (AUDIT #43). Fixed by
-`desk_writer.settle_immutable_fields()`; re-run `migrate` - no cleanup step needed this
-time.
+Fixes in the next commit: the order is derived from every `@key`, not just links;
+`Target.evaluation_unit` exists (and the sample targets set it); 8 broken connections
+repointed or dropped; 8 layouts repaired; two new preflight checks (connections,
+layout) so none of that can reach a bench again; and the experimental layer split from
+core data (§Data layers).
 
 ## Bench run 7 (2026-11-28, `7c34efb`) - the sample data reached a bench and failed
 
@@ -97,7 +99,7 @@ Fixes in the next commit: one read path (`survey()`) behind `verify` and `delete
 on write and lenient on read; GeoJSON fields hold serialised strings; the corrected
 `--kwargs` examples; and three new offline rules (reference placement, value shapes,
 literal link targets) that make this class of defect fail without a bench. The dataset is
-still **not loaded** - §5 of `SAMPLE-DATA.md` remains the open verification.
+still **not loaded** - §5 of `EXPERIMENTAL-DATA.md` remains the open verification.
 
 ## Bench run 6 (2026-11-28, `f4c8935`) - the upgrade is clean
 
@@ -112,6 +114,21 @@ still **not loaded** - §5 of `SAMPLE-DATA.md` remains the open verification.
 That closes WS-1 for both a fresh install (`803ff94`) and an upgrade (`f4c8935`). What is
 still unverified on a bench: browser rendering of the five dashboards and the six
 workspaces, and `health_gate` in CI.
+
+## Bench run 5 (2026-11-28, `0db72e7`) — adoption works, one framework guard left
+
+| Step | Result |
+|---|---|
+| `clean_exported_desk_records.py --write` | **60 files deleted** (11 charts, 4 dashboards, 4 notifications, 19 cards, 5 print formats, 17 reports) |
+| `migrate` → `create_reports` | **`Reports: 0 created, 19 updated`** - adoption and filter writing work |
+| `migrate` → `create_dashboards` | **Failed**: `CannotChangeConstantError: Value cannot be changed for Chart Type` on `Pending Reviews Count` |
+| `bench build`, `clear-cache`, `restart` | OK |
+| `run-tests --app evaluation` | **193 tests, OK** |
+
+The chart that the old fixture created has **no `chart_type` stored**, and `chart_type` is
+`set_only_once`, so Frappe refuses the save that would set it (AUDIT #43). Fixed by
+`desk_writer.settle_immutable_fields()`; re-run `migrate` - no cleanup step needed this
+time.
 
 ## Bench run 4 (2026-11-28, `876ae46`) — the upgrade path was broken, and is now fixed
 

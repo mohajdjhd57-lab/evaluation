@@ -3,15 +3,15 @@
 """Insert, patch and remove the sample dataset.
 
 The loader is deliberately dumb: all the judgement lives in the declarations and
-in :mod:`evaluation.sample_data.coverage`.  It walks the DocTypes in the order
-:func:`evaluation.sample_data.dataset.order` computed from the links, inserts
+in :mod:`evaluation.experimental_data.coverage`.  It walks the DocTypes in the order
+:func:`evaluation.experimental_data.dataset.order` computed from the links, inserts
 what is missing, applies the workflow transitions each record asks for, and then
 patches the two-way links that could not be written on the first pass.
 
 Three properties matter:
 
 **Idempotent** - a record is found again through its business key
-(:func:`evaluation.sample_data.meta.derive_match`), so running the loader twice
+(:func:`evaluation.experimental_data.meta.derive_match`), so running the loader twice
 creates nothing twice.
 
 **Resumable** - a failure names the record, the DocType and the field, so the
@@ -26,9 +26,9 @@ from __future__ import annotations
 
 import frappe
 
-from evaluation.sample_data import meta as meta_module
-from evaluation.sample_data.dataset import DEFERRED_LINKS, RECORDS, order
-from evaluation.sample_data.meta import derive_match
+from evaluation.experimental_data import meta as meta_module
+from evaluation.experimental_data.dataset import DEFERRED_LINKS, RECORDS, order
+from evaluation.experimental_data.meta import derive_match
 
 
 class SampleDataError(frappe.ValidationError):
@@ -152,10 +152,16 @@ def survey() -> tuple[dict[str, str], list[str], dict[str, dict]]:
 FRAMEWORK_MASTERS = {"Currency", "Country", "Language", "User", "Role"}
 
 
-def create_sample_data(verbose: bool = False, commit: bool = True) -> dict:
-	"""Create every declared document.  Returns a summary of what happened."""
+def create_experimental_data(verbose: bool = False, commit: bool = True, ensure_core: bool = True) -> dict:
+	"""Create every declared experimental document.  Returns a summary.
+
+	The experimental layer *depends on* the core layer (the reference tables) but
+	never replaces it: with ``ensure_core`` the missing core rows are created first
+	through :func:`evaluation.core_data.ensure_core_data`, without it a site whose
+	core data is absent is refused with the command that fixes it.
+	"""
 	_check_declarations()
-	_ensure_reference_data()
+	_core_state(ensure_core, verbose)
 
 	index: dict[str, str] = {}
 	created: dict[str, int] = {}
@@ -187,20 +193,21 @@ def create_sample_data(verbose: bool = False, commit: bool = True) -> dict:
 	}
 	if verbose:
 		print(
-			f"\nSample data: {summary['documents']} document(s) created, {sum(existing.values())} already present"
+			f"\nExperimental data: {summary['documents']} document(s) created, "
+			f"{sum(existing.values())} already present"
 		)
 	return summary
 
 
 def _check_declarations() -> None:
 	"""Refuse to write half a dataset: the declarations must be complete first."""
-	from evaluation.sample_data.coverage import check
+	from evaluation.experimental_data.coverage import check
 
 	report = check(RECORDS)
 	if not report.ok:
 		details = "\n".join(str(finding) for finding in report.errors[:20])
 		raise SampleDataError(
-			f"the sample dataset is incomplete - run scripts/sample_data_report.py:\n{details}"
+			f"the sample dataset is incomplete - run scripts/experimental_data_report.py:\n{details}"
 		)
 
 
@@ -309,8 +316,12 @@ def apply_patches(index: dict[str, str], commit: bool = False) -> dict[str, int]
 # ---------------------------------------------------------------------------
 # Delete
 # ---------------------------------------------------------------------------
-def delete_sample_data(verbose: bool = False, commit: bool = True) -> dict:
-	"""Remove what :func:`create_sample_data` created, and its side effects."""
+def delete_experimental_data(verbose: bool = False, commit: bool = True) -> dict:
+	"""Remove what :func:`create_experimental_data` created, and its side effects.
+
+	Only documents the dataset declares are touched, matched by business key; core
+	reference rows are never candidates, so this cannot empty the reference tables.
+	"""
 	deleted: dict[str, int] = {}
 	generated = _generated_names()
 
@@ -344,7 +355,7 @@ def delete_sample_data(verbose: bool = False, commit: bool = True) -> dict:
 
 	if verbose:
 		total = sum(deleted.values())
-		print(f"Sample data: {total} document(s) deleted")
+		print(f"Experimental data: {total} document(s) deleted")
 	return deleted
 
 
@@ -407,8 +418,34 @@ def cleanup_review_rows() -> int:
 # ---------------------------------------------------------------------------
 # Reference data
 # ---------------------------------------------------------------------------
-def _ensure_reference_data() -> None:
-	"""The dataset leans on the seeded lookups; make sure they are there."""
-	from evaluation.setup import seed_reference_data
+def _core_state(ensure_core: bool, verbose: bool) -> None:
+	"""Make sure the core layer is present before writing experimental documents."""
+	from evaluation.core_data import ensure_core_data, missing_core, status  # noqa: PLC0415
 
-	seed_reference_data()
+	missing = missing_core()
+	if missing and not ensure_core:
+		raise SampleDataError(
+			"core data is missing ("
+			+ ", ".join(missing[:3])
+			+ (", ...)" if len(missing) > 3 else ")")
+			+ " - run `bench --site <site> migrate`, or pass ensure_core=True"
+		)
+	if missing:
+		if verbose:
+			print(f"  core data: seeding {len(missing)} missing reference table(s)")
+		ensure_core_data()
+	if verbose:
+		summary = status()
+		print(
+			f"  core data: {summary['core_doctypes']} reference tables, "
+			f"{summary['core_rows']} rows (not experimental - never deleted by this module)"
+		)
+
+
+# ---------------------------------------------------------------------------
+# Historical names
+# ---------------------------------------------------------------------------
+#: the commands used to be called "sample data"; a bench recipe that already exists
+#: in somebody's notes keeps working
+create_sample_data = create_experimental_data
+delete_sample_data = delete_experimental_data

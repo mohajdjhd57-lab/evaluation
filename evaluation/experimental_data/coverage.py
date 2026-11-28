@@ -2,7 +2,7 @@
 # For license information, please see license.txt
 """Static checks for the sample dataset.
 
-The dataset in :mod:`evaluation.sample_data.dataset` is *declarative*, which is
+The dataset in :mod:`evaluation.experimental_data.dataset` is *declarative*, which is
 what makes it possible to prove that it is complete **without a bench**: every
 rule below reads the declaration and the DocType JSON only.
 
@@ -21,8 +21,8 @@ What the checker answers
 
 Usage::
 
-	python3 scripts/sample_data_report.py            # human table, exit 1 on errors
-	python3 scripts/sample_data_report.py --json     # machine readable
+	python3 scripts/experimental_data_report.py            # human table, exit 1 on errors
+	python3 scripts/experimental_data_report.py --json     # machine readable
 """
 
 from __future__ import annotations
@@ -30,8 +30,8 @@ from __future__ import annotations
 import datetime
 from dataclasses import dataclass, field
 
-from evaluation.sample_data import meta as meta_module
-from evaluation.sample_data.meta import Meta, derive_match
+from evaluation.experimental_data import meta as meta_module
+from evaluation.experimental_data.meta import Meta, derive_match
 
 ERROR = "error"
 WARNING = "warning"

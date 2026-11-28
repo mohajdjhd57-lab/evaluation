@@ -21,14 +21,14 @@ APP_ROOT = Path(__file__).resolve().parents[2]
 if str(APP_ROOT) not in sys.path:
 	sys.path.insert(0, str(APP_ROOT))
 
-from evaluation.sample_data import RECORDS, coverage_report, meta, plan  # noqa: E402
-from evaluation.sample_data.dataset import (  # noqa: E402
+from evaluation.experimental_data import RECORDS, coverage_report, meta, plan  # noqa: E402
+from evaluation.experimental_data.dataset import (  # noqa: E402
 	child_row_count,
 	dependency_graph,
 	document_count,
 	order,
 )
-from evaluation.sample_data.meta import derive_match  # noqa: E402
+from evaluation.experimental_data.meta import derive_match  # noqa: E402
 
 
 class TestDocTypeCoverage(unittest.TestCase):
@@ -179,7 +179,7 @@ class TestStates(unittest.TestCase):
 
 	def test_workflow_states_are_spread_out(self):
 		"""Each workflow document type should reach at least four of its states."""
-		from evaluation.sample_data.coverage import _final_docstatus, _workflow_for
+		from evaluation.experimental_data.coverage import _final_docstatus, _workflow_for
 
 		for doctype, rows in RECORDS.items():
 			workflow = _workflow_for(doctype)
@@ -251,7 +251,7 @@ class TestDataQuality(unittest.TestCase):
 
 	def test_literal_links_name_documents_that_will_exist(self):
 		"""A link written as text must hit a seeded row or a fixed sample docname."""
-		from evaluation.sample_data.coverage import _known_docnames
+		from evaluation.experimental_data.coverage import _known_docnames
 
 		known = _known_docnames(RECORDS)
 		offenders = []
@@ -413,6 +413,55 @@ def _unresolved(value) -> list[str]:
 	return []
 
 
+class TestDataLayers(unittest.TestCase):
+	"""Core data and experimental data are two layers, and the code says so.
+
+	Core: the seeded reference tables and the desk surfaces - the app needs them.
+	Experimental: this dataset - realistic, complete, disposable.
+	"""
+
+	def test_core_doctypes_come_from_the_seed_data(self):
+		from evaluation.core_data import CORE_DOCTYPES
+		from evaluation.setup_data import BOOTSTRAP_DOCS
+
+		self.assertEqual(list(CORE_DOCTYPES), sorted(BOOTSTRAP_DOCS))
+		self.assertEqual(len(CORE_DOCTYPES), 13)
+
+	def test_core_and_experimental_layers_are_named_modules(self):
+		import evaluation.core_data as core
+		import evaluation.experimental_data as experimental
+
+		self.assertTrue(callable(core.ensure_core_data))
+		self.assertTrue(callable(core.missing_core))
+		self.assertTrue(callable(experimental.create_experimental_data))
+		self.assertTrue(callable(experimental.delete_experimental_data))
+
+	def test_experimental_records_never_reuse_a_core_name(self):
+		"""Deleting the experimental layer must never be able to touch a core row."""
+		from evaluation.core_data import CORE_DOCTYPES
+		from evaluation.experimental_data.coverage import _seeded_names
+
+		clashes = []
+		for doctype in CORE_DOCTYPES:
+			seeded = _seeded_names(doctype, "Link")
+			meta_object = meta.get_meta(doctype)
+			for record in RECORDS.get(doctype, []):
+				match = meta.derive_match(meta_object, record) or {}
+				for value in match.values():
+					if isinstance(value, str) and value in seeded:
+						clashes.append(f"{doctype}: {value!r} is a core row")
+		self.assertEqual(clashes, [])
+
+	def test_the_old_module_path_still_works(self):
+		"""Bench recipes in somebody's notes use evaluation.sample_data.* - keep them."""
+		import evaluation.sample_data as legacy
+
+		self.assertIs(legacy.create_sample_data, legacy.create_experimental_data)
+		self.assertIs(legacy.delete_sample_data, legacy.delete_experimental_data)
+		self.assertIs(legacy.verify_sample_data, legacy.verify_experimental_data)
+		self.assertEqual(legacy.document_count(legacy.RECORDS), document_count(RECORDS))
+
+
 class TestLoaderContracts(unittest.TestCase):
 	"""The parts of the loader that can be exercised without a site."""
 
@@ -426,8 +475,8 @@ class TestLoaderContracts(unittest.TestCase):
 
 	def test_every_payload_resolves(self):
 		"""No "@" reference survives resolution, and no deferred field sneaks in."""
-		from evaluation.sample_data.dataset import DEFERRED_LINKS
-		from evaluation.sample_data.loader import _values_for
+		from evaluation.experimental_data.dataset import DEFERRED_LINKS
+		from evaluation.experimental_data.loader import _values_for
 
 		index = {record["_key"]: f"NAME-{record['_key']}" for rows in RECORDS.values() for record in rows}
 		for doctype, rows in RECORDS.items():
@@ -446,7 +495,7 @@ class TestLoaderContracts(unittest.TestCase):
 
 	def test_deferred_references_resolve_too(self):
 		"""The second pass uses the same "@key" resolution: bad targets must fail here."""
-		from evaluation.sample_data.dataset import DEFERRED_LINKS
+		from evaluation.experimental_data.dataset import DEFERRED_LINKS
 
 		owners = {record["_key"]: doctype for doctype, rows in RECORDS.items() for record in rows}
 		for doctype, rows in RECORDS.items():
@@ -474,14 +523,14 @@ class TestLoaderContracts(unittest.TestCase):
 
 	def test_match_for_returns_none_when_the_parent_is_absent(self):
 		"""A record keyed by a link cannot exist before its parent: say "absent", do not raise."""
-		from evaluation.sample_data.loader import _match_for
+		from evaluation.experimental_data.loader import _match_for
 
 		record = next(row for row in RECORDS["Threat Assessment"] if row["_key"] == "threat_high_north")
 		meta_object = meta.get_meta("Threat Assessment")
 		self.assertIsNone(_match_for(meta_object, record, {}, "Threat Assessment"))
 
 	def test_match_for_resolves_once_the_parent_is_known(self):
-		from evaluation.sample_data.loader import _match_for
+		from evaluation.experimental_data.loader import _match_for
 
 		record = next(row for row in RECORDS["Threat Assessment"] if row["_key"] == "threat_high_north")
 		meta_object = meta.get_meta("Threat Assessment")
@@ -491,7 +540,7 @@ class TestLoaderContracts(unittest.TestCase):
 
 	def test_strict_resolution_still_raises_on_a_missing_key(self):
 		"""Writing a document with a bad reference must stay loud - only lookups are lenient."""
-		from evaluation.sample_data.loader import SampleDataError, _values_for
+		from evaluation.experimental_data.loader import SampleDataError, _values_for
 
 		record = dict(next(r for r in RECORDS["Threat Assessment"] if r["_key"] == "threat_high_north"))
 		meta_object = meta.get_meta("Threat Assessment")
@@ -499,7 +548,7 @@ class TestLoaderContracts(unittest.TestCase):
 			_values_for(meta_object, record, {}, "Threat Assessment")
 
 	def test_no_dead_entries_in_deferred_links(self):
-		from evaluation.sample_data.dataset import DEFERRED_LINKS, HOOK_FILLED
+		from evaluation.experimental_data.dataset import DEFERRED_LINKS, HOOK_FILLED
 
 		declared = set()
 		for doctype, rows in RECORDS.items():
@@ -530,7 +579,7 @@ class TestLoaderContracts(unittest.TestCase):
 
 		def fake_get_meta(name):
 			other = "B" if name == "A" else "A"
-			from evaluation.sample_data.meta import Field, Meta
+			from evaluation.experimental_data.meta import Field, Meta
 
 			return Meta(
 				name=name,
@@ -539,7 +588,7 @@ class TestLoaderContracts(unittest.TestCase):
 			)
 
 		with mock.patch.object(meta, "get_meta", fake_get_meta):
-			from evaluation.sample_data.dataset import dependency_graph, order as order_fn
+			from evaluation.experimental_data.dataset import dependency_graph, order as order_fn
 
 			with self.assertRaises(ValueError) as caught:
 				graph = dependency_graph(records)
@@ -556,7 +605,7 @@ class TestTooling(unittest.TestCase):
 
 	def test_report_script_passes(self):
 		result = subprocess.run(
-			[sys.executable, str(APP_ROOT / "scripts" / "sample_data_report.py"), "--quiet"],
+			[sys.executable, str(APP_ROOT / "scripts" / "experimental_data_report.py"), "--quiet"],
 			capture_output=True,
 			text=True,
 			cwd=APP_ROOT,
@@ -568,7 +617,7 @@ class TestTooling(unittest.TestCase):
 		"""The declarations must stay importable offline - that is what CI runs."""
 		code = (
 			"import sys; sys.path.insert(0, %r); "
-			"import evaluation.sample_data as s; "
+			"import evaluation.experimental_data as s; "
 			"assert 'frappe' not in sys.modules, 'the dataset pulled in frappe'; "
 			"print(len(s.RECORDS))" % str(APP_ROOT)
 		)

@@ -46,7 +46,7 @@ checkout, fix that first — it is a real installation bug.
 * **Tabs** for indentation, max line length 110, `from __future__ import annotations`
   at the top of new modules.
 * **No `frappe.db.commit()`** in controllers, hooks or scheduled jobs. `setup.py`,
-  `demo_data.py`, `sample_data/loader.py` and CLI helpers may commit; web requests and jobs may not.
+  `demo_data.py`, `experimental_data/loader.py` and CLI helpers may commit; web requests and jobs may not.
 * **Never re-save a submitted document** to add a link — use
   `frappe.db.set_value(doctype, name, {...}, update_modified=False)` and
   `frappe.get_doc(...).add_comment(...)`.

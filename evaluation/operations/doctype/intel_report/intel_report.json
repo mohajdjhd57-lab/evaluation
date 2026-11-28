@@ -27,6 +27,7 @@
   "column_break_yqfq",
   "source_type",
   "credibility",
+  "confidence_score",
   "subject",
   "reliability",
   "observed_force",
@@ -72,12 +73,12 @@
    "options": "\n1\n2\n3\n4\n5\n6"
   },
   {
+   "description": "Computed from reliability x credibility",
    "fieldname": "confidence_score",
    "fieldtype": "Percent",
    "label": "Confidence Score",
-   "read_only": 1,
    "no_copy": 1,
-   "description": "Computed from reliability x credibility"
+   "read_only": 1
   },
   {
    "fieldname": "subject",
@@ -233,7 +234,7 @@
   {
    "group": "Targets",
    "link_doctype": "Target",
-   "link_fieldname": "source"
+   "link_fieldname": "intel_source"
   },
   {
    "group": "Observations",
@@ -241,7 +242,7 @@
    "link_fieldname": "auto_intel_report"
   }
  ],
- "modified": "2026-08-27 16:00:30.460840",
+ "modified": "2026-11-28 06:00:00.000000",
  "modified_by": "Administrator",
  "module": "Operations",
  "name": "Intel Report",

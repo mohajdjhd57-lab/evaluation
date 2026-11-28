@@ -7,6 +7,7 @@
  "field_order": [
   "posture_name",
   "posture_name_ar",
+  "description",
   "affects_readiness",
   "readiness_modifier",
   "default_spread_type",
@@ -92,7 +93,7 @@
    "link_fieldname": "infers_posture"
   }
  ],
- "modified": "2026-08-26 17:15:00.000000",
+ "modified": "2026-11-28 06:00:00.000000",
  "modified_by": "Administrator",
  "module": "Order Of Battle",
  "name": "Combat Posture",

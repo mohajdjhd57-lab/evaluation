@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import json
 
-from evaluation.sample_data.clock import at, date_ago
+from evaluation.experimental_data.clock import at, date_ago
 
 RECON: dict[str, list[dict]] = {}
 

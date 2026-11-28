@@ -14,6 +14,9 @@
   "basic_details_tab",
   "basic_information",
   "personality",
+  "normalized_name",
+  "extraction_confidence",
+  "verification_status",
   "personality_number",
   "first_name",
   "naming_series",
@@ -657,27 +660,27 @@
    "report_hide": 1
   },
   {
+   "description": "Arabic-normalised form used by the entity matcher",
    "fieldname": "normalized_name",
    "fieldtype": "Data",
    "label": "Normalised Name",
-   "read_only": 1,
    "no_copy": 1,
-   "description": "Arabic-normalised form used by the entity matcher"
+   "read_only": 1
   },
   {
    "fieldname": "extraction_confidence",
    "fieldtype": "Percent",
    "label": "Extraction Confidence",
-   "read_only": 1,
-   "no_copy": 1
+   "no_copy": 1,
+   "read_only": 1
   },
   {
    "default": "Unverified",
    "fieldname": "verification_status",
    "fieldtype": "Select",
    "label": "Verification Status",
-   "options": "Unverified\nUnder Review\nVerified",
-   "no_copy": 1
+   "no_copy": 1,
+   "options": "Unverified\nUnder Review\nVerified"
   },
   {
    "fieldname": "personality_number",
@@ -797,7 +800,7 @@
    "link_fieldname": "personality"
   }
  ],
- "modified": "2026-08-27 12:00:00.000000",
+ "modified": "2026-11-28 06:00:00.000000",
  "modified_by": "Administrator",
  "module": "Personnel",
  "name": "Personality",

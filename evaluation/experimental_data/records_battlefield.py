@@ -14,8 +14,8 @@ Three trees and the people around them:
 
 from __future__ import annotations
 
-from evaluation.sample_data.clock import at, date_ago
-from evaluation.sample_data.records_masters import geojson
+from evaluation.experimental_data.clock import at, date_ago
+from evaluation.experimental_data.records_masters import geojson
 
 BATTLEFIELD: dict[str, list[dict]] = {}
 

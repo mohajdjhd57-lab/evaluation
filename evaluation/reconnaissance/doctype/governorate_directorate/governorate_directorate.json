@@ -44,11 +44,6 @@
    "link_fieldname": "directorate_name"
   },
   {
-   "group": "Targets",
-   "link_doctype": "Target",
-   "link_fieldname": "directorate"
-  },
-  {
    "group": "Observations",
    "link_doctype": "Daily Activities",
    "link_fieldname": "directorate_name"
@@ -64,7 +59,7 @@
    "link_fieldname": "directorate_name"
   }
  ],
- "modified": "2026-08-26 17:15:00.000000",
+ "modified": "2026-11-28 06:00:00.000000",
  "modified_by": "Administrator",
  "module": "Reconnaissance",
  "name": "Governorate Directorate",

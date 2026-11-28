@@ -329,11 +329,11 @@
    "label": "Old Parent"
   },
   {
+   "description": "Commander of the observed unit (Army Chief record)",
    "fieldname": "army_chief",
    "fieldtype": "Link",
    "label": "Commanding Officer",
-   "options": "Army Chief",
-   "description": "Commander of the observed unit (Army Chief record)"
+   "options": "Army Chief"
   },
   {
    "fieldname": "column_break_vvpr",
@@ -537,11 +537,6 @@
    "link_fieldname": "military_division"
   },
   {
-   "group": "Targets",
-   "link_doctype": "Target",
-   "link_fieldname": "assigned_unit"
-  },
-  {
    "group": "Operations",
    "link_doctype": "Operation Order",
    "link_fieldname": "commanding_unit"
@@ -582,7 +577,7 @@
    "link_fieldname": "force_arrangement"
   }
  ],
- "modified": "2026-08-27 05:30:00.000000",
+ "modified": "2026-11-28 06:00:00.000000",
  "modified_by": "Administrator",
  "module": "Order Of Battle",
  "name": "Force Arrangement",

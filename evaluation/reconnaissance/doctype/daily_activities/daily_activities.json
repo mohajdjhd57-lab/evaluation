@@ -30,6 +30,9 @@
   "notes",
   "column_break_uwcne",
   "text_summary",
+  "extraction_section",
+  "entity_extraction_done",
+  "extraction_summary",
   "text",
   "detailed_classifications_section",
   "public_activity",
@@ -186,9 +189,9 @@
    "label": "Additional details"
   },
   {
+   "collapsible": 1,
    "fieldname": "extraction_section",
    "fieldtype": "Section Break",
-   "collapsible": 1,
    "label": "Entity Extraction"
   },
   {
@@ -450,12 +453,12 @@
    "group": "Situation Reports",
    "is_child_table": 1,
    "link_doctype": "Daily Activities",
-   "link_fieldname": "daily_activity",
+   "link_fieldname": "amended_from",
    "parent_doctype": "Situation Report",
    "table_fieldname": "linked_activities"
   }
  ],
- "modified": "2026-08-27 16:00:00.000000",
+ "modified": "2026-11-28 06:00:00.000000",
  "modified_by": "Administrator",
  "module": "Reconnaissance",
  "name": "Daily Activities",

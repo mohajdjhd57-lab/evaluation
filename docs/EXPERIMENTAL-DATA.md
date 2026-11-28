@@ -1,8 +1,13 @@
-# Sample data
+# Experimental data
 
-A complete, coherent dataset for **all 79 DocTypes** of the app, with every field,
-every dropdown option, every child table, every tree level, every workflow state and
-every document status exercised at least once.
+The **experimental layer**: a complete, coherent dataset for **all 79 DocTypes** of
+the app, with every field, every dropdown option, every child table, every tree
+level, every workflow state and every document status exercised at least once.
+
+It is not core data. Core data - the reference tables and desk surfaces the app
+needs in order to run - ships with the app and is created by `bench migrate`; see
+[`DATA-LAYERS.md`](DATA-LAYERS.md) for the boundary and the guarantees behind it.
+This dataset is optional, is loaded on demand, and is removed in one command.
 
 It exists for three reasons:
 
@@ -14,16 +19,21 @@ It exists for three reasons:
 
 ```bash
 # offline: what does the dataset cover? (no bench needed)
-python3 scripts/sample_data_report.py
+python3 scripts/experimental_data_report.py
 
 # on a site
-bench --site <site> execute evaluation.sample_data.create_sample_data
-bench --site <site> execute evaluation.sample_data.verify_sample_data
-bench --site <site> execute evaluation.sample_data.delete_sample_data
+bench --site <site> execute evaluation.experimental_data.create_experimental_data
+bench --site <site> execute evaluation.experimental_data.verify_experimental_data
+bench --site <site> execute evaluation.experimental_data.delete_experimental_data
 ```
 
-The old `evaluation.demo_data.create_demo_data` / `delete_demo_data` names still work
-and now call the loader below.
+Two older names still resolve, so an existing recipe keeps working:
+`evaluation.sample_data.create_sample_data` (the module path before the layer was
+named) and `evaluation.demo_data.create_demo_data` (the dataset before this one).
+
+Loading it touches the core layer in exactly one direction: it *creates* missing
+reference rows (never modifies or removes one), and it refuses to start if you ask it
+not to (`ensure_core=False`).
 
 ---
 
@@ -41,7 +51,7 @@ and now call the loader below.
 | Select fields with an unused option | **0** |
 | Required fields left empty | **0** |
 
-`python3 scripts/sample_data_report.py --fields` shows, per DocType, how many fields the
+`python3 scripts/experimental_data_report.py --fields` shows, per DocType, how many fields the
 dataset uses and which ones it never touches - the honest measure of "fully populated".
 
 ---
@@ -103,7 +113,7 @@ Around that spine:
 
 ## 3. How the dataset is written
 
-Plain dictionaries, one module per domain, in `evaluation/sample_data/`:
+Plain dictionaries, one module per domain, in `evaluation/experimental_data/`:
 
 | Module | Holds |
 |---|---|
@@ -155,7 +165,7 @@ order → targets) are appended in the same pass via `_append`.
 
 ## 4. The checks (what "complete" means)
 
-`python3 scripts/sample_data_report.py` fails the build when any of these is false:
+`python3 scripts/experimental_data_report.py` fails the build when any of these is false:
 
 | Check | Rule |
 |---|---|
@@ -192,12 +202,15 @@ names a document that will exist, and every GeoJSON value parses.
 
 ## 5. Loading it on a site
 
+> Layer check: even on an empty site nothing here is required for the app to work,
+> and `delete_experimental_data` can only remove documents this dataset declares.
+
 ```bash
 cd ~/frappe-bench
 bench --site <site> migrate                      # schema first
-bench --site <site> execute evaluation.sample_data.create_sample_data
-bench --site <site> execute evaluation.sample_data.create_sample_data   # must change nothing
-bench --site <site> execute evaluation.sample_data.verify_sample_data
+bench --site <site> execute evaluation.experimental_data.create_experimental_data
+bench --site <site> execute evaluation.experimental_data.create_experimental_data   # must change nothing
+bench --site <site> execute evaluation.experimental_data.verify_experimental_data
 bench --site <site> clear-cache
 ```
 
@@ -216,7 +229,7 @@ Sample data: 234 document(s) created, 0 already present
 
 The loader checks the declarations before it writes anything: if the dataset is
 incomplete it raises instead of leaving half a dataset behind, and points at
-`scripts/sample_data_report.py` for the details.  Links to framework masters that a
+`scripts/experimental_data_report.py` for the details.  Links to framework masters that a
 particular site may not have (a `Currency` that was never enabled, a `Country`) are left
 empty with a `!` note rather than failing the whole load.
 
@@ -236,7 +249,7 @@ deliberate (they are what the review queue and the target list show).
 ### Removing it
 
 ```bash
-bench --site <site> execute evaluation.sample_data.delete_sample_data
+bench --site <site> execute evaluation.experimental_data.delete_experimental_data
 ```
 
 Documents are deleted in reverse dependency order, and the by-products of the activity
@@ -250,7 +263,7 @@ edited - not records you created.
 
 1. add the record to the matching `records_*.py`, with a unique `_key`
 2. reference other sample records as `"@key"`, seeded names as plain strings
-3. run `python3 scripts/sample_data_report.py` - it tells you what is missing
+3. run `python3 scripts/experimental_data_report.py` - it tells you what is missing
 4. run `python3 scripts/run_offline_tests.py --pattern test_sample_data.py`
 5. load it on a bench and, if the controller complains, fix the record (that is the test
    doing its job)
