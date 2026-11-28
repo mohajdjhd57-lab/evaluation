@@ -43,6 +43,21 @@ existing check could see:
 A third, structural change came out of the same reading: `after_install` built workspaces
 before the charts and reports they reference. The step order is now explicit and asserted.
 
+## Bench run 2026-11-28 (owner's site `frappe.com`, frappe 15.127.1)
+
+The first real install reached `after_install` and produced evidence for the whole
+pipeline. Status words follow the register: *Implemented* / *Tested offline* / *Verified by
+bench log*.
+
+| Observation | Reading | State |
+|---|---|---|
+| preflight 79 DocTypes, 0 errors, 1 warning | unchanged | **Verified** |
+| offline suite 131 → 142 tests, 0 failed | unchanged after the fixes below | **Verified** |
+| `bench --site frappe.com migrate` reached `after_migrate`, then `create_custom_fields()` raised `ValidationError: A field with the name entity_extraction_done already exists in Daily Activities` | five Custom Fields duplicated fields their DocType already ships; the throw lands **after** the DocTypes are synced | **fixed, awaiting re-run** |
+| `install-app evaluation --force` got past `add_module_defs` and `sync_for` (79 DocTypes), then failed in the same `create_custom_fields()` | `--force` did its job: the module-def blocker is gone | **fix verified by log** |
+| `run-tests --app evaluation` → 190 tests, 3 errors + 2 failures | errors: `super().on_trash()` on `Document` (no such method in v15); failures: priority band fixture drift, scope epoch masked by the request cache | **all three fixed, awaiting re-run** |
+| `list-apps` lists `evaluation 0.1.0` although `after_install` never completed | the site records the app as installed; the desk surfaces are therefore absent | re-run `install-app --force` to complete `after_install` |
+
 ## This session (2026-11-28)
 
 | Task | Status | Files | Tests |

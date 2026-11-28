@@ -58,7 +58,7 @@ were found with it (empty shortcut rows on all six pages; a dead `doc_type` key)
 ## 2. Offline unit tests — `scripts/run_offline_tests.py`
 
 ```bash
-python scripts/run_offline_tests.py        # 131 tests
+python scripts/run_offline_tests.py        # 144 tests
 python scripts/run_offline_tests.py -v
 python scripts/run_offline_tests.py --pattern test_coordinates.py
 ```
@@ -69,11 +69,12 @@ imported in a plain interpreter.
 
 | File | Covers |
 |---|---|
-| `test_target_scoring.py` | weight distribution (sum = 1), score composition (exact expected values), CARVER per-line capping and flooring, unknown vocabulary, band boundaries, TST handling and floor, and that the code's vocabulary (`confidence`, `source_reliability`, `priority_range`, `LIVE_STATES`) **exists in the DocType JSON and workflow** |
+| `test_scoring_and_matching.py` | weight distribution (sum = 1), score composition (exact expected values), CARVER per-line capping and flooring, unknown vocabulary, band boundaries, TST handling and floor, and that the code's vocabulary (`confidence`, `source_reliability`, `priority_range`, `LIVE_STATES`) **exists in the DocType JSON and workflow** |
 | `test_entity_matching.py` | Arabic folding (alef/hamza/ya/ta-marbuta), diacritics, tatweel, Latin punctuation, similarity bounds, containment bonus, candidate sorting/limit/threshold, result shape |
 | `test_coordinates.py` | `0` treated as a valid coordinate (the `flt(0)` regression), precision rounding, dedup filters, display-name collisions and the bounded naming loop, source-activity appending |
 | `test_preflight_contracts.py` | the whole repository is clean **and** every checker detects a deliberately broken fixture (undeclared field, wrong controller name, tree without `NestedSet`, dangling link, unknown role, JS field reference), plus the CLI exit code |
 | `test_army_chief_promotion.py` | `Army Chief` is a document DocType with permissions and no tree columns, every `Link` targets a document and every `Table` a child table, `Force Arrangement.army_chief` is a Link, and the v0.2 patch is registered and data-guarded |
+| `test_framework_contracts.py` | 10 tests: no Custom Field duplicates a shipped DocType field, every `super().<hook>()` resolves in the MRO (AST scan), builders and seed writers raise instead of logging, `DuplicateEntryError` stays tolerated |
 | `test_workspace_surfaces.py` | 19 tests: the six shipped workspaces lint clean, every `content` reference resolves, the shortcut table is populated, sidebar links are grouped, the linter catches each class of breakage, and the installer builds charts/reports before workspaces |
 | `test_register_app.py` | `scripts/register_app_in_bench.py` splits an app name merged into the previous line by a missing trailing newline, drops blanks and duplicates, keeps `frappe` first, is idempotent, refuses to write when an entry names no app directory, and only writes with `--write` (leaving a `.bak`) |
 | `test_health_gate.py` | `scripts/health_gate.py` maps a health report to an exit code (0 green, 1 red), fails closed (2) on a malformed report, and resolves the site from `--site` or `sites/currentsite.txt` |

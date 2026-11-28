@@ -137,58 +137,44 @@ CUSTOM_FIELDS = [
 		"insert_after": "folder",
 		"read_only": 1,
 	},
-	# --- Activity Processing Engine custom fields ---
-	{
-		"dt": "Daily Activities",
-		"fieldname": "entity_extraction_done",
-		"fieldtype": "Check",
-		"label": "Entities Extracted",
-		"insert_after": "notes",
-		"default": "0",
-	},
-	{
-		"dt": "Daily Activities",
-		"fieldname": "extraction_summary",
-		"fieldtype": "Small Text",
-		"label": "Extraction Summary",
-		"insert_after": "entity_extraction_done",
-		"read_only": 1,
-	},
-	{
-		"dt": "Personality",
-		"fieldname": "normalized_name",
-		"fieldtype": "Data",
-		"label": "Normalized Name",
-		"insert_after": "person_name",
-		"read_only": 1,
-	},
-	{
-		"dt": "Personality",
-		"fieldname": "extraction_confidence",
-		"fieldtype": "Percent",
-		"label": "Extraction Confidence",
-		"insert_after": "normalized_name",
-		"default": "0",
-	},
-	{
-		"dt": "Personality",
-		"fieldname": "verification_status",
-		"fieldtype": "Select",
-		"label": "Verification Status",
-		"options": "\nUnverified\nUnder Review\nVerified",
-		"insert_after": "extraction_confidence",
-		"default": "Unverified",
-	},
+	# NOTE: the Activity Processing Engine used to declare five Custom Fields here
+	# (Daily Activities.entity_extraction_done / extraction_summary,
+	# Personality.normalized_name / extraction_confidence / verification_status).
+	# All five already ship in those DocType JSONs, and ``Custom Field.validate()``
+	# refuses to create a field whose name exists in the target DocType
+	# ("A field with the name entity_extraction_done already exists in Daily Activities"),
+	# which aborted ``install-app`` and every ``migrate``.  Keep DocType-owned fields in
+	# the DocType; use CUSTOM_FIELDS only for DocTypes this app does not own.
 ]
 
 
 def create_custom_fields():
+	"""Create the Custom Fields this app adds to DocTypes it does not own.
+
+	Idempotent by construction, on three levels:
+
+	* a field name that already exists on the target DocType (shipped in its JSON, or
+	  added earlier) is skipped - ``Custom Field.validate()`` throws otherwise, and that
+	  throw used to abort ``install-app`` *and* every ``migrate``;
+	* an existing ``Custom Field`` record is skipped;
+	* a re-run after a failed install therefore converges instead of failing again.
+	"""
+	already_present = []
 	for spec in CUSTOM_FIELDS:
+		if frappe.get_meta(spec["dt"]).has_field(spec["fieldname"]):
+			already_present.append(f"{spec['dt']}.{spec['fieldname']}")
+			continue
+
 		name = f"{spec['dt']}-{spec['fieldname']}"
 		if frappe.db.exists("Custom Field", name):
 			continue
-		doc = frappe.get_doc({"doctype": "Custom Field", **spec})
-		doc.insert(ignore_permissions=True)
+
+		frappe.get_doc({"doctype": "Custom Field", **spec}).insert(ignore_permissions=True)
+
+	if already_present:
+		frappe.logger("evaluation").info(
+			"custom fields already provided by their DocType: %s", ", ".join(already_present)
+		)
 
 
 # ---------------------------------------------------------------------------
@@ -289,9 +275,17 @@ def insert_if_missing(doctype: str, values: dict, key_field: str | None = None):
 	try:
 		frappe.get_doc({"doctype": doctype, **values}).insert(ignore_permissions=True)
 	except frappe.DuplicateEntryError:
+		# a concurrent install or a duplicate key created it first: that is the outcome
+		# this function promises, so it is not an error
 		pass
-	except frappe.ValidationError:
-		pass
+	except frappe.ValidationError as exc:
+		# a seed row that cannot be saved is missing reference data: every workspace,
+		# link and report that names it is broken from then on.  Do not drop it silently.
+		frappe.log_error(
+			title=f"Evaluation: could not seed {doctype} {name or values!r}",
+			message=f"{exc}\n\nvalues: {values!r}",
+		)
+		raise
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,319 @@
+# Copyright (c) 2026, Aljahmi and contributors
+# For license information, please see license.txt
+"""Contracts with the framework that the framework itself will not report offline.
+
+Two classes of bug reached the bench because nothing checked them here:
+
+* a Custom Field whose ``fieldname`` already ships in the DocType it targets -
+  ``Custom Field.validate()`` throws and takes ``install-app`` and ``migrate`` down;
+* ``super().<lifecycle hook>()`` where no base class defines that hook -
+  ``Document`` in v15 defines none of them, so the call raises ``AttributeError``
+  on the first save or delete that reaches it.
+
+Both are decidable from the source, so they are decided here.
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import pathlib
+import sys
+import unittest
+
+APP_ROOT = pathlib.Path(__file__).resolve().parents[2]
+PACKAGE = APP_ROOT / "evaluation"
+
+#: v15 defines *no* lifecycle hook on ``Document``; ``NestedSet`` defines exactly these.
+FRAMEWORK_HOOK_PROVIDERS = {
+    "Document": set(),
+    "NestedSet": {"after_insert", "on_trash", "on_update"},
+    "TransactionBase": set(),
+    "BaseDocument": set(),
+}
+
+LIFECYCLE_HOOKS = {
+    "before_insert",
+    "autoname",
+    "before_validate",
+    "validate",
+    "before_save",
+    "before_submit",
+    "on_submit",
+    "before_cancel",
+    "on_cancel",
+    "before_update_after_submit",
+    "on_update_after_submit",
+    "on_update",
+    "after_insert",
+    "on_trash",
+    "after_delete",
+    "before_rename",
+    "after_rename",
+    "on_change",
+}
+
+
+def controller_files() -> list[pathlib.Path]:
+    return sorted(PACKAGE.rglob("doctype/*/*.py")) + sorted(PACKAGE.rglob("mixins.py"))
+
+
+def base_name(node: ast.expr) -> str | None:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return None
+
+
+def collect_classes() -> dict[str, tuple[set[str], set[str], int]]:
+    """name -> (base names, method names, line of definition)."""
+    found: dict[str, tuple[set[str], set[str], int]] = {}
+    for path in controller_files():
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.ClassDef):
+                continue
+            bases = {b for b in (base_name(base) for base in node.bases) if b}
+            methods = {
+                child.name
+                for child in node.body
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
+            }
+            found[node.name] = (bases, methods, node.lineno)
+    return found
+
+
+def super_calls(tree: ast.ClassDef) -> list[tuple[str, int]]:
+    """Every ``super().<hook>()`` inside *tree*, with the hook name and line."""
+    calls = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if not isinstance(func, ast.Attribute) or func.attr not in LIFECYCLE_HOOKS:
+            continue
+        inner = func.value
+        if (
+            isinstance(inner, ast.Call)
+            and isinstance(inner.func, ast.Name)
+            and inner.func.id == "super"
+        ):
+            calls.append((func.attr, node.lineno))
+    return calls
+
+
+class TestSuperHookContract(unittest.TestCase):
+    """A hook may only be delegated to a base class that actually defines it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.classes = collect_classes()
+
+    def providers(self, base: str, hook: str, seen: frozenset = frozenset()) -> bool | None:
+        """True/False, or None when the base is outside the scanned sources."""
+        if base in seen:
+            return False
+        if base in FRAMEWORK_HOOK_PROVIDERS:
+            return hook in FRAMEWORK_HOOK_PROVIDERS[base]
+        if base not in self.classes:
+            return None
+        bases, methods, _ = self.classes[base]
+        if hook in methods:
+            return True
+        results = [self.providers(b, hook, seen | {base}) for b in bases]
+        if any(r is True for r in results):
+            return True
+        if any(r is None for r in results):
+            return None
+        return False
+
+    def test_delegated_hooks_exist(self):
+        problems = []
+        for path in controller_files():
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.ClassDef):
+                    continue
+                for hook, line in super_calls(node):
+                    verdicts = [self.providers(base, hook) for base in self.classes[node.name][0]]
+                    if not verdicts or any(v is None for v in verdicts):
+                        continue  # base outside these sources: cannot prove either way
+                    if not any(verdicts):
+                        problems.append(
+                            f"{path.relative_to(APP_ROOT)}:{line}: {node.name} calls "
+                            f"super().{hook}() but no base class defines {hook}()"
+                        )
+        self.assertEqual(problems, [], "\n".join(problems))
+
+    def test_document_is_known_to_define_no_hooks(self):
+        """The assumption above is a fact about v15, not a convenience."""
+        self.assertEqual(FRAMEWORK_HOOK_PROVIDERS["Document"], set())
+
+    def test_every_controller_class_is_reachable(self):
+        self.assertIn("MasterRecord", self.classes)
+        self.assertTrue(any(name.endswith("Target") for name in self.classes))
+
+
+class TestCustomFieldContract(unittest.TestCase):
+    """A Custom Field must not re-declare a field the DocType already ships."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(APP_ROOT / "tests" / "offline"))
+        sys.path.insert(0, str(APP_ROOT))
+        from frappe_stub import install
+
+        install()
+        from evaluation.setup import CUSTOM_FIELDS
+
+        cls.custom_fields = CUSTOM_FIELDS
+        cls.shipped: dict[str, set[str]] = {}
+        for path in PACKAGE.rglob("doctype/*/*.json"):
+            try:
+                doc = json.loads(path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:  # pragma: no cover - preflight reports these
+                continue
+            if isinstance(doc, dict) and doc.get("doctype") == "DocType":
+                cls.shipped[doc["name"]] = {f["fieldname"] for f in doc.get("fields", [])}
+
+    def test_no_custom_field_duplicates_a_shipped_field(self):
+        collisions = [
+            f"{spec['dt']}.{spec['fieldname']}"
+            for spec in self.custom_fields
+            if spec["fieldname"] in self.shipped.get(spec["dt"], set())
+        ]
+        self.assertEqual(collisions, [], "these Custom Fields duplicate a DocType field")
+
+    def test_custom_fields_target_doctypes_the_app_does_not_own(self):
+        owned = [
+            f"{spec['dt']}.{spec['fieldname']}"
+            for spec in self.custom_fields
+            if spec["dt"] in self.shipped
+        ]
+        self.assertEqual(owned, [], "fields of our own DocTypes belong in the DocType JSON")
+
+    def test_every_spec_has_the_keys_a_custom_field_needs(self):
+        for spec in self.custom_fields:
+            for key in ("dt", "fieldname", "fieldtype", "label"):
+                self.assertIn(key, spec, spec)
+
+
+class TestDeskWritersFailLoudly(unittest.TestCase):
+    """A desk surface that cannot be written is a broken page, not a log line.
+
+    Every builder used to swallow ``Exception`` into ``frappe.log_error``, so a rejected
+    chart still produced a "successful" install with empty blocks on the workspaces.
+    """
+
+    BUILDERS = (
+        "evaluation/workspace_builder.py",
+        "evaluation/report_builder.py",
+        "evaluation/notification_builder.py",
+        "evaluation/print_builder.py",
+        "evaluation/dashboard_builder.py",
+    )
+
+    def test_builders_contain_no_bare_exception_handler(self):
+        offenders = []
+        for relative in sorted(set(self.BUILDERS)):
+            path = APP_ROOT / relative
+            if not path.exists():
+                continue
+            source = path.read_text(encoding="utf-8")
+            if "except Exception" in source:
+                offenders.append(relative)
+        self.assertEqual(offenders, [], "these builders hide failures instead of raising")
+
+    def test_save_standard_doc_propagates_the_failure(self):
+        sys.path.insert(0, str(APP_ROOT / "tests" / "offline"))
+        sys.path.insert(0, str(APP_ROOT))
+        from frappe_stub import install
+
+        install()
+        import frappe
+
+        from evaluation.desk_writer import save_standard_doc
+
+        original = frappe.get_doc
+
+        def explode(*args, **kwargs):
+            raise RuntimeError("refused by validation")
+
+        frappe.get_doc = explode
+        try:
+            with self.assertRaises(Exception) as caught:
+                save_standard_doc("Dashboard Chart", "Probe", {"chart_name": "Probe"})
+        finally:
+            frappe.get_doc = original
+
+        self.assertIn("Dashboard Chart", str(caught.exception))
+        self.assertIn("Probe", str(caught.exception))
+        self.assertIn("refused by validation", str(caught.exception))
+
+
+class TestSeedDataFailsLoudly(unittest.TestCase):
+    """A seed row that cannot be saved is missing reference data, not a warning."""
+
+    def test_validation_error_propagates(self):
+        sys.path.insert(0, str(APP_ROOT / "tests" / "offline"))
+        sys.path.insert(0, str(APP_ROOT))
+        from frappe_stub import install
+
+        install()
+        import frappe
+
+        from evaluation.setup import insert_if_missing
+
+        original_get_doc = frappe.get_doc
+        original_exists = frappe.db.exists
+        original_meta = frappe.get_meta
+
+        def explode(*args, **kwargs):
+            raise frappe.ValidationError("Target Category cannot be saved")
+
+        frappe.get_doc = explode
+        frappe.db.exists = lambda *a, **k: False
+        frappe.get_meta = lambda doctype, *a, **k: type(
+            "Meta", (), {"fields": [type("F", (), {"fieldname": "name", "unique": True})()]}
+        )()
+        try:
+            with self.assertRaises(frappe.ValidationError):
+                insert_if_missing("Target Category", {"name": "Probe", "category_name": "Probe"})
+        finally:
+            frappe.get_doc = original_get_doc
+            frappe.db.exists = original_exists
+            frappe.get_meta = original_meta
+
+    def test_duplicate_entry_is_tolerated(self):
+        sys.path.insert(0, str(APP_ROOT / "tests" / "offline"))
+        sys.path.insert(0, str(APP_ROOT))
+        from frappe_stub import install
+
+        install()
+        import frappe
+
+        from evaluation.setup import insert_if_missing
+
+        original_get_doc = frappe.get_doc
+        original_exists = frappe.db.exists
+        original_meta = frappe.get_meta
+
+        def explode(*args, **kwargs):
+            raise frappe.DuplicateEntryError("already there")
+
+        frappe.get_doc = explode
+        frappe.db.exists = lambda *a, **k: False
+        frappe.get_meta = lambda doctype, *a, **k: type(
+            "Meta", (), {"fields": [type("F", (), {"fieldname": "name", "unique": True})()]}
+        )()
+        try:
+            insert_if_missing("Target Category", {"name": "Probe"})  # must not raise
+        finally:
+            frappe.get_doc = original_get_doc
+            frappe.db.exists = original_exists
+            frappe.get_meta = original_meta
+
+
+if __name__ == "__main__":  # pragma: no cover
+    unittest.main()

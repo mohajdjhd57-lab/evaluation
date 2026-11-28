@@ -98,9 +98,14 @@ def get_user_units(user: str | None = None) -> list[str]:
 
 
 def _scope_epoch() -> int:
-	"""Current cache generation for unit scopes."""
+	"""Current cache generation for unit scopes.
+
+	``expires=True`` keeps the value out of ``frappe.local.cache`` (the per-request
+	copy of the redis cache).  Without it a bump made inside the same request is
+	invisible to the next read, which is exactly what a permission change does.
+	"""
 	try:
-		return cint(frappe.cache.get_value(_SCOPE_EPOCH_KEY)) or 1
+		return cint(frappe.cache.get_value(_SCOPE_EPOCH_KEY, expires=True)) or 1
 	except Exception:  # cache unavailable: never block a save because of it
 		return 1
 

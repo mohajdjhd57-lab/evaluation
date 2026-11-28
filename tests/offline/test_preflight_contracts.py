@@ -71,6 +71,7 @@ class TestRepositoryIsClean(unittest.TestCase):
             ("check_hooks", (result,)),
             ("check_locale_files", (result,)),
             ("check_report_queries", (result, self.doctypes)),
+            ("check_custom_fields", (result, self.doctypes)),
             ("check_fixture_shapes", (result, self.doctypes)),
             ("check_field_references", (result, self.doctypes)),
             ("check_seed_data", (result, self.doctypes)),
@@ -266,6 +267,47 @@ class TestCheckersDetectDrift(unittest.TestCase):
         fields = preflight._js_field_references(js_path.read_text())
         self.assertIn("ghost_js_field", fields)
 
+
+
+
+class TestCustomFieldContract(unittest.TestCase):
+    """A Custom Field that re-declares a DocType field breaks install-app, so it is an error."""
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.tmp, ignore_errors=True))
+        self.doctypes = {
+            "Daily Activities": {"fields": [{"fieldname": "notes", "fieldtype": "Text"}]}
+        }
+
+    def write_setup(self, specs: str) -> None:
+        (self.tmp / "setup.py").write_text(
+            "CUSTOM_FIELDS = [\n" + specs + "]\n", encoding="utf-8"
+        )
+
+    def test_duplicate_field_is_reported(self):
+        self.write_setup(
+            '    {"dt": "Daily Activities", "fieldname": "notes",'
+            ' "fieldtype": "Text", "label": "Notes"},\n'
+        )
+        result = preflight.Result()
+        preflight.check_custom_fields(result, self.doctypes, app_root=self.tmp)
+        self.assertTrue(any("duplicates a field" in e for e in result.errors), result.errors[0] if result.errors else "")
+
+    def test_field_of_a_foreign_doctype_is_allowed(self):
+        self.write_setup(
+            '    {"dt": "User", "fieldname": "evaluation_units",'
+            ' "fieldtype": "Data", "label": "Units"},\n'
+        )
+        result = preflight.Result()
+        preflight.check_custom_fields(result, self.doctypes, app_root=self.tmp)
+        self.assertEqual(result.errors, [])
+
+    def test_missing_keys_are_reported(self):
+        self.write_setup('    {"dt": "User", "fieldname": "x"},\n')
+        result = preflight.Result()
+        preflight.check_custom_fields(result, self.doctypes, app_root=self.tmp)
+        self.assertTrue(any("is missing" in e for e in result.errors), result.errors)
 
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()

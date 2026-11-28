@@ -235,6 +235,7 @@ def install() -> types.ModuleType:
     frappe.__dict__["_"] = frappe._
     frappe._dict = dict
     frappe.ValidationError = FrappeStubError
+    frappe.DuplicateEntryError = type("DuplicateEntryError", (FrappeStubError,), {})
     frappe.PermissionError = PermissionError
 
     def _throw(message, exc=FrappeStubError, **kwargs):

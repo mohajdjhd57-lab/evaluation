@@ -7,6 +7,8 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
+from evaluation.desk_writer import save_standard_doc
+
 #: (name, document_type, event, subject, condition, message, recipients)
 NOTIFICATIONS = [
 	{
@@ -71,36 +73,26 @@ def build_notifications():
 	created, updated = 0, 0
 	for spec in NOTIFICATIONS:
 		name = spec["name"]
-		try:
-			values = {
-				"subject": spec["subject"],
-				"document_type": spec["document_type"],
-				"event": spec["event"],
-				"value_changed": spec.get("value_changed"),
-				"condition": spec.get("condition") or "",
-				"message": spec["message"],
-				"channel": "System Notification",
-				"enabled": 0 if spec.get("disabled") else 1,
-				"module": "Evaluation",
-				"is_standard": 1,
-				"send_system_notification": 1,
-				"send_email": 1,
-				"recipients": [{"receiver_by_role": role} for role in spec["roles"]],
-			}
-			if frappe.db.exists("Notification", name):
-				doc = frappe.get_doc("Notification", name)
-				doc.update(values)
-				doc.flags.ignore_permissions = True
-				doc.save(ignore_permissions=True)
-				updated += 1
-				continue
-
-			doc = frappe.get_doc({"doctype": "Notification", "name": name, **values})
-			doc.flags.ignore_permissions = True
-			doc.insert(ignore_permissions=True, set_name=name)
+		values = {
+			"subject": spec["subject"],
+			"document_type": spec["document_type"],
+			"event": spec["event"],
+			"value_changed": spec.get("value_changed"),
+			"condition": spec.get("condition") or "",
+			"message": spec["message"],
+			"channel": "System Notification",
+			"enabled": 0 if spec.get("disabled") else 1,
+			"module": "Evaluation",
+			"is_standard": 1,
+			"send_system_notification": 1,
+			"send_email": 1,
+			"recipients": [{"receiver_by_role": role} for role in spec["roles"]],
+		}
+		result = save_standard_doc("Notification", name, values)
+		if result == "created":
 			created += 1
-		except Exception as exc:  # noqa: BLE001
-			frappe.log_error(title=f"Evaluation notification {name}", message=str(exc))
+		else:
+			updated += 1
 	frappe.db.commit()
 	print(_("Notifications: {0} created, {1} updated").format(created, updated))
 	return created
@@ -137,18 +129,11 @@ def build_email_templates():
 	for spec in EMAIL_TEMPLATES:
 		if frappe.db.exists("Email Template", spec["name"]):
 			continue
-		try:
-			frappe.get_doc(
-				{
-					"doctype": "Email Template",
-					"name": spec["name"],
-					"subject": spec["subject"],
-					"response": spec["response"],
-					"use_html": 1,
-				}
-			).insert(ignore_permissions=True, set_name=spec["name"])
-			created += 1
-		except Exception as exc:  # noqa: BLE001
-			frappe.log_error(title=f"Evaluation email template {spec['name']}", message=str(exc))
+		save_standard_doc(
+			"Email Template",
+			spec["name"],
+			{"subject": spec["subject"], "response": spec["response"], "use_html": 1},
+		)
+		created += 1
 	frappe.db.commit()
 	return created

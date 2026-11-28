@@ -4,7 +4,7 @@ Last updated: 2026-11-28. Ordered by risk, not by effort.
 
 | # | Item | Type | Risk | Why it is still open | Intended fix |
 |---|---|---|---|---|---|
-| 1 | No bench run of install/migrate/tests | verification | **High** | the review environment has no bench, MariaDB or Redis | execute `docs/INSTALL.md` §2 on a v15 bench, record results in `PROJECT_STATUS.md` |
+| 1 | Install/migrate/tests not yet green on a bench | verification | **High** | the bench run exists now (2026-11-28) and exposed five defects, all fixed locally; `after_install` still has to complete and `run-tests` has to pass | re-run the §9 sequence in `docs/INSTALL.md`: `install-app --force`, `migrate`, `run-tests --app evaluation` |
 | 2 | Row-level security verified only statically | security | **High** | needs real users and documents | security test suite: cross-unit list/report/API denial (`docs/TESTING.md` §3) |
 | 3 | Classification gating not applied to form data | security | **High** | `scrub_doc_for_user()` is only used by print/report paths | call it from `Daily Activities`/`Intel Report` on load, or move masking into a `has_permission`-aware serializer |
 | 4 | 54 generated smoke tests | test quality | Medium | they assert meta loads, not behaviour | replace with behaviour tests per module as features are verified |
@@ -16,5 +16,5 @@ Last updated: 2026-11-28. Ordered by risk, not by effort.
 | 10 | `entity_extractor` uses spaces, the rest of the app tabs | hygiene | Low | cosmetic | include in the format pass |
 | 11 | Docs missing: `DATABASE.md`, `API.md`, `MODULES.md`, `DEPLOYMENT.md`, `TROUBLESHOOTING.md`, `MAINTENANCE.md`, `SECURITY.md` | documentation | Medium | must reflect verified behaviour, not intentions | write each after the corresponding workstream is verified |
 | 12 | No performance baseline | operations | Low | needs a seeded site | measure list views and reports on a site with ~50k observations |
-| 14 | `setup.insert_if_missing()` swallows `ValidationError` | robustness | Medium | seed rows are pre-validated by preflight, but a row that still fails at install is dropped with no trace | log each failure with `frappe.log_error` and print a summary at the end of `after_install`, then make it a hard failure once the bench run is green |
+| 14 | ~~`setup.insert_if_missing()` swallows `ValidationError`~~ **closed**: a rejected seed row now logs and re-raises; `DuplicateEntryError` is still tolerated as an idempotency race | robustness | Low | - | - |
 | 13 | Portuguese/other locale catalogues absent | i18n | Low | only English + Arabic required today | add when a third locale is requested |

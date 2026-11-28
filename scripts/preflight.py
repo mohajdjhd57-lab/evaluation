@@ -752,6 +752,51 @@ def check_seed_data(result: Result, doctypes: dict[str, dict]) -> None:
                 )
 
 
+def check_custom_fields(
+    result: Result, doctypes: dict[str, dict], app_root: Path | None = None
+) -> None:
+    """A Custom Field must not re-declare a field its DocType already ships.
+
+    ``Custom Field.validate()`` refuses a field name that exists on the target DocType
+    ("A field with the name entity_extraction_done already exists in Daily Activities"),
+    and during ``install-app`` that throw arrives *after* the DocTypes are synced, so the
+    app ends up half installed.  ``CUSTOM_FIELDS`` is a literal list, so it can be read
+    without importing ``setup.py`` (which needs frappe).
+    """
+    path = (app_root or APP) / "setup.py"
+    if not path.exists():
+        return
+
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    specs = None
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            getattr(target, "id", None) == "CUSTOM_FIELDS" for target in node.targets
+        ):
+            try:
+                specs = ast.literal_eval(node.value)
+            except ValueError:
+                result.warn("setup.py: CUSTOM_FIELDS is not a literal list; skipped")
+                return
+            break
+    if specs is None:
+        result.warn("setup.py: no CUSTOM_FIELDS list found")
+        return
+
+    for spec in specs:
+        for key in ("dt", "fieldname", "fieldtype", "label"):
+            if key not in spec:
+                result.error(f"custom field spec is missing {key!r}: {spec}")
+        doctype, fieldname = spec.get("dt"), spec.get("fieldname")
+        meta = doctypes.get(doctype)
+        if meta is None:
+            continue  # DocType owned by another app: its schema is unknown here
+        if fieldname in {df.get("fieldname") for df in meta.get("fields", [])}:
+            result.error(
+                f"custom field {doctype}.{fieldname} duplicates a field of that DocType"
+            )
+
+
 def check_modules(result: Result) -> None:
     """Every module in ``modules.txt`` needs a package folder (and vice versa)."""
     listing = APP / "modules.txt"
@@ -830,6 +875,7 @@ def main() -> int:
     check_fixture_shapes(result, doctypes)
     check_field_references(result, doctypes)
     check_seed_data(result, doctypes)
+    check_custom_fields(result, doctypes)
     check_record_folders(result)
     check_patches(result)
     check_modules(result)

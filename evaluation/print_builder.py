@@ -7,6 +7,8 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
+from evaluation.desk_writer import save_standard_doc
+
 BASE_STYLE = """
 <style>
 	.print-format { font-family: "Inter", "Segoe UI", sans-serif; font-size: 10pt; }
@@ -183,33 +185,24 @@ def build_print_formats():
 	"""Create or refresh every print format shipped with the app."""
 	created, updated = 0, 0
 	for spec in PRINT_FORMATS:
-		try:
-			html = BASE_STYLE + spec["html"].replace(
-				"{{ classification_bar }}",
-				'<div class="classification">HANDLE VIA SECURE CHANNELS</div>',
-			)
-			values = {
-				"doc_type": spec["doc_type"],
-				"module": "Evaluation",
-				"standard": "Yes",
-				"print_format_type": "Jinja",
-				"html": html,
-				"custom_format": 0,
-			}
-			if frappe.db.exists("Print Format", spec["name"]):
-				doc = frappe.get_doc("Print Format", spec["name"])
-				doc.update(values)
-				doc.flags.ignore_permissions = True
-				doc.save(ignore_permissions=True)
-				updated += 1
-				continue
+		html = BASE_STYLE + spec["html"].replace(
+			"{{ classification_bar }}",
+			'<div class="classification">HANDLE VIA SECURE CHANNELS</div>',
+		)
+		values = {
+			"doc_type": spec["doc_type"],
+			"module": "Evaluation",
+			"standard": "Yes",
+			"print_format_type": "Jinja",
+			"html": html,
+			"custom_format": 0,
+		}
 
-			frappe.get_doc({"doctype": "Print Format", "name": spec["name"], **values}).insert(
-				ignore_permissions=True, set_name=spec["name"]
-			)
+		result = save_standard_doc("Print Format", spec["name"], values)
+		if result == "created":
 			created += 1
-		except Exception as exc:  # noqa: BLE001
-			frappe.log_error(title=f"Evaluation print format {spec['name']}", message=str(exc))
+		else:
+			updated += 1
 	frappe.db.commit()
 	print(_("Print formats: {0} created, {1} updated").format(created, updated))
 	return created

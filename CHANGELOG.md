@@ -37,6 +37,29 @@ project uses [Semantic Versioning](https://semver.org/).
 - `docs/AUDIT.md`, `docs/PROJECT_STATUS.md`, `docs/TECHNICAL_DEBT.md`, `docs/TESTING.md`.
 
 ### Fixed
+- **Install blocker.** Five `CUSTOM_FIELDS` entries re-declared fields that their DocType
+  already ships (`Daily Activities.entity_extraction_done`, `extraction_summary`;
+  `Personality.normalized_name`, `extraction_confidence`, `verification_status`). Frappe's
+  `Custom Field.validate()` rejects those, so `install-app` and every `migrate` aborted after
+  the DocTypes had been synced. The specs are gone (the fields live in the DocType JSON, with
+  `read_only`/`in_list_view` the Custom Field never had) and `create_custom_fields()` now
+  skips any field the target DocType already provides.
+- `MasterRecord.on_trash()` called `super().on_trash()`, which does not exist on v15's
+  `Document` (only on `NestedSet`): deleting any non-tree master record raised
+  `AttributeError`. The parent hook is now called only when a base class provides one.
+- `permissions._scope_epoch()` read the epoch through the per-request cache, hiding a bump
+  made in the same request; it now reads with `expires=True`.
+- Desk builders no longer swallow failures: `evaluation/desk_writer.save_standard_doc()`
+  raises with the doctype and name, and `setup.insert_if_missing()` no longer hides
+  `ValidationError` (only `DuplicateEntryError`, an idempotency race, is tolerated). A failed
+  chart or report now stops the install instead of leaving a "successful" install with empty
+  workspace blocks.
+- `evaluation/tests/test_core.py::test_priority_score_bands` used a `priority` attribute
+  Target does not have and `confidence = "Probable"`, which is not in the Select; the case
+  scored 50.0 and failed. Rewritten with valid vocabulary plus exact-composition and
+  unrated-sourcing cases.
+- `preflight` gained `check_custom_fields`: a Custom Field that duplicates a DocType field is
+  now an error before a bench is touched.
 - `workspace_values()` never populated the `shortcuts` child table, so every shortcut card
   rendered empty on all six workspaces (a silent, user-visible defect found by the new
   linter). Removed the dead `doc_type` key from link/shortcut rows, which is not a field of

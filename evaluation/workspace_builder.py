@@ -17,6 +17,8 @@ import json
 
 import frappe
 
+from evaluation.desk_writer import save_standard_doc
+
 
 def _exists(doctype: str, name: str) -> bool:
 	return bool(frappe.db.exists(doctype, name))
@@ -733,22 +735,14 @@ def build_charts_and_cards():
 	frappe.db.commit()
 
 
-def _save_doc(doctype: str, name: str, values: dict):
-	"""Create or update a named standard document, swallowing benign errors."""
-	try:
-		if frappe.db.exists(doctype, name):
-			doc = frappe.get_doc(doctype, name)
-			for field, value in values.items():
-				doc.set(field, value)
-			doc.flags.ignore_permissions = True
-			doc.flags.ignore_links = True
-			doc.save(ignore_permissions=True)
-		else:
-			frappe.get_doc({"doctype": doctype, "name": name, **values}).insert(
-				ignore_permissions=True, ignore_if_duplicate=True, set_name=name
-			)
-	except Exception as exc:  # noqa: BLE001 - keep installing
-		frappe.log_error(title=f"Evaluation: could not save {doctype} {name}", message=str(exc))
+def _save_doc(doctype: str, name: str, values: dict) -> str:
+	"""Create or update a named standard document.
+
+	Delegates to :func:`evaluation.desk_writer.save_standard_doc`, which raises instead
+	of swallowing failures: a chart that cannot be written leaves an empty block on a
+	workspace, and that has to stop the install instead of hiding in the Error Log.
+	"""
+	return save_standard_doc(doctype, name, values)
 
 
 DASHBOARD_SPECS = [
@@ -792,18 +786,10 @@ def build_dashboards():
 			"charts": charts,
 			"cards": cards,
 		}
-		try:
-			if frappe.db.exists("Dashboard", name):
-				doc = frappe.get_doc("Dashboard", name)
-				doc.update({"charts": charts, "cards": cards})
-				doc.flags.ignore_permissions = True
-				doc.save(ignore_permissions=True)
-			else:
-				doc = frappe.get_doc({"doctype": "Dashboard", **values})
-				doc.flags.ignore_permissions = True
-				doc.insert(ignore_permissions=True, ignore_if_duplicate=True, set_name=name)
-		except Exception as exc:  # noqa: BLE001
-			frappe.log_error(title=f"Evaluation: dashboard {name}", message=str(exc))
+		if frappe.db.exists("Dashboard", name):
+			save_standard_doc("Dashboard", name, {"charts": charts, "cards": cards})
+		else:
+			save_standard_doc("Dashboard", name, values)
 
 	frappe.db.commit()
 

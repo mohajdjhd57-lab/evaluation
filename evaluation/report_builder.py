@@ -16,6 +16,8 @@ from __future__ import annotations
 import frappe
 from frappe import _
 
+from evaluation.desk_writer import save_standard_doc
+
 # ---------------------------------------------------------------------------
 # Report specifications
 # ---------------------------------------------------------------------------
@@ -502,24 +504,11 @@ def build_reports():
 			"query": spec["query"].strip(),
 			"disabled": 0,
 		}
-		try:
-			if frappe.db.exists("Report", spec["report_name"]):
-				doc = frappe.get_doc("Report", spec["report_name"])
-				doc.update(values)
-				doc.flags.ignore_permissions = True
-				doc.flags.ignore_links = True
-				doc.save(ignore_permissions=True)
-				updated += 1
-			else:
-				doc = frappe.get_doc({"doctype": "Report", **values})
-				doc.flags.ignore_permissions = True
-				doc.insert(ignore_permissions=True, set_name=spec["report_name"])
-				created += 1
-		except Exception as exc:  # noqa: BLE001
-			frappe.log_error(
-				title=f"Evaluation: report {spec['report_name']}", message=str(exc)
-			)
-			print(f"  ! {spec['report_name']}: {exc}")
+		result = save_standard_doc("Report", spec["report_name"], values)
+		if result == "created":
+			created += 1
+		else:
+			updated += 1
 	frappe.db.commit()
 	print(_("Reports: {0} created, {1} updated").format(created, updated))
 
